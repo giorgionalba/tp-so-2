@@ -1,0 +1,8 @@
+docs
+build/
+*.bin
+*.elf
+*.qcow2
+*.o
+.DS_Store
+*.sys
