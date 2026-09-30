@@ -45,8 +45,6 @@ typedef struct vbe_mode_info_structure *VBEInfoPtr;
 
 extern VBEInfoPtr VBE_mode_info;
 
-uint64_t vdGetScreenWidth(void);
-uint64_t vdGetScreenHeight(void);
 void     vdPutPixel(uint32_t color, uint64_t x, uint64_t y);
 void     vdClear(void);
 int      vdPutChar(unsigned char c);

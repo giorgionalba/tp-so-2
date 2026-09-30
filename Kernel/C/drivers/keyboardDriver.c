@@ -78,7 +78,3 @@ void kb_cleanBuffer(void) {
     char c;
     while (keyQueuePop(&c)) {}
 }
-
-int kb_tryRead(char *c) {
-    return keyQueuePop(c);
-}

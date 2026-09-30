@@ -62,37 +62,6 @@ uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
             return (uint64_t)ticks_elapsed();
         }
 
-        case SYS_SCREEN_INFO: {
-            uint64_t *buf = (uint64_t *)va_arg(args, uint64_t);
-            va_end(args);
-            if (!buf)
-                return (uint64_t)-1;
-            buf[0] = vdGetScreenWidth();
-            buf[1] = vdGetScreenHeight();
-            return 0;
-        }
-
-        case SYS_DRAW_RECT: {
-            uint64_t x     = va_arg(args, uint64_t);
-            uint64_t y     = va_arg(args, uint64_t);
-            uint64_t w     = va_arg(args, uint64_t);
-            uint64_t h     = va_arg(args, uint64_t);
-            uint32_t color = (uint32_t)va_arg(args, uint64_t);
-            va_end(args);
-            uint64_t x_end = x + w;
-            uint64_t y_end = y + h;
-            for (uint64_t py = y; py < y_end; py++)
-                for (uint64_t px = x; px < x_end; px++)
-                    vdPutPixel(color, px, py);
-            return 0;
-        }
-        case SYS_PEEK_KEY: {
-            char *buf = (char *)va_arg(args, uint64_t);
-            va_end(args);
-            if (!buf) return 0;
-            return (uint64_t)kb_tryRead(buf);
-        }
-
         case SYS_SET_FONT_COLOR: {
             uint32_t color = (uint32_t)va_arg(args, uint64_t);
             va_end(args);

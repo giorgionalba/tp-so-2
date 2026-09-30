@@ -80,9 +80,6 @@ void vdClear(void) {
 
 
 
-uint64_t vdGetScreenWidth(void)  { return vdScreenWidth(); }
-uint64_t vdGetScreenHeight(void) { return vdScreenHeight(); }
-
 void vdChangeFontColor(uint32_t color)  { fontColor       = color; }
 void vdChangeBackgColor(uint32_t color) { backgroundColor = color; }
 

@@ -12,10 +12,6 @@ uint64_t readChar(unsigned char * character) {
     return int80(SYS_READ, STDIN, (uint64_t)character, 1, 0, 0);
 }
 
-int peekChar(unsigned char *c) {
-    return (int)int80(SYS_PEEK_KEY, (uint64_t)c, 0, 0, 0, 0);
-}
-
 uint64_t getTime(TimeStruct *ts) {
     return int80(SYS_TIME, (uint64_t)ts, 0, 0, 0, 0);
 }
@@ -26,14 +22,6 @@ void clearShell(void) {
 
 uint64_t getTicks(void) {
     return int80(SYS_TICKS, 0, 0, 0, 0, 0);
-}
-
-void getScreenInfo(ScreenInfo *si) {
-    int80(SYS_SCREEN_INFO, (uint64_t)si, 0, 0, 0, 0);
-}
-
-void drawRect(uint64_t x, uint64_t y, uint64_t w, uint64_t h, uint32_t color) {
-    int80(SYS_DRAW_RECT, x, y, w, h, (uint64_t)color);
 }
 
 uint64_t getFontSize(void) {
