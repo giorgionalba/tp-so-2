@@ -36,18 +36,6 @@ uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
             va_end(args);
             return 0;
 
-        case SYS_GET_FONT_SIZE: {
-            va_end(args);
-            return vdGetFontSize();
-        }
-
-        case SYS_SET_FONT_SIZE: {
-            uint64_t size = va_arg(args, uint64_t);
-            va_end(args);
-            vdSetFontSize(size);
-            return 0;
-        }
-
         case SYS_TICKS: {
             va_end(args);
             return (uint64_t)ticks_elapsed();

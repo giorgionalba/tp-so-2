@@ -50,8 +50,6 @@ void     vdClear(void);
 int      vdPutChar(unsigned char c);
 int      vdPrint(const char *str);
 void     vdDelete(void);
-void     vdSetFontSize(uint64_t size);
-uint64_t vdGetFontSize(void);
 void     vdChangeFontColor(uint32_t color);
 void     vdChangeBackgColor(uint32_t color);
 void     vdPrintHex(uint64_t value);

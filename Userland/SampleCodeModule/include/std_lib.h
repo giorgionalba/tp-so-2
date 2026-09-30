@@ -8,8 +8,6 @@ typedef enum {
     SYS_WRITE       = 1,
     SYS_CLEAR       = 2,
     SYS_TICKS         = 5,
-    SYS_GET_FONT_SIZE = 8,
-    SYS_SET_FONT_SIZE = 9,
     SYS_SET_FONT_COLOR = 14
 
 } Syscall;
@@ -24,8 +22,6 @@ uint64_t putChar(unsigned char character);
 uint64_t readChar(unsigned char * character);
 void     clearShell(void);
 uint64_t getTicks(void);
-uint64_t getFontSize(void);
-void     setFontSize(uint64_t size);
 void     setFontColor(uint32_t color);
 
 void printString(const char *str);

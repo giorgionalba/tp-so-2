@@ -20,14 +20,6 @@ uint64_t getTicks(void) {
     return int80(SYS_TICKS, 0, 0, 0, 0, 0);
 }
 
-uint64_t getFontSize(void) {
-    return int80(SYS_GET_FONT_SIZE, 0, 0, 0, 0, 0);
-}
-
-void setFontSize(uint64_t size) {
-    int80(SYS_SET_FONT_SIZE, size, 0, 0, 0, 0);
-}
-
 void setFontColor(uint32_t color) {
     int80(SYS_SET_FONT_COLOR, color, 0, 0, 0, 0);
 }

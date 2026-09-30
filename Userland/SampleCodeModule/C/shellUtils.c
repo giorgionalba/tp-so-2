@@ -44,8 +44,7 @@ void shell_printHelp(void) {
     printString("Commands available:\n"
                 "help        - Display this help.\n"
                 "clear       - Clear screen.\n"
-                "echo        - Print a message.\n"
-                "fontsize    - Get or set text size (1-4).\n");
+                "echo        - Print a message.\n");
 }
 
 void shell_printUnknownCommand(const char *line) {
@@ -61,26 +60,4 @@ void shell_clear(void) {
 void shell_printEcho(const char *args) {
     printString(args);
     putChar('\n');
-}
-
-void shell_fontsize(const char *args) {
-    while (*args == ' ' || *args == '\t') args++;
-
-    if (*args == '\0') {
-        printString("Current font size: ");
-        printUint64(getFontSize());
-        printString("\nUsage: fontsize <1-4>\n");
-        return;
-    }
-
-    uint64_t size = 0;
-    while (*args >= '0' && *args <= '9')
-        size = size * 10 + (unsigned char)(*args++ - '0');
-
-    if (size < 1 || size > 4) {
-        printString("Invalid size. Use a value between 1 and 4.\n");
-        return;
-    }
-
-    setFontSize(size);
 }

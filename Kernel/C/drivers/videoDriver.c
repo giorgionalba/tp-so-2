@@ -11,9 +11,11 @@ VBEInfoPtr VBE_mode_info = (VBEInfoPtr)0x0000000000005C00;
 static uint64_t cursorX = 0;
 static uint64_t cursorY = 0;
 
-static uint64_t fontSize   = 2;
-static uint64_t charWidth  = FONT_WIDTH       * 2;
-static uint64_t charHeight = FONT_CELL_HEIGHT * 2;
+#define FONT_SCALE 2
+
+static const uint64_t fontSize   = FONT_SCALE;
+static const uint64_t charWidth  = FONT_WIDTH       * FONT_SCALE;
+static const uint64_t charHeight = FONT_CELL_HEIGHT * FONT_SCALE;
 
 static uint32_t fontColor       = 0xFFFFFF;
 static uint32_t backgroundColor = 0x000000;
@@ -82,20 +84,6 @@ void vdClear(void) {
 
 void vdChangeFontColor(uint32_t color)  { fontColor       = color; }
 void vdChangeBackgColor(uint32_t color) { backgroundColor = color; }
-
-
-
-void vdSetFontSize(uint64_t size) {
-    if (size < 1 || size > 4)
-        return;
-    fontSize   = size;
-    charWidth  = FONT_WIDTH       * size;
-    charHeight = FONT_CELL_HEIGHT * size;
-}
-
-uint64_t vdGetFontSize(void) {
-    return fontSize;
-}
 
 
 
