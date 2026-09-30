@@ -52,8 +52,7 @@ void shell_printHelp(void) {
                 "fontsize    - Get or set text size (1-4).\n"
                 "sethash     - Set hash value for cracker.\n"
                 "gethash     - Get stored hash value.\n"
-                "crack       - Brute-force crack a n-char hash.\n"
-                "pacman      - Run the Pacman game.\n");
+                "crack       - Brute-force crack a n-char hash.\n");
 }
 
 void shell_printUnknownCommand(const char *line) {

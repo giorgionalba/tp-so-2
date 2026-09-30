@@ -2,7 +2,7 @@ include ../Makefile.inc
 
 MODULE=0000-sampleCodeModule.bin
 OBJDIR=build/obj
-SOURCES=$(wildcard *.c C/*.c C/pacman/*.c)
+SOURCES=$(wildcard *.c C/*.c)
 SOURCES_ASM=$(wildcard asm/*.asm)
 OBJECTS_C=$(patsubst %.c,$(OBJDIR)/%.o,$(SOURCES))
 OBJECTS_ASM=$(patsubst %.asm,$(OBJDIR)/%.o,$(SOURCES_ASM))

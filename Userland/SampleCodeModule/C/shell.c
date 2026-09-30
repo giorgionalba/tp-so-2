@@ -1,7 +1,6 @@
 #include <shell.h>
 #include <shellUtils.h>
 #include <std_lib.h>
-#include <pacman.h>
 #include <stdint.h>
 
 #define MAX_COMMAND_LEN 128
@@ -19,8 +18,7 @@ typedef enum {
     CMD_SETHASH     = 8,
     CMD_GETHASH     = 9,
     CMD_CRACK       = 10,
-    CMD_PACMAN      = 11,
-    CMD_UNKNOWN     = 12
+    CMD_UNKNOWN     = 11
 } CommandCode;
 
 static const char *commandNames[] = {
@@ -34,8 +32,7 @@ static const char *commandNames[] = {
     "fontsize",
     "sethash",
     "gethash",
-    "crack",
-    "pacman"
+    "crack"
 };
 
 #define COMMAND_COUNT ((int)(sizeof(commandNames) / sizeof(commandNames[0])))
@@ -79,7 +76,6 @@ void executeCommand(const char *line) {
         case CMD_SETHASH:       cmd_sethash(args);               break;
         case CMD_GETHASH:       cmd_gethash();                   break;
         case CMD_CRACK:         cmd_crack();                     break;
-        case CMD_PACMAN:        pacman();                        break;
 
         default:                shell_printUnknownCommand(line); break;
     }
