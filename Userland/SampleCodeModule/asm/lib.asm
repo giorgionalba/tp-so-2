@@ -1,6 +1,4 @@
 global int80
-global test_div_by_zero
-global test_invalid_op_code
 
 int80:
     ;push rbx;
@@ -22,17 +20,3 @@ int80:
     pop rbp
 
     ret
-
-; int80(SYS_WRITE, STDOUT, buffer, count);
-
-test_div_by_zero:
-    xor edx, edx
-    xor eax, eax
-    xor ecx, ecx
-    div ecx
-    ret
-
-test_invalid_op_code:
-    ud2
-    ret
-

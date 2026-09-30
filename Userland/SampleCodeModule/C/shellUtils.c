@@ -45,8 +45,6 @@ void shell_printHelp(void) {
                 "help        - Display this help.\n"
                 "clear       - Clear screen.\n"
                 "echo        - Print a message.\n"
-                "testdiv     - Trigger division by zero exception.\n"
-                "testop      - Trigger invalid opcode exception.\n"
                 "fontsize    - Get or set text size (1-4).\n");
 }
 
@@ -64,9 +62,6 @@ void shell_printEcho(const char *args) {
     printString(args);
     putChar('\n');
 }
-
-extern void test_div_by_zero(void);
-extern void test_invalid_op_code(void);
 
 void shell_fontsize(const char *args) {
     while (*args == ' ' || *args == '\t') args++;
@@ -88,12 +83,4 @@ void shell_fontsize(const char *args) {
     }
 
     setFontSize(size);
-}
-
-void shell_testDivByZero(void) {
-    test_div_by_zero();
-}
-
-void shell_testInvalidOp(void) {
-    test_invalid_op_code();
 }
