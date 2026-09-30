@@ -44,7 +44,6 @@ void shell_printHelp(void) {
     printString("Commands available:\n"
                 "help        - Display this help.\n"
                 "clear       - Clear screen.\n"
-                "inforeg     - Print registers saved by pressing ESC.\n"
                 "time        - Print current time.\n"
                 "echo        - Print a message.\n"
                 "testdiv     - Trigger division by zero exception.\n"
@@ -113,29 +112,3 @@ void shell_testDivByZero(void) {
 void shell_testInvalidOp(void) {
     test_invalid_op_code();
 }
-
-void shell_printRegisters(void) {
-    static const char *regNames[REGS] = {
-        "RAX", "RBX", "RCX", "RDX",
-        "RSI", "RDI", "RBP",
-        "R8 ", "R9 ", "R10", "R11",
-        "R12", "R13", "R14", "R15",
-        "RSP", "RIP", "RFLAGS"
-    };
-
-    uint64_t regs[REGS];
-
-    if (!getRegisters(regs)) {
-        printString("No register snapshot. Press ESC first.\n");
-        return;
-    }
-
-    printString("Saved registers:\n");
-    for (int i = 0; i < REGS; i++) {
-        printString(regNames[i]);
-        printString(": 0x");
-        printHex64(regs[i]);
-        putChar('\n');
-    }
-}
-

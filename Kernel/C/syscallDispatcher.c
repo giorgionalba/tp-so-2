@@ -9,7 +9,6 @@
 
 static uint64_t sys_read(uint64_t fd, char *buffer, uint64_t count);
 static uint64_t sys_write(uint64_t fd, const char *buffer, uint64_t count);
-static uint64_t sys_registers(uint64_t *buffer);
 
 uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
     va_list args; 
@@ -46,12 +45,6 @@ uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
             time_getTime(ts);
             return 0;
         }
-        case SYS_REGISTERS: {
-            uint64_t *registerBuffer = va_arg(args, uint64_t *);
-            va_end(args);
-            return sys_registers(registerBuffer);
-        }
-
         case SYS_GET_FONT_SIZE: {
             va_end(args);
             return vdGetFontSize();
@@ -128,17 +121,6 @@ static uint64_t sys_read(uint64_t fd, char *buffer, uint64_t count) {
     }
 
     return count;
-}
-
-static uint64_t sys_registers(uint64_t *buffer) {
-    if (!buffer)
-        return 0;
-    uint64_t *saved = kb_getRegsBackup();
-    if (!saved)
-        return 0;
-    for (int i = 0; i < REGS; i++)
-        buffer[i] = saved[i];
-    return 1;
 }
 
 static uint64_t sys_write(uint64_t fd, const char *buffer, uint64_t count) {

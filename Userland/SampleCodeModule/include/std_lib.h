@@ -8,7 +8,6 @@ typedef enum {
     SYS_WRITE       = 1,
     SYS_CLEAR       = 2,
     SYS_TIME        = 3,
-    SYS_REGISTERS   = 4,
     SYS_TICKS         = 5,
     SYS_SCREEN_INFO   = 6,
     SYS_DRAW_RECT     = 7,
@@ -18,8 +17,6 @@ typedef enum {
     SYS_SET_FONT_COLOR = 14
 
 } Syscall;
-
-#define REGS 18
 
 typedef enum {
     STDIN  = 0,
@@ -46,7 +43,6 @@ uint64_t readChar(unsigned char * character);
 int      peekChar(unsigned char *c);
 uint64_t getTime(TimeStruct *ts);
 void     clearShell(void);
-int      getRegisters(uint64_t *buffer);
 uint64_t getTicks(void);
 void     getScreenInfo(ScreenInfo *si);
 void     drawRect(uint64_t x, uint64_t y, uint64_t w, uint64_t h, uint32_t color);

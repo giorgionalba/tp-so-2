@@ -18,7 +18,6 @@ GLOBAL _irq05Handler
 GLOBAL _exception00Handler
 GLOBAL _exception06Handler
 GLOBAL exception_getRegs
-GLOBAL kb_getRegs
 
 GLOBAL _syscallHandler
 GLOBAL syscall_isr
@@ -136,10 +135,6 @@ exception_getRegs:
 	mov rax, exceptionRegs
 	ret
 
-kb_getRegs:
-	mov rax, kbRegs
-	ret
-
 _hlt:
 	sti
 	hlt
@@ -181,30 +176,7 @@ haltcpu:
 _irq00Handler:
 	irqHandlerMaster 0
 
-; Guarda estado userland antes de tocar cualquier registro
 _irq01Handler:
-	mov [kbRegs + 0*8],  rax
-	mov [kbRegs + 1*8],  rbx
-	mov [kbRegs + 2*8],  rcx
-	mov [kbRegs + 3*8],  rdx
-	mov [kbRegs + 4*8],  rsi
-	mov [kbRegs + 5*8],  rdi
-	mov [kbRegs + 6*8],  rbp
-	mov [kbRegs + 7*8],  r8
-	mov [kbRegs + 8*8],  r9
-	mov [kbRegs + 9*8],  r10
-	mov [kbRegs + 10*8], r11
-	mov [kbRegs + 11*8], r12
-	mov [kbRegs + 12*8], r13
-	mov [kbRegs + 13*8], r14
-	mov [kbRegs + 14*8], r15
-	mov rax, [rsp]
-	mov [kbRegs + 16*8], rax   ; RIP
-	mov rax, [rsp + 16]
-	mov [kbRegs + 17*8], rax   ; RFLAGS
-	lea rax, [rsp + 24]
-	mov [kbRegs + 15*8], rax   ; RSP (aproximado)
-	mov rax, [kbRegs + 0*8]    ; restaurar rax original antes de despachar
 	irqHandlerMaster 1
 
 _irq02Handler:
@@ -295,4 +267,3 @@ syscall_write:
 ; ============================================================
 SECTION .bss
 	exceptionRegs resq 18
-	kbRegs        resq 18

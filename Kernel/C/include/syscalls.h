@@ -5,7 +5,6 @@
 #define SYS_WRITE       1
 #define SYS_CLEAR       2
 #define SYS_TIME        3
-#define SYS_REGISTERS   4
 #define SYS_TICKS         5
 #define SYS_SCREEN_INFO   6
 #define SYS_DRAW_RECT     7

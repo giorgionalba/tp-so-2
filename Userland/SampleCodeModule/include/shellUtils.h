@@ -10,7 +10,6 @@ void shell_printUnknownCommand(const char *line);
 void shell_printTime(void);
 void shell_clear(void);
 void shell_printEcho(const char *args);
-void shell_printRegisters(void);
 void shell_testDivByZero(void);
 void shell_testInvalidOp(void);
 void shell_fontsize(const char *args);

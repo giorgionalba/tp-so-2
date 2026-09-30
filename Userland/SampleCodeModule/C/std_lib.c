@@ -24,10 +24,6 @@ void clearShell(void) {
     int80(SYS_CLEAR, 0, 0, 0, 0, 0);
 }
 
-int getRegisters(uint64_t *buffer) {
-    return (int)int80(SYS_REGISTERS, (uint64_t)buffer, 0, 0, 0, 0);
-}
-
 uint64_t getTicks(void) {
     return int80(SYS_TICKS, 0, 0, 0, 0, 0);
 }

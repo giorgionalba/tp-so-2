@@ -1,27 +1,7 @@
 #include <keyboardDriver.h>
 #include <stdint.h>
 
-#define REGS 18
-#define ESC  '\x1b'
-
 extern void _hlt(void);
-extern uint64_t *kb_getRegs(void);
-
-
-
-static uint64_t regBuffer[REGS]  = {0};
-static int regsSnapshotSaved     = 0;
-
-static void kb_saveRegsSnapshot(void) {
-    uint64_t *snapshot = kb_getRegs();
-    for (int i = 0; i < REGS; i++)
-        regBuffer[i] = snapshot[i];
-    regsSnapshotSaved = 1;
-}
-
-uint64_t *kb_getRegsBackup(void) {
-    return regsSnapshotSaved ? regBuffer : 0;
-}
 
 
 
@@ -32,7 +12,6 @@ static volatile uint64_t keyWriteIndex = 0;
 static int shiftPressed = 0;
 
 static const char normalMap[128] = {
-    [0x01] = ESC,
     [0x02] = '1', [0x03] = '2', [0x04] = '3', [0x05] = '4', [0x06] = '5',
     [0x07] = '6', [0x08] = '7', [0x09] = '8', [0x0A] = '9', [0x0B] = '0',
     [0x0C] = '-', [0x0D] = '=', [0x0E] = '\b', [0x10] = 'q', [0x11] = 'w',
@@ -46,7 +25,6 @@ static const char normalMap[128] = {
 };
 
 static const char shiftedMap[128] = {
-    [0x01] = ESC,
     [0x02] = '!', [0x03] = '@', [0x04] = '#', [0x05] = '$', [0x06] = '%',
     [0x07] = '^', [0x08] = '&', [0x09] = '*', [0x0A] = '(', [0x0B] = ')',
     [0x0C] = '_', [0x0D] = '+', [0x0E] = '\b', [0x10] = 'Q', [0x11] = 'W',
@@ -85,11 +63,6 @@ void readKeyboard(void) {
 
     char c = shiftPressed ? shiftedMap[tecla] : normalMap[tecla];
     if (c == 0) return;
-
-    if (c == ESC) {
-        kb_saveRegsSnapshot();
-        return;
-    }
 
     keyQueuePush(c);
 }

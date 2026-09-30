@@ -7,21 +7,19 @@
 #define NULL ((void *)0)
 
 typedef enum {
-    CMD_HELP        = 0,
-    CMD_CLEAR       = 1,
-    CMD_INFOREG     = 2,
-    CMD_TIME        = 3,
-    CMD_ECHO        = 4,
-    CMD_TESTDIV     = 5,
-    CMD_TESTOP      = 6,
-    CMD_FONTSIZE    = 7,
-    CMD_UNKNOWN     = 8
+    CMD_HELP,
+    CMD_CLEAR,
+    CMD_TIME,
+    CMD_ECHO,
+    CMD_TESTDIV,
+    CMD_TESTOP,
+    CMD_FONTSIZE,
+    CMD_UNKNOWN
 } CommandCode;
 
 static const char *commandNames[] = {
     "help",
     "clear",
-    "inforeg",
     "time",
     "echo",
     "testdiv",
@@ -61,7 +59,6 @@ void executeCommand(const char *line) {
     switch (getCommandCode(command)) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
-        case CMD_INFOREG: shell_printRegisters();                break;
         case CMD_TIME:    shell_printTime();                     break;
         case CMD_ECHO:    shell_printEcho(args);                 break;
         case CMD_TESTDIV: shell_testDivByZero();                 break;
