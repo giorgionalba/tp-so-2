@@ -44,7 +44,6 @@ void shell_printHelp(void) {
     printString("Commands available:\n"
                 "help        - Display this help.\n"
                 "clear       - Clear screen.\n"
-                "time        - Print current time.\n"
                 "echo        - Print a message.\n"
                 "testdiv     - Trigger division by zero exception.\n"
                 "testop      - Trigger invalid opcode exception.\n"
@@ -55,20 +54,6 @@ void shell_printUnknownCommand(const char *line) {
     printString("Unknown command: ");
     printString(line);
     printString("\n");
-}
-
-void shell_printTime(void) {
-    TimeStruct ts;
-    if (getTime(&ts) == 0) {
-        printUint2(ts.hours);
-        putChar(':');
-        printUint2(ts.minutes);
-        putChar(':');
-        printUint2(ts.seconds);
-        putChar('\n');
-    } else {
-        printString("Error reading time\n");
-    }
 }
 
 void shell_clear(void) {

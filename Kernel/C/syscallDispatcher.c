@@ -2,7 +2,6 @@
 #include <syscalls.h>
 #include <videoDriver.h>
 #include <keyboardDriver.h>
-#include <RTCdriver.h>
 #include <time.h>
 #include <stdarg.h>
 
@@ -37,14 +36,6 @@ uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
             va_end(args);
             return 0;
 
-        case SYS_TIME: {
-            TimeStruct *ts = (TimeStruct *)va_arg(args, uint64_t);
-            va_end(args);
-            if (ts == 0)
-                return (uint64_t)-1;
-            time_getTime(ts);
-            return 0;
-        }
         case SYS_GET_FONT_SIZE: {
             va_end(args);
             return vdGetFontSize();

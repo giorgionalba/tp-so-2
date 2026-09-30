@@ -12,10 +12,6 @@ uint64_t readChar(unsigned char * character) {
     return int80(SYS_READ, STDIN, (uint64_t)character, 1, 0, 0);
 }
 
-uint64_t getTime(TimeStruct *ts) {
-    return int80(SYS_TIME, (uint64_t)ts, 0, 0, 0, 0);
-}
-
 void clearShell(void) {
     int80(SYS_CLEAR, 0, 0, 0, 0, 0);
 }
@@ -39,11 +35,6 @@ void setFontColor(uint32_t color) {
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);
-}
-
-void printUint2(uint8_t n) {
-    putChar('0' + n / 10);
-    putChar('0' + n % 10);
 }
 
 void printUint64(uint64_t n) {

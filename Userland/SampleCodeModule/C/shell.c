@@ -9,7 +9,6 @@
 typedef enum {
     CMD_HELP,
     CMD_CLEAR,
-    CMD_TIME,
     CMD_ECHO,
     CMD_TESTDIV,
     CMD_TESTOP,
@@ -20,7 +19,6 @@ typedef enum {
 static const char *commandNames[] = {
     "help",
     "clear",
-    "time",
     "echo",
     "testdiv",
     "testop",
@@ -59,7 +57,6 @@ void executeCommand(const char *line) {
     switch (getCommandCode(command)) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
-        case CMD_TIME:    shell_printTime();                     break;
         case CMD_ECHO:    shell_printEcho(args);                 break;
         case CMD_TESTDIV: shell_testDivByZero();                 break;
         case CMD_TESTOP:        shell_testInvalidOp();           break;
