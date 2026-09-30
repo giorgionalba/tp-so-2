@@ -49,10 +49,7 @@ void shell_printHelp(void) {
                 "echo        - Print a message.\n"
                 "testdiv     - Trigger division by zero exception.\n"
                 "testop      - Trigger invalid opcode exception.\n"
-                "fontsize    - Get or set text size (1-4).\n"
-                "sethash     - Set hash value for cracker.\n"
-                "gethash     - Get stored hash value.\n"
-                "crack       - Brute-force crack a n-char hash.\n");
+                "fontsize    - Get or set text size (1-4).\n");
 }
 
 void shell_printUnknownCommand(const char *line) {
@@ -142,77 +139,3 @@ void shell_printRegisters(void) {
     }
 }
 
-void cmd_sethash(const char *arg) {
-    uint64_t hash = strToHex64(arg);
-
-    setHash(hash);
-
-    printString("Hash set: 0x");
-    printHex64(hash);
-    printString("\n");
-}
-
-
-void cmd_gethash() {
-    uint64_t h = getHash();
-
-    printString("Hash: 0x");
-    printHex64(h);
-    printString("\n");
-}
-
-void cmd_crack() {
-    crack();   
-}
-
-#define HASH_INIT 5381
-#define HASH_MULTIPLIER 33
-#define KEY_LENGTH 5
-
-static uint64_t hashPrefix(uint64_t currentHash, char c) {
-    return currentHash * HASH_MULTIPLIER + (unsigned char)c;
-}
-
-uint64_t hash(unsigned char *str) {
-    uint64_t h = HASH_INIT;
-    int c;
-
-    while ((c = *str++)) {
-        h = hashPrefix(h, c);
-    }
-
-    return h;
-}
-
-static int crackHelper(char *key, int pos, int len, uint64_t currentHash, uint64_t target) {
-    if (pos == len)
-        return currentHash == target;
-
-    for (char c = 'a'; c <= 'z'; c++) {
-        key[pos] = c;
-        if (crackHelper(key, pos + 1, len, hashPrefix(currentHash, c), target))
-            return 1;
-    }
-    return 0;
-}
-
-void crack(void) {
-    char key[KEY_LENGTH + 1];
-    uint64_t target = getHash();
-    uint64_t start = rdtsc();
-
-    for (int len = 1; len <= KEY_LENGTH; len++) {
-        key[len] = '\0';
-        if (crackHelper(key, 0, len, HASH_INIT, target)) {
-            uint64_t end = rdtsc();
-            printString("Found: ");
-            printString(key);
-            printString("\nCycles: ");
-            printUint64(end - start);
-            printString("\n");
-            return;
-        }
-    }
-
-    printString("Not found\n");
-}

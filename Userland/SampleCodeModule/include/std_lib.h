@@ -14,8 +14,6 @@ typedef enum {
     SYS_DRAW_RECT     = 7,
     SYS_GET_FONT_SIZE = 8,
     SYS_SET_FONT_SIZE = 9,
-    SYS_SET_HASH = 10,
-    SYS_GET_HASH = 11,
     SYS_PEEK_KEY = 12,
     SYS_SET_FONT_COLOR = 14
 
@@ -63,11 +61,7 @@ void printHex64(uint64_t value);
 int  scanf(const char *format, ...);
 
 
-void setHash(uint64_t hash);
-uint64_t getHash(void);
-uint64_t rdtsc(void);
 uint64_t strToUint64(const char *s);
-uint64_t strToHex64(const char *s);
 
 
 #endif // STD_LIB_H

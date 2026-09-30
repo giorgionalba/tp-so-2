@@ -11,8 +11,6 @@
 #define SYS_DRAW_RECT     7
 #define SYS_GET_FONT_SIZE 8
 #define SYS_SET_FONT_SIZE 9
-#define SYS_SET_HASH  10
-#define SYS_GET_HASH  11
 #define SYS_PEEK_KEY  12
 #define SYS_SET_FONT_COLOR 14
 

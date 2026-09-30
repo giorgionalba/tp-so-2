@@ -15,10 +15,7 @@ typedef enum {
     CMD_TESTDIV     = 5,
     CMD_TESTOP      = 6,
     CMD_FONTSIZE    = 7,
-    CMD_SETHASH     = 8,
-    CMD_GETHASH     = 9,
-    CMD_CRACK       = 10,
-    CMD_UNKNOWN     = 11
+    CMD_UNKNOWN     = 8
 } CommandCode;
 
 static const char *commandNames[] = {
@@ -29,10 +26,7 @@ static const char *commandNames[] = {
     "echo",
     "testdiv",
     "testop",
-    "fontsize",
-    "sethash",
-    "gethash",
-    "crack"
+    "fontsize"
 };
 
 #define COMMAND_COUNT ((int)(sizeof(commandNames) / sizeof(commandNames[0])))
@@ -73,9 +67,6 @@ void executeCommand(const char *line) {
         case CMD_TESTDIV: shell_testDivByZero();                 break;
         case CMD_TESTOP:        shell_testInvalidOp();           break;
         case CMD_FONTSIZE:      shell_fontsize(args);            break;
-        case CMD_SETHASH:       cmd_sethash(args);               break;
-        case CMD_GETHASH:       cmd_gethash();                   break;
-        case CMD_CRACK:         cmd_crack();                     break;
 
         default:                shell_printUnknownCommand(line); break;
     }

@@ -80,14 +80,6 @@ void printHex64(uint64_t value) {
         putChar(digits[(value >> (i * 4)) & 0xF]);
 }
 
-void setHash(uint64_t hash) {
-    int80(SYS_SET_HASH, hash, 0, 0, 0, 0);
-}
-
-uint64_t getHash(void) {
-    return int80(SYS_GET_HASH, 0, 0, 0, 0, 0);
-}
-
 uint64_t strToUint64(const char *s) {
     while (*s == ' ' || *s == '\t') s++;
     uint64_t result = 0;
@@ -95,33 +87,4 @@ uint64_t strToUint64(const char *s) {
         result = result * 10 + (unsigned char)(*s++ - '0');
     return result;
 }
-
-uint64_t strToHex64(const char *s) {
-    while (*s == ' ' || *s == '\t') s++;
-
-    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X'))
-        s += 2;
-
-    uint64_t result = 0;
-
-    while (1) {
-        char c = *s;
-        uint64_t value;
-
-        if (c >= '0' && c <= '9')
-            value = c - '0';
-        else if (c >= 'a' && c <= 'f')
-            value = c - 'a' + 10;
-        else if (c >= 'A' && c <= 'F')
-            value = c - 'A' + 10;
-        else
-            break;
-
-        result = (result << 4) | value;
-        s++;
-    }
-
-    return result;
-}
-
 

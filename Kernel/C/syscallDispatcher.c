@@ -5,7 +5,6 @@
 #include <RTCdriver.h>
 #include <time.h>
 #include <stdarg.h>
-#include <cracker.h>
 
 
 static uint64_t sys_read(uint64_t fd, char *buffer, uint64_t count);
@@ -94,18 +93,6 @@ uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
                     vdPutPixel(color, px, py);
             return 0;
         }
-        case SYS_SET_HASH: {
-            uint64_t hash = va_arg(args, uint64_t);
-            va_end(args);
-            cracker_setHash(hash);
-            return 0;
-        }
-
-        case SYS_GET_HASH: {
-            va_end(args);
-            return cracker_getHash();
-        }
-
         case SYS_PEEK_KEY: {
             char *buf = (char *)va_arg(args, uint64_t);
             va_end(args);

@@ -14,9 +14,5 @@ void shell_printRegisters(void);
 void shell_testDivByZero(void);
 void shell_testInvalidOp(void);
 void shell_fontsize(const char *args);
-void crack(void);
-void cmd_sethash(const char *arg);
-void cmd_gethash(void);
-void cmd_crack(void);
 
 #endif

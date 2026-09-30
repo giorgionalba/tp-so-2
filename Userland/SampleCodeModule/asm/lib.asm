@@ -1,7 +1,6 @@
 global int80
 global test_div_by_zero
 global test_invalid_op_code
-global rdtsc
 
 int80:
     ;push rbx;
@@ -37,8 +36,3 @@ test_invalid_op_code:
     ud2
     ret
 
-rdtsc:
-    rdtsc
-    shl rdx, 32
-    or  rax, rdx
-    ret
