@@ -1,6 +1,5 @@
 GLOBAL cpuVendor
 GLOBAL cpu_hlt
-GLOBAL idt_load
 GLOBAL getRTC
 
 section .text
@@ -30,10 +29,6 @@ cpuVendor:
 
 cpu_hlt:
 	hlt
-	ret
-
-idt_load:
-	lidt [rdi]
 	ret
 
 getRTC:

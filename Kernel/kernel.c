@@ -21,7 +21,6 @@ static const uint64_t PageSize = 0x1000;
 extern void cpu_hlt(void);
 
 static void *const sampleCodeModuleAddress = (void *)0x400000;
-static void *const sampleDataModuleAddress = (void *)0x500000;
 
 typedef int (*EntryPoint)();
 
@@ -56,8 +55,7 @@ void * initializeKernelBinary()
 	ncPrint("[Loading modules]");
 	ncNewline();
 	void * moduleAddresses[] = {
-		sampleCodeModuleAddress,
-		sampleDataModuleAddress
+		sampleCodeModuleAddress
 	};
 
 	loadModules(&endOfKernelBinary, moduleAddresses);

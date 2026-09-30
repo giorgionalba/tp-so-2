@@ -10,18 +10,12 @@ GLOBAL _hlt
 
 GLOBAL _irq00Handler
 GLOBAL _irq01Handler
-GLOBAL _irq02Handler
-GLOBAL _irq03Handler
-GLOBAL _irq04Handler
-GLOBAL _irq05Handler
 
 GLOBAL _exception00Handler
 GLOBAL _exception06Handler
 GLOBAL exception_getRegs
 
 GLOBAL _syscallHandler
-GLOBAL syscall_isr
-GLOBAL syscall_write
 
 ; ============================================================
 ; Externals
@@ -179,18 +173,6 @@ _irq00Handler:
 _irq01Handler:
 	irqHandlerMaster 1
 
-_irq02Handler:
-	irqHandlerMaster 2
-
-_irq03Handler:
-	irqHandlerMaster 3
-
-_irq04Handler:
-	irqHandlerMaster 4
-
-_irq05Handler:
-	irqHandlerMaster 5
-
 ; ============================================================
 ; Exception handlers
 ; ============================================================
@@ -225,42 +207,6 @@ _syscallHandler:
 	pop r12
 	pop rbx
 	iretq
-
-; Entry point para int 0x80 (ABI: rax=syscall#, rdi=fd, rsi=buf, rdx=len)
-syscall_isr:
-	push rbp
-	mov rbp, rsp
-	push rbx
-	push r12
-	push r13
-	push r14
-	push r15
-
-	mov r8,  rax
-	mov r9,  rdi
-	mov r10, rsi
-	mov r11, rdx
-
-	mov rdi, r8
-	mov rsi, r9
-	mov rdx, r10
-	mov rcx, r11
-	call syscallDispatcher
-
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop rbx
-	mov rsp, rbp
-	pop rbp
-	iretq
-
-; Wrapper C: emite syscall 1 (write). IN: rdi=fd, rsi=buf, rdx=len
-syscall_write:
-	mov rax, 1
-	int 0x80
-	ret
 
 ; ============================================================
 ; BSS

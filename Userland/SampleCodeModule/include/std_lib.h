@@ -43,7 +43,6 @@ void printString(const char *str);
 void printUint2(uint8_t n);
 void printUint64(uint64_t n);
 void printHex64(uint64_t value);
-int  scanf(const char *format, ...);
 
 
 uint64_t strToUint64(const char *s);
