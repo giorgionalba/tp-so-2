@@ -17,7 +17,6 @@ typedef enum {
     SYS_SET_HASH = 10,
     SYS_GET_HASH = 11,
     SYS_PEEK_KEY = 12,
-    SYS_SOUND    = 13,
     SYS_SET_FONT_COLOR = 14
 
 } Syscall;
@@ -66,7 +65,6 @@ int  scanf(const char *format, ...);
 
 void setHash(uint64_t hash);
 uint64_t getHash(void);
-void playSound(uint32_t freq);
 uint64_t rdtsc(void);
 uint64_t strToUint64(const char *s);
 uint64_t strToHex64(const char *s);

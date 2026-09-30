@@ -6,7 +6,6 @@
 #include <time.h>
 #include <stdarg.h>
 #include <cracker.h>
-#include <soundDriver.h>
 
 
 static uint64_t sys_read(uint64_t fd, char *buffer, uint64_t count);
@@ -112,13 +111,6 @@ uint64_t syscallDispatcher(uint64_t syscallNumber, ...) {
             va_end(args);
             if (!buf) return 0;
             return (uint64_t)kb_tryRead(buf);
-        }
-
-        case SYS_SOUND: {
-            uint32_t freq = (uint32_t)va_arg(args, uint64_t);
-            va_end(args);
-            sound_play(freq);
-            return 0;
         }
 
         case SYS_SET_FONT_COLOR: {

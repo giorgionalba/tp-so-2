@@ -88,10 +88,6 @@ uint64_t getHash(void) {
     return int80(SYS_GET_HASH, 0, 0, 0, 0, 0);
 }
 
-void playSound(uint32_t freq) {
-    int80(SYS_SOUND, (uint64_t)freq, 0, 0, 0, 0);
-}
-
 uint64_t strToUint64(const char *s) {
     while (*s == ' ' || *s == '\t') s++;
     uint64_t result = 0;

@@ -14,7 +14,6 @@
 #define SYS_SET_HASH  10
 #define SYS_GET_HASH  11
 #define SYS_PEEK_KEY  12
-#define SYS_SOUND     13
 #define SYS_SET_FONT_COLOR 14
 
 #define STDIN   0
