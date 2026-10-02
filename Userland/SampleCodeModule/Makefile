@@ -12,7 +12,7 @@ SOURCES := $(filter-out C/_loader.c,$(SOURCES))
 OBJECTS_C=$(patsubst %.c,$(OBJDIR)/%.o,$(SOURCES))
 LOADER=C/_loader.c
 OBJECT_LOADER=$(OBJDIR)/C/_loader.o
-ELF=../0000-sampleCodeModule.elf
+ELF=../sampleCodeModule.elf
 
 all: $(MODULE)
 
@@ -31,4 +31,4 @@ $(MODULE): $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM)
 	$(GCC) $(GCCFLAGS) -no-pie -I./include -T sampleCodeModule.ld -Wl,--oformat=elf64-x86-64 $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM) -o $(ELF)
 
 clean:
-	rm -rf $(OBJDIR) *.o asm/*.o ../$(MODULE) ../0000-sampleCodeModule.elf
+	rm -rf $(OBJDIR) *.o asm/*.o ../$(MODULE) $(ELF)

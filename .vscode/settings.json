@@ -1,0 +1,11 @@
+{
+    "files.associations": {
+        ".gdbinit": "plaintext"
+    },
+    "[plaintext]": {
+        "editor.formatOnSave": false
+    },
+    "[makefile]": {
+        "editor.formatOnSave": false
+    }
+}
