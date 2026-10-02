@@ -23,7 +23,7 @@ static uint32_t backgroundColor = 0x000000;
 
 
 static uint8_t *vdFramebuffer(void) {
-    return (uint8_t *)VBE_mode_info->framebuffer;
+    return (uint8_t *)(uintptr_t)VBE_mode_info->framebuffer;
 }
 
 static uint64_t vdBytesPerPixel(void) {

@@ -7,6 +7,7 @@
 #include <pic.h>
 #include <syscalls.h>
 #include <videoDriver.h>
+#include <memoryManager.h>
 
 extern uint8_t bss;
 extern uint8_t endOfKernelBinary;
@@ -17,6 +18,13 @@ static const uint64_t PageSize = 0x1000;
 extern void cpu_hlt(void);
 
 static void *const sampleCodeModuleAddress = (void *)0x400000;
+
+// Heap del kernel: arranca despues de sampleCodeModule (0x400000) y del stack del kernel.
+// La primera pagina guarda el estado del memory manager y el resto es la memoria administrada.
+// Pure64 deja la RAM total (en MiB) en 0x5020, para cuando el mm necesite saber donde termina.
+static void *const heapStartAddress = (void *)0x600000;
+
+MemoryManagerADT kernelMemoryManager;
 
 typedef int (*EntryPoint)();
 
@@ -52,6 +60,8 @@ void * initializeKernelBinary()
 
 int main()
 {	
+	kernelMemoryManager = createMemoryManager(heapStartAddress, (uint8_t *)heapStartAddress + PageSize);
+
 	load_idt();
 
 	pic_unmask_keyboard();
