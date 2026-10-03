@@ -3,11 +3,16 @@
 #include "CuTest.h"
 #include "MemoryManagerTest.h"
 
-void RunAllTests(void) {
+// Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
+static void addAllSuites(CuSuite *suite) {
+	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
+}
+
+static int runAllTests(void) {
 	CuString *output = CuStringNew();
 	CuSuite *suite = CuSuiteNew();
 
-	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
+	addAllSuites(suite);
 
 	CuSuiteRun(suite);
 
@@ -15,9 +20,10 @@ void RunAllTests(void) {
 	CuSuiteDetails(suite, output);
 
 	printf("%s\n", output->buffer);
+
+	return suite->failCount;
 }
 
 int main(void) {
-	RunAllTests();
-	return 0;
+	return runAllTests() == 0 ? 0 : 1;
 }
