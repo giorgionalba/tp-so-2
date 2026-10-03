@@ -2,10 +2,12 @@
 
 #include "CuTest.h"
 #include "MemoryManagerTest.h"
+#include "SyscallDispatcherTest.h"
 
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
 static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
+	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 }
 
 static int runAllTests(void) {

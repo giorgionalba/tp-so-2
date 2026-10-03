@@ -68,8 +68,8 @@ Syscalls disponibles (vía `int 0x80`):
 | 0 | `SYS_READ` | Leer del teclado (stdin) |
 | 1 | `SYS_WRITE` | Escribir en pantalla (stdout/stderr) |
 | 2 | `SYS_CLEAR` | Limpiar la pantalla |
-| 5 | `SYS_TICKS` | Ticks del timer |
-| 14 | `SYS_SET_FONT_COLOR` | Cambiar color de fuente (RGB) |
+| 3 | `SYS_TICKS` | Ticks del timer |
+| 4 | `SYS_SET_FONT_COLOR` | Cambiar color de fuente (RGB) |
 
 ---
 
