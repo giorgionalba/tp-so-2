@@ -21,8 +21,10 @@ static void *const sampleCodeModuleAddress = (void *)0x400000;
 
 // Heap del kernel: arranca despues de sampleCodeModule (0x400000) y del stack del kernel.
 // La primera pagina guarda el estado del memory manager y el resto es la memoria administrada.
-// Pure64 deja la RAM total (en MiB) en 0x5020, para cuando el mm necesite saber donde termina.
 static void *const heapStartAddress = (void *)0x600000;
+
+static const uint16_t *const totalRamMiBAddress = (uint16_t *)0x5020;
+static const uint64_t BytesPerMiB = 0x100000;
 
 MemoryManagerADT kernelMemoryManager;
 
@@ -60,7 +62,9 @@ void * initializeKernelBinary()
 
 int main()
 {	
-	kernelMemoryManager = createMemoryManager(heapStartAddress, (uint8_t *)heapStartAddress + PageSize);
+	uint64_t ramEnd = *totalRamMiBAddress * BytesPerMiB;
+	uint8_t *managedMemory = (uint8_t *)heapStartAddress + MEMORY_MANAGER_STATE_SIZE;
+	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
 
 	initializeSyscalls();
 	load_idt();
