@@ -5,7 +5,7 @@
 #include <keyboardDriver.h>
 #include <idtLoader.h>
 #include <pic.h>
-#include <syscalls.h>
+#include <syscallHandlers.h>
 #include <videoDriver.h>
 #include <memoryManager.h>
 
@@ -62,6 +62,7 @@ int main()
 {	
 	kernelMemoryManager = createMemoryManager(heapStartAddress, (uint8_t *)heapStartAddress + PageSize);
 
+	initializeSyscalls();
 	load_idt();
 
 	pic_unmask_keyboard();

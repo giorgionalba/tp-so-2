@@ -24,11 +24,11 @@ $(OBJDIR)/asm/%.o: asm/%.asm
 # Regla para compilar archivos .c a .o
 $(OBJDIR)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(GCC) $(GCCFLAGS) -I./include -c $< -o $@
+	$(GCC) $(GCCFLAGS) -I./include -I../../Shared/include -c $< -o $@
 
 $(MODULE): $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM)
-	$(GCC) $(GCCFLAGS) -no-pie -I./include -T sampleCodeModule.ld $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM) -o ../$(MODULE)
-	$(GCC) $(GCCFLAGS) -no-pie -I./include -T sampleCodeModule.ld -Wl,--oformat=elf64-x86-64 $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM) -o $(ELF)
+	$(GCC) $(GCCFLAGS) -no-pie -I./include -I../../Shared/include -T sampleCodeModule.ld $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM) -o ../$(MODULE)
+	$(GCC) $(GCCFLAGS) -no-pie -I./include -I../../Shared/include -T sampleCodeModule.ld -Wl,--oformat=elf64-x86-64 $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM) -o $(ELF)
 
 clean:
 	rm -rf $(OBJDIR) *.o asm/*.o ../$(MODULE) $(ELF)

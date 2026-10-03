@@ -20,7 +20,7 @@ $(KERNEL): $(LOADEROBJECT) $(OBJECTS) $(STATICLIBS) $(OBJECTS_ASM)
 
 $(OBJDIR)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(GCC) $(GCCFLAGS) -I. -IC -IC/include -c $< -o $@
+	$(GCC) $(GCCFLAGS) -I. -IC -IC/include -I../Shared/include -c $< -o $@
 
 
 $(OBJDIR)/%.o: %.asm
