@@ -4,24 +4,34 @@
 # Para sumar una suite: crear <Nombre>Test.c/.h y registrarla en AllTest.c.
 # Los tests (*.c de este directorio) se detectan solos; solo hay que agregar a
 # KERNEL_SOURCES los modulos del kernel que prueben (y que no dependan del hardware).
+#
+# Los dos memory managers comparten la suite MemoryManagerTest: cada uno se compila
+# en su propio ejecutable. La suite BuddyMemoryManagerTest solo corre con el buddy.
 CC=gcc
 CFLAGS=-g -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -Wno-implicit-fallthrough -D_POSIX_C_SOURCE=200809L -I. -I../C/include -I../../Shared/include
 LDLIBS=-lm
 
 TARGET=KernelTests.out
-KERNEL_SOURCES=../C/memoryManager.c ../C/syscallDispatcher.c
+BUDDY_TARGET=KernelBuddyTests.out
+KERNEL_SOURCES=../C/syscallDispatcher.c
+MEMORY_MANAGER_SOURCE=../C/memoryManager.c
+BUDDY_MEMORY_MANAGER_SOURCE=../C/buddyMemoryManager.c
 SOURCES=$(wildcard *.c) $(KERNEL_SOURCES)
 HEADERS=$(wildcard *.h) $(wildcard ../C/include/*.h)
 
-all: $(TARGET)
+all: $(TARGET) $(BUDDY_TARGET)
 
-$(TARGET): $(SOURCES) $(HEADERS)
-	$(CC) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
+$(TARGET): $(SOURCES) $(MEMORY_MANAGER_SOURCE) $(HEADERS)
+	$(CC) $(CFLAGS) $(SOURCES) $(MEMORY_MANAGER_SOURCE) -o $@ $(LDLIBS)
 
-test: $(TARGET)
+$(BUDDY_TARGET): $(SOURCES) $(BUDDY_MEMORY_MANAGER_SOURCE) $(HEADERS)
+	$(CC) $(CFLAGS) -DBUDDY_MEMORY_MANAGER $(SOURCES) $(BUDDY_MEMORY_MANAGER_SOURCE) -o $@ $(LDLIBS)
+
+test: $(TARGET) $(BUDDY_TARGET)
 	./$(TARGET)
+	./$(BUDDY_TARGET)
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(BUDDY_TARGET)
 
 .PHONY: all test clean

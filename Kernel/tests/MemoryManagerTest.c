@@ -5,13 +5,13 @@
 #include "CuTest.h"
 #include "memoryManager.h"
 #include "MemoryManagerTest.h"
+#include "MemoryManagerTestSupport.h"
 
-#define MANAGED_MEMORY_SIZE 20480
 #define ALLOCATION_SIZE 1024
 #define WRITTEN_VALUE 'a'
 #define MANY_ALLOCATIONS_QUANTITY 8
 #define MAX_ALLOCATIONS_UNTIL_EXHAUSTED 64
-#define ALMOST_ALL_THE_MEMORY (MANAGED_MEMORY_SIZE - 64)
+#define LARGE_ALLOCATION_SIZE 16000
 
 void testAllocMemory(CuTest *const cuTest);
 void testTwoAllocations(CuTest *const cuTest);
@@ -54,10 +54,10 @@ static inline void givenAMemoryAmount(void);
 static inline void givenAnAllocation(void);
 static inline void givenMoreMemoryThanManaged(void);
 static inline void givenNoMemoryToAllocate(void);
-static inline void givenAlmostAllTheMemory(void);
+static inline void givenALargeAllocationSize(void);
 static inline void givenManyAllocations(void);
-static inline void givenAllTheAllocationsFreedInOrder(void);
 static inline void givenTheMemoryExhausted(void);
+static inline void givenTheExhaustingAllocationsFreed(void);
 
 static inline void whenMemoryIsAllocated(void);
 static inline void whenMemoryIsWritten(void);
@@ -85,6 +85,8 @@ static size_t memoryToAllocate;
 static void *allocatedMemory = NULL;
 static void *anAllocation = NULL;
 static void *manyAllocations[MANY_ALLOCATIONS_QUANTITY];
+static void *exhaustingAllocations[MAX_ALLOCATIONS_UNTIL_EXHAUSTED];
+static size_t exhaustingAllocationsQuantity;
 
 static MemoryInfo memoryInfo;
 
@@ -253,9 +255,9 @@ void testManyAllocationsDoNotOverlap(CuTest *const cuTest) {
 void testCoalescingAllowsALargeAllocation(CuTest *const cuTest) {
 	givenAMemoryManager(cuTest);
 	givenAMemoryAmount();
-	givenManyAllocations();
-	givenAllTheAllocationsFreedInOrder();
-	givenAlmostAllTheMemory();
+	givenTheMemoryExhausted();
+	givenTheExhaustingAllocationsFreed();
+	givenALargeAllocationSize();
 
 	whenMemoryIsAllocated();
 
@@ -263,17 +265,7 @@ void testCoalescingAllowsALargeAllocation(CuTest *const cuTest) {
 }
 
 inline void givenAMemoryManager(CuTest *const cuTest) {
-	void *memoryForMemoryManager = malloc(MEMORY_MANAGER_STATE_SIZE);
-	if (memoryForMemoryManager == NULL) {
-		CuFail(cuTest, "[givenAMemoryManager] Memory for Memory Manager cannot be null");
-	}
-
-	void *managedMemory = malloc(MANAGED_MEMORY_SIZE);
-	if (managedMemory == NULL) {
-		CuFail(cuTest, "[givenAMemoryManager] Managed Memory cannot be null");
-	}
-
-	memoryManager = createMemoryManager(memoryForMemoryManager, managedMemory, MANAGED_MEMORY_SIZE);
+	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
 }
 
 inline void givenAMemoryAmount(void) {
@@ -288,8 +280,8 @@ inline void givenNoMemoryToAllocate(void) {
 	memoryToAllocate = 0;
 }
 
-inline void givenAlmostAllTheMemory(void) {
-	memoryToAllocate = ALMOST_ALL_THE_MEMORY;
+inline void givenALargeAllocationSize(void) {
+	memoryToAllocate = LARGE_ALLOCATION_SIZE;
 }
 
 inline void givenAnAllocation(void) {
@@ -301,14 +293,18 @@ inline void givenManyAllocations(void) {
 		manyAllocations[i] = allocMemory(memoryManager, memoryToAllocate);
 }
 
-inline void givenAllTheAllocationsFreedInOrder(void) {
-	for (size_t i = 0; i < MANY_ALLOCATIONS_QUANTITY; i++)
-		freeMemory(memoryManager, manyAllocations[i]);
+inline void givenTheMemoryExhausted(void) {
+	exhaustingAllocationsQuantity = 0;
+	void *allocation = allocMemory(memoryManager, memoryToAllocate);
+	while (allocation != NULL && exhaustingAllocationsQuantity < MAX_ALLOCATIONS_UNTIL_EXHAUSTED) {
+		exhaustingAllocations[exhaustingAllocationsQuantity++] = allocation;
+		allocation = allocMemory(memoryManager, memoryToAllocate);
+	}
 }
 
-inline void givenTheMemoryExhausted(void) {
-	for (size_t i = 0; i < MAX_ALLOCATIONS_UNTIL_EXHAUSTED; i++)
-		allocMemory(memoryManager, memoryToAllocate);
+inline void givenTheExhaustingAllocationsFreed(void) {
+	for (size_t i = 0; i < exhaustingAllocationsQuantity; i++)
+		freeMemory(memoryManager, exhaustingAllocations[i]);
 }
 
 inline void whenMemoryIsAllocated(void) {

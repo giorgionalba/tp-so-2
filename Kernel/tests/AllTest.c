@@ -1,5 +1,6 @@
 #include <stdio.h>
 
+#include "BuddyMemoryManagerTest.h"
 #include "CuTest.h"
 #include "MemoryManagerTest.h"
 #include "SyscallDispatcherTest.h"
@@ -8,6 +9,9 @@
 static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
+#ifdef BUDDY_MEMORY_MANAGER
+	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());
+#endif
 }
 
 static int runAllTests(void) {
