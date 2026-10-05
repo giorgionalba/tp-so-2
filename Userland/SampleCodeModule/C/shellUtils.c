@@ -44,7 +44,8 @@ void shell_printHelp(void) {
     printString("Commands available:\n"
                 "help        - Display this help.\n"
                 "clear       - Clear screen.\n"
-                "echo        - Print a message.\n");
+                "echo        - Print a message.\n"
+                "mem         - Print the memory status.\n");
 }
 
 void shell_printUnknownCommand(const char *line) {
@@ -60,4 +61,23 @@ void shell_clear(void) {
 void shell_printEcho(const char *args) {
     printString(args);
     putChar('\n');
+}
+
+static void printMemoryLine(const char *label, uint64_t bytes) {
+    printString(label);
+    printUint64(bytes);
+    printString(" bytes\n");
+}
+
+void shell_printMemoryStatus(void) {
+    MemoryInfo info;
+
+    if (getMemoryInfo(&info) != 0) {
+        printString("mem: could not read the memory status\n");
+        return;
+    }
+
+    printMemoryLine("Total: ", info.total);
+    printMemoryLine("Used:  ", info.used);
+    printMemoryLine("Free:  ", info.free);
 }
