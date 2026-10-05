@@ -4,19 +4,20 @@
 #include <stdint.h>
 
 #define MAX_COMMAND_LEN 128
-#define NULL ((void *)0)
 
 typedef enum {
     CMD_HELP,
     CMD_CLEAR,
     CMD_ECHO,
+    CMD_MEM,
     CMD_UNKNOWN
 } CommandCode;
 
 static const char *commandNames[] = {
     "help",
     "clear",
-    "echo"
+    "echo",
+    "mem"
 };
 
 #define COMMAND_COUNT ((int)(sizeof(commandNames) / sizeof(commandNames[0])))
@@ -52,6 +53,7 @@ void executeCommand(const char *line) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
         case CMD_ECHO:    shell_printEcho(args);                 break;
+        case CMD_MEM:     shell_printMemoryStatus();             break;
 
         default:                shell_printUnknownCommand(line); break;
     }

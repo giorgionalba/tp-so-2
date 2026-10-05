@@ -24,6 +24,18 @@ void setFontColor(uint32_t color) {
     int80(SYS_SET_FONT_COLOR, color, 0, 0, 0, 0);
 }
 
+void *malloc(size_t size) {
+    return (void *)int80(SYS_MALLOC, size, 0, 0, 0, 0);
+}
+
+void free(void *allocation) {
+    int80(SYS_FREE, (uint64_t)allocation, 0, 0, 0, 0);
+}
+
+uint64_t getMemoryInfo(MemoryInfo *info) {
+    return int80(SYS_MEM_INFO, (uint64_t)info, 0, 0, 0, 0);
+}
+
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);
