@@ -7,6 +7,9 @@ typedef enum {
 	SYS_CLEAR,
 	SYS_TICKS,
 	SYS_SET_FONT_COLOR,
+	SYS_MALLOC,
+	SYS_FREE,
+	SYS_MEM_INFO,
 	SYS_COUNT
 } Syscall;
 
