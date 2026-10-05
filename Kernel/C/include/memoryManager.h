@@ -3,15 +3,11 @@
 
 #include <stddef.h>
 
+#include "memoryInfo.h"
+
 #define MEMORY_MANAGER_STATE_SIZE 4096
 
 typedef struct MemoryManagerCDT *MemoryManagerADT;
-
-typedef struct {
-	size_t total;
-	size_t used;
-	size_t free;
-} MemoryInfo;
 
 MemoryManagerADT createMemoryManager(void *restrict memoryForMemoryManager, void *restrict managedMemory, size_t managedMemorySize);
 
