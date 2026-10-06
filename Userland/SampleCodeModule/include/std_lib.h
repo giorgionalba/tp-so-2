@@ -9,6 +9,7 @@
 
 
 uint64_t putChar(unsigned char character);
+uint64_t writeToStdout(const char *buffer, size_t length);
 uint64_t readChar(unsigned char * character);
 void     clearShell(void);
 uint64_t getTicks(void);

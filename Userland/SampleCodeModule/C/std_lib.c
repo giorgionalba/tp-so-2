@@ -8,6 +8,10 @@ uint64_t putChar(unsigned char character) {
     return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, 1, 0, 0);
 }
 
+uint64_t writeToStdout(const char *buffer, size_t length) {
+    return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, length, 0, 0);
+}
+
 uint64_t readChar(unsigned char * character) {
     return int80(SYS_READ, STDIN, (uint64_t)character, 1, 0, 0);
 }

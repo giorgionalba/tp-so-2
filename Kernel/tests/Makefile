@@ -3,21 +3,28 @@
 #
 # Para sumar una suite: crear <Nombre>Test.c/.h y registrarla en AllTest.c.
 # Los tests (*.c de este directorio) se detectan solos; solo hay que agregar a
-# KERNEL_SOURCES los modulos del kernel que prueben (y que no dependan del hardware).
+# KERNEL_SOURCES los modulos del kernel que prueben (y que no dependan del hardware)
+# y a USERLAND_SOURCES los modulos puros de userland.
+#
+# -fno-builtin hace que los tests llamen al memset de userland en vez de que el
+# compilador lo resuelva solo; -iquote expone los headers de userland sin que
+# tapen a los <string.h>, <stdio.h>, etc. del sistema.
 #
 # Los dos memory managers comparten la suite MemoryManagerTest: cada uno se compila
 # en su propio ejecutable. La suite BuddyMemoryManagerTest solo corre con el buddy.
 CC=gcc
-CFLAGS=-g -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -Wno-implicit-fallthrough -D_POSIX_C_SOURCE=200809L -I. -I../C/include -I../../Shared/include
+CFLAGS=-g -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -Wno-implicit-fallthrough -D_POSIX_C_SOURCE=200809L -fno-builtin -I. -I../C/include -I../../Shared/include -iquote $(USERLAND_INCLUDE)
 LDLIBS=-lm
 
 TARGET=KernelTests.out
 BUDDY_TARGET=KernelBuddyTests.out
 KERNEL_SOURCES=../C/syscallDispatcher.c ../C/spinlock.c
+USERLAND_INCLUDE=../../Userland/SampleCodeModule/include
+USERLAND_SOURCES=../../Userland/SampleCodeModule/C/string.c ../../Userland/SampleCodeModule/C/formatter.c
 MEMORY_MANAGER_SOURCE=../C/memoryManager.c
 BUDDY_MEMORY_MANAGER_SOURCE=../C/buddyMemoryManager.c
-SOURCES=$(wildcard *.c) $(KERNEL_SOURCES)
-HEADERS=$(wildcard *.h) $(wildcard ../C/include/*.h)
+SOURCES=$(wildcard *.c) $(KERNEL_SOURCES) $(USERLAND_SOURCES)
+HEADERS=$(wildcard *.h) $(wildcard ../C/include/*.h) $(USERLAND_INCLUDE)/formatter.h
 
 all: $(TARGET) $(BUDDY_TARGET)
 
