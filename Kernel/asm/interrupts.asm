@@ -24,6 +24,7 @@ EXTERN irqDispatcher
 EXTERN exceptionDispatcher
 EXTERN getStackBase
 EXTERN syscallDispatcher
+EXTERN schedule
 
 ; ============================================================
 ; Macros
@@ -168,7 +169,20 @@ haltcpu:
 ; ============================================================
 
 _irq00Handler:
-	irqHandlerMaster 0
+	pushState
+
+	mov rdi, 0
+	call irqDispatcher		; timer_handler: ticks++
+
+	mov rdi, rsp			; rsp del proceso interrumpido (apunta a su r15)
+	call schedule
+	mov rsp, rax			; desde aca estamos en el stack del proceso elegido
+
+	mov al, 20h				; EOI: se manda siempre, haya cambio de proceso o no
+	out 20h, al
+
+	popState
+	iretq
 
 _irq01Handler:
 	irqHandlerMaster 1
