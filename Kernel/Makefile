@@ -1,7 +1,7 @@
 include Makefile.inc
 
 KERNEL=kernel.bin
-KERNEL_ELF=kernel.elfgit add Kernel/Makefile
+KERNEL_ELF=kernel.elf
 OBJDIR=build/obj
 MEMORY_MANAGER?=memoryManager
 MEMORY_MANAGERS=C/memoryManager.c C/buddyMemoryManager.c
