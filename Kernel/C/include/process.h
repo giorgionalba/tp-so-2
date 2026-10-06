@@ -1,0 +1,26 @@
+#ifndef PROCESS_H
+#define PROCESS_H
+
+#include <stdint.h>
+
+typedef int64_t Pid;
+
+// Un proceso de prioridad p corre p + 1 ticks seguidos antes de ceder la CPU.
+#define PRIORITY_LOWEST 0
+#define PRIORITY_HIGHEST 2
+
+typedef enum {
+	READY,		// puede correr, espera su turno
+	RUNNING,	// es el que tiene la CPU ahora
+	BLOCKED		// no puede correr hasta que lo desbloqueen
+} ProcessState;
+
+// PCB minimo: lo justo para hacer context switch.
+typedef struct {
+	Pid pid;
+	ProcessState state;
+	uint8_t priority;
+	uint64_t rsp;		// donde quedo su stack despues de pushState; lo lee y escribe schedule
+} Process;
+
+#endif

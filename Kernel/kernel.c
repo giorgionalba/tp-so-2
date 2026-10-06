@@ -8,6 +8,7 @@
 #include <syscallHandlers.h>
 #include <videoDriver.h>
 #include <memoryManager.h>
+#include <scheduler.h>
 
 extern uint8_t bss;
 extern uint8_t endOfKernelBinary;
@@ -16,6 +17,7 @@ extern uint8_t endOfKernel;
 static const uint64_t PageSize = 0x1000;
 
 extern void cpu_hlt(void);
+extern void idleProcess(void);
 
 static void *const sampleCodeModuleAddress = (void *)0x400000;
 
@@ -67,6 +69,7 @@ int main()
 	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
 
 	initializeSyscalls();
+	scheduler_init(idleProcess);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
 	load_idt();
 
 	pic_unmask_keyboard();
