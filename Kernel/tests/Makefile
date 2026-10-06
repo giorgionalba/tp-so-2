@@ -13,7 +13,7 @@ LDLIBS=-lm
 
 TARGET=KernelTests.out
 BUDDY_TARGET=KernelBuddyTests.out
-KERNEL_SOURCES=../C/syscallDispatcher.c ../C/scheduler.c
+KERNEL_SOURCES=../C/syscallDispatcher.c ../C/scheduler.c ../C/spinlock.c
 MEMORY_MANAGER_SOURCE=../C/memoryManager.c
 BUDDY_MEMORY_MANAGER_SOURCE=../C/buddyMemoryManager.c
 SOURCES=$(wildcard *.c) $(KERNEL_SOURCES)
