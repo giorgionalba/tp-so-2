@@ -1,5 +1,5 @@
 #include <shellUtils.h>
-#include <std_lib.h>
+#include <syscallWrappers.h>
 #include <stdint.h>
 
 int shell_strcmp(const char *a, const char *b) {
