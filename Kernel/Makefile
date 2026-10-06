@@ -1,7 +1,7 @@
 include Makefile.inc
 
 KERNEL=kernel.bin
-KERNEL_ELF=kernel.elf
+KERNEL_ELF=kernel.elfgit add Kernel/Makefile
 OBJDIR=build/obj
 MEMORY_MANAGER?=memoryManager
 MEMORY_MANAGERS=C/memoryManager.c C/buddyMemoryManager.c
@@ -20,6 +20,9 @@ LOADEROBJECT=$(patsubst %.asm,$(OBJDIR)/%.o,$(LOADERSRC))
 STATICLIBS=
 
 all: $(KERNEL)
+
+buddy:
+	$(MAKE) all MEMORY_MANAGER=buddyMemoryManager
 
 $(MEMORY_MANAGER_STAMP): FORCE
 	mkdir -p $(OBJDIR)
@@ -43,4 +46,4 @@ $(OBJDIR)/%.o: %.asm
 clean:
 	rm -rf $(OBJDIR) asm/*.o C/*.o C/drivers/*.o *.o *.bin *.elf
 
-.PHONY: all clean FORCE
+.PHONY: all buddy clean FORCE
