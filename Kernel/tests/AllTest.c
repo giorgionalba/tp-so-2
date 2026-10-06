@@ -3,12 +3,14 @@
 #include "BuddyMemoryManagerTest.h"
 #include "CuTest.h"
 #include "MemoryManagerTest.h"
+#include "SpinlockTest.h"
 #include "SyscallDispatcherTest.h"
 
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
 static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
+	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
 	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());
 #endif
