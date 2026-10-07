@@ -10,5 +10,6 @@ void shell_printUnknownCommand(const char *line);
 void shell_clear(void);
 void shell_printEcho(const char *args);
 void shell_printMemoryStatus(void);
+void shell_runTestMm(const char *args);
 
 #endif

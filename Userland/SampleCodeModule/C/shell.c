@@ -10,6 +10,7 @@ typedef enum {
     CMD_CLEAR,
     CMD_ECHO,
     CMD_MEM,
+    CMD_TEST_MM,
     CMD_UNKNOWN
 } CommandCode;
 
@@ -17,7 +18,8 @@ static const char *commandNames[] = {
     "help",
     "clear",
     "echo",
-    "mem"
+    "mem",
+    "test_mm"
 };
 
 #define COMMAND_COUNT ((int)(sizeof(commandNames) / sizeof(commandNames[0])))
@@ -54,6 +56,7 @@ void executeCommand(const char *line) {
         case CMD_CLEAR:   shell_clear();                         break;
         case CMD_ECHO:    shell_printEcho(args);                 break;
         case CMD_MEM:     shell_printMemoryStatus();             break;
+        case CMD_TEST_MM: shell_runTestMm(args);                 break;
 
         default:                shell_printUnknownCommand(line); break;
     }

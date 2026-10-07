@@ -1,5 +1,6 @@
 #include <shellUtils.h>
 #include <syscallWrappers.h>
+#include <testRunners.h>
 #include <stdint.h>
 
 int shell_strcmp(const char *a, const char *b) {
@@ -45,7 +46,8 @@ void shell_printHelp(void) {
                 "help        - Display this help.\n"
                 "clear       - Clear screen.\n"
                 "echo        - Print a message.\n"
-                "mem         - Print the memory status.\n");
+                "mem         - Print the memory status.\n"
+                "test_mm     - Run the memory manager test: test_mm <max bytes>.\n");
 }
 
 void shell_printUnknownCommand(const char *line) {
@@ -80,4 +82,11 @@ void shell_printMemoryStatus(void) {
     printMemoryLine("Total: ", info.total);
     printMemoryLine("Used:  ", info.used);
     printMemoryLine("Free:  ", info.free);
+}
+
+void shell_runTestMm(const char *args) {
+    char *argv[] = {(char *)args};
+
+    if (test_mm(1, argv) != 0)
+        printString("test_mm: usage: test_mm <max bytes>\n");
 }
