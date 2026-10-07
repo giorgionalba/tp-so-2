@@ -4,6 +4,7 @@
 #include "CuTest.h"
 #include "FormatterTest.h"
 #include "MemoryManagerTest.h"
+#include "QueueTest.h"
 #include "SchedulerTest.h"
 #include "SpinlockTest.h"
 #include "StringTest.h"
@@ -15,6 +16,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 	CuSuiteAddSuite(suite, getSchedulerTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
+	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
 	CuSuiteAddSuite(suite, getFormatterTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
