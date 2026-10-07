@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "name": "tp-so-2",
+            "includePath": [
+                "${workspaceFolder}/Userland/SampleCodeModule/include",
+                "${workspaceFolder}/Kernel/C/include",
+                "${workspaceFolder}/Shared/include"
+            ],
+            "cStandard": "c99"
+        }
+    ],
+    "version": 4
+}
