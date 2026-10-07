@@ -14,7 +14,8 @@ typedef struct BlockHeader {
 	bool isFree;
 } BlockHeader;
 
-#define HEADER_SIZE sizeof(BlockHeader)
+#define ALIGN_UP(value) (((value) + MEMORY_ALIGNMENT - 1) / MEMORY_ALIGNMENT * MEMORY_ALIGNMENT)
+#define HEADER_SIZE ALIGN_UP(sizeof(BlockHeader))
 
 typedef struct MemoryManagerCDT {
 	uint8_t *regionStart;
@@ -122,17 +123,22 @@ static BlockHeader *mergeWithFreeBuddies(MemoryManagerADT mm, BlockHeader *block
 }
 
 MemoryManagerADT createMemoryManager(void *restrict memoryForMemoryManager, void *restrict managedMemory, size_t managedMemorySize) {
-	if (memoryForMemoryManager == NULL || managedMemory == NULL || managedMemorySize < MIN_BLOCK_SIZE)
+	if (memoryForMemoryManager == NULL || managedMemory == NULL)
+		return NULL;
+
+	uintptr_t alignedStart = ALIGN_UP((uintptr_t) managedMemory);
+	size_t alignmentPadding = alignedStart - (uintptr_t) managedMemory;
+	if (managedMemorySize < alignmentPadding + MIN_BLOCK_SIZE)
 		return NULL;
 
 	MemoryManagerADT mm = (MemoryManagerADT) memoryForMemoryManager;
-	mm->regionStart = (uint8_t *) managedMemory;
+	mm->regionStart = (uint8_t *) alignedStart;
 	mm->regionSize = 0;
 	mm->freeBytes = 0;
 	for (unsigned order = 0; order < MAX_ORDERS; order++)
 		mm->freeLists[order] = NULL;
 
-	carveRegion(mm, managedMemorySize);
+	carveRegion(mm, managedMemorySize - alignmentPadding);
 	return mm;
 }
 

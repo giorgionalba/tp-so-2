@@ -6,6 +6,7 @@
 #include "memoryInfo.h"
 
 #define MEMORY_MANAGER_STATE_SIZE 4096
+#define MEMORY_ALIGNMENT 16
 
 typedef struct MemoryManagerCDT *MemoryManagerADT;
 
