@@ -10,4 +10,6 @@
 
 MemoryManagerADT createMemoryManagerOverFreshMemory(CuTest *const cuTest, size_t managedMemorySize);
 
+MemoryManagerADT createMemoryManagerOverMisalignedMemory(CuTest *const cuTest, size_t managedMemorySize);
+
 #endif

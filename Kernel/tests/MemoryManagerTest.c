@@ -12,6 +12,9 @@
 #define MANY_ALLOCATIONS_QUANTITY 8
 #define MAX_ALLOCATIONS_UNTIL_EXHAUSTED 64
 #define LARGE_ALLOCATION_SIZE 16000
+#define ODD_SIZES_QUANTITY 4
+
+static const size_t OddSizes[ODD_SIZES_QUANTITY] = {1, 24, 100, 1000};
 
 void testAllocMemory(CuTest *const cuTest);
 void testTwoAllocations(CuTest *const cuTest);
@@ -29,6 +32,8 @@ void testFreeingNullChangesNothing(CuTest *const cuTest);
 void testDoubleFreeDoesNotCorruptTheAccounting(CuTest *const cuTest);
 void testManyAllocationsDoNotOverlap(CuTest *const cuTest);
 void testCoalescingAllowsALargeAllocation(CuTest *const cuTest);
+void testAllocationsOfOddSizesAreAligned(CuTest *const cuTest);
+void testAllocationsOverMisalignedMemoryAreAligned(CuTest *const cuTest);
 
 static const Test MemoryManagerTests[] = {
 	testAllocMemory,
@@ -46,10 +51,13 @@ static const Test MemoryManagerTests[] = {
 	testFreeingNullChangesNothing,
 	testDoubleFreeDoesNotCorruptTheAccounting,
 	testManyAllocationsDoNotOverlap,
-	testCoalescingAllowsALargeAllocation};
+	testCoalescingAllowsALargeAllocation,
+	testAllocationsOfOddSizesAreAligned,
+	testAllocationsOverMisalignedMemoryAreAligned};
 static const size_t TestQuantity = sizeof(MemoryManagerTests) / sizeof(MemoryManagerTests[0]);
 
 static inline void givenAMemoryManager(CuTest *const cuTest);
+static inline void givenAMemoryManagerOverMisalignedMemory(CuTest *const cuTest);
 static inline void givenAMemoryAmount(void);
 static inline void givenAnAllocation(void);
 static inline void givenMoreMemoryThanManaged(void);
@@ -68,6 +76,7 @@ static inline void whenNullIsFreed(void);
 static inline void whenTheAllocationsAreFreedInReverseOrder(void);
 static inline void whenTheAllocationsAreFreedInterleaved(void);
 static inline void whenEveryAllocationIsFilledWithItsIndex(void);
+static inline void whenAllocationsOfOddSizesAreMade(void);
 
 static inline void thenSomeMemoryIsReturned(CuTest *const cuTest);
 static inline void thenTheTwoAdressesAreDifferent(CuTest *const cuTest);
@@ -77,6 +86,7 @@ static inline void thenAllTheMemoryIsFree(CuTest *const cuTest);
 static inline void thenTheAllocationIsAccountedAsUsed(CuTest *const cuTest);
 static inline void thenNoMemoryIsReturned(CuTest *const cuTest);
 static inline void thenEveryAllocationKeepsItsContent(CuTest *const cuTest);
+static inline void thenEveryOddSizedAllocationIsAligned(CuTest *const cuTest);
 
 static MemoryManagerADT memoryManager;
 
@@ -86,6 +96,7 @@ static void *allocatedMemory = NULL;
 static void *anAllocation = NULL;
 static void *manyAllocations[MANY_ALLOCATIONS_QUANTITY];
 static void *exhaustingAllocations[MAX_ALLOCATIONS_UNTIL_EXHAUSTED];
+static void *oddSizedAllocations[ODD_SIZES_QUANTITY];
 static size_t exhaustingAllocationsQuantity;
 
 static MemoryInfo memoryInfo;
@@ -264,8 +275,28 @@ void testCoalescingAllowsALargeAllocation(CuTest *const cuTest) {
 	thenSomeMemoryIsReturned(cuTest);
 }
 
+void testAllocationsOfOddSizesAreAligned(CuTest *const cuTest) {
+	givenAMemoryManager(cuTest);
+
+	whenAllocationsOfOddSizesAreMade();
+
+	thenEveryOddSizedAllocationIsAligned(cuTest);
+}
+
+void testAllocationsOverMisalignedMemoryAreAligned(CuTest *const cuTest) {
+	givenAMemoryManagerOverMisalignedMemory(cuTest);
+
+	whenAllocationsOfOddSizesAreMade();
+
+	thenEveryOddSizedAllocationIsAligned(cuTest);
+}
+
 inline void givenAMemoryManager(CuTest *const cuTest) {
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
+}
+
+inline void givenAMemoryManagerOverMisalignedMemory(CuTest *const cuTest) {
+	memoryManager = createMemoryManagerOverMisalignedMemory(cuTest, MANAGED_MEMORY_SIZE);
 }
 
 inline void givenAMemoryAmount(void) {
@@ -341,6 +372,11 @@ inline void whenEveryAllocationIsFilledWithItsIndex(void) {
 		memset(manyAllocations[i], (int) i, memoryToAllocate);
 }
 
+inline void whenAllocationsOfOddSizesAreMade(void) {
+	for (size_t i = 0; i < ODD_SIZES_QUANTITY; i++)
+		oddSizedAllocations[i] = allocMemory(memoryManager, OddSizes[i]);
+}
+
 inline void whenMemoryIsWritten(void) {
 	*((char *) anAllocation) = WRITTEN_VALUE;
 }
@@ -392,5 +428,12 @@ inline void thenEveryAllocationKeepsItsContent(CuTest *const cuTest) {
 		CuAssertPtrNotNull(cuTest, manyAllocations[i]);
 		for (size_t j = 0; j < memoryToAllocate; j++)
 			CuAssertIntEquals(cuTest, (int) i, ((uint8_t *) manyAllocations[i])[j]);
+	}
+}
+
+inline void thenEveryOddSizedAllocationIsAligned(CuTest *const cuTest) {
+	for (size_t i = 0; i < ODD_SIZES_QUANTITY; i++) {
+		CuAssertPtrNotNull(cuTest, oddSizedAllocations[i]);
+		CuAssertTrue(cuTest, (uintptr_t) oddSizedAllocations[i] % MEMORY_ALIGNMENT == 0);
 	}
 }
