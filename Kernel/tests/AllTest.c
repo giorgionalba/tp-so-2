@@ -4,10 +4,12 @@
 #include "CuTest.h"
 #include "FormatterTest.h"
 #include "MemoryManagerTest.h"
+#include "ProcessContextTest.h"
 #include "QueueTest.h"
 #include "SchedulerTest.h"
 #include "SpinlockTest.h"
 #include "StringTest.h"
+#include "StringUtilsTest.h"
 #include "SyscallDispatcherTest.h"
 
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
@@ -15,9 +17,11 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 	CuSuiteAddSuite(suite, getSchedulerTestSuite());
+	CuSuiteAddSuite(suite, getProcessContextTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
+	CuSuiteAddSuite(suite, getStringUtilsTestSuite());
 	CuSuiteAddSuite(suite, getFormatterTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
 	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());

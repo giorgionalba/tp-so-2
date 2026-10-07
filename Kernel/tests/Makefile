@@ -18,7 +18,7 @@ LDLIBS=-lm
 
 TARGET=KernelTests.out
 BUDDY_TARGET=KernelBuddyTests.out
-KERNEL_SOURCES=../C/syscallDispatcher.c ../C/scheduler.c ../C/spinlock.c ../C/queue.c
+KERNEL_SOURCES=../C/syscallDispatcher.c ../C/scheduler.c ../C/spinlock.c ../C/queue.c ../C/processContext.c ../C/stringUtils.c
 USERLAND_INCLUDE=../../Userland/SampleCodeModule/include
 USERLAND_SOURCES=../../Userland/SampleCodeModule/C/string.c ../../Userland/SampleCodeModule/C/formatter.c
 MEMORY_MANAGER_SOURCE=../C/memoryManager.c

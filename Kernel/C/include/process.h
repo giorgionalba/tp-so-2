@@ -5,14 +5,18 @@
 
 typedef int64_t Pid;
 
+#define INVALID_PID ((Pid) -1)
+
 // Un proceso de prioridad p corre p + 1 ticks seguidos antes de ceder la CPU.
 #define PRIORITY_LOWEST 0
 #define PRIORITY_HIGHEST 2
+#define PRIORITY_DEFAULT PRIORITY_LOWEST
 
 typedef enum {
 	READY,		// puede correr, espera su turno
 	RUNNING,	// es el que tiene la CPU ahora
-	BLOCKED		// no puede correr hasta que lo desbloqueen
+	BLOCKED,	// no puede correr hasta que lo desbloqueen
+	ZOMBIE
 } ProcessState;
 
 // PCB minimo: lo justo para hacer context switch.

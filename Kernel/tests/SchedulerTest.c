@@ -36,10 +36,18 @@ void testIdleKeepsRunningWhileNobodyIsReady(CuTest *const cuTest);
 void testUnblockedProcessRunsAfterTheIdle(CuTest *const cuTest);
 void testBlockedProcessIsSkipped(CuTest *const cuTest);
 void testBlockingAnUnknownPidFails(CuTest *const cuTest);
+void testTerminatedProcessIsNeverScheduledAgain(CuTest *const cuTest);
+void testTerminatingTheRunningProcessSwitchesOnTheNextTick(CuTest *const cuTest);
+void testTerminatingAnUnknownPidFails(CuTest *const cuTest);
+void testTerminatedProcessCannotBeBlocked(CuTest *const cuTest);
+void testUnblockingDoesNotReviveATerminatedProcess(CuTest *const cuTest);
+void testIdleRunsWhenEveryProcessIsTerminated(CuTest *const cuTest);
+void testCurrentPidIsTheShellAtStart(CuTest *const cuTest);
+void testCurrentPidFollowsTheScheduledProcess(CuTest *const cuTest);
+void testCurrentPidIsInvalidWhileTheIdleRuns(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
-static const size_t TestQuantity = 15;
 static const Test SchedulerTests[] = {
 	testOnlyTheShellKeepsRunning,
 	testScheduleSwitchesToTheNextReadyProcess,
@@ -55,7 +63,17 @@ static const Test SchedulerTests[] = {
 	testIdleKeepsRunningWhileNobodyIsReady,
 	testUnblockedProcessRunsAfterTheIdle,
 	testBlockedProcessIsSkipped,
-	testBlockingAnUnknownPidFails};
+	testBlockingAnUnknownPidFails,
+	testTerminatedProcessIsNeverScheduledAgain,
+	testTerminatingTheRunningProcessSwitchesOnTheNextTick,
+	testTerminatingAnUnknownPidFails,
+	testTerminatedProcessCannotBeBlocked,
+	testUnblockingDoesNotReviveATerminatedProcess,
+	testIdleRunsWhenEveryProcessIsTerminated,
+	testCurrentPidIsTheShellAtStart,
+	testCurrentPidFollowsTheScheduledProcess,
+	testCurrentPidIsInvalidWhileTheIdleRuns};
+static const size_t TestQuantity = sizeof(SchedulerTests) / sizeof(SchedulerTests[0]);
 
 // Entry point de mentira para el idle: los tests nunca lo ejecutan, solo comparan su direccion.
 static void fakeIdle(void) {
@@ -65,11 +83,13 @@ static inline void givenAStartedScheduler(void);
 static inline void givenAReadyProcess(Pid pid, uint64_t rsp);
 static inline void givenAReadyProcessWithPriority(Pid pid, uint8_t priority, uint64_t rsp);
 static inline void givenABlockedProcess(Pid pid);
+static inline void givenATerminatedProcess(Pid pid);
 
 static inline void whenTheTimerInterrupts(uint64_t rsp);
 
 static inline void thenTheNextRspIs(CuTest *const cuTest, uint64_t expected);
 static inline void thenTheIdleIsRunning(CuTest *const cuTest);
+static inline void thenTheCurrentPidIs(CuTest *const cuTest, Pid expected);
 
 static uint64_t nextRsp;
 
@@ -258,12 +278,98 @@ void testBlockingAnUnknownPidFails(CuTest *const cuTest) {
 	CuAssertIntEquals(cuTest, -1, scheduler_unblock(UNKNOWN_PID));
 }
 
+void testTerminatedProcessIsNeverScheduledAgain(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenATerminatedProcess(1);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testTerminatingTheRunningProcessSwitchesOnTheNextTick(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcessWithPriority(1, PRIORITY_HIGHEST, FIRST_RSP);
+	whenTheTimerInterrupts(SHELL_RSP);
+	thenTheNextRspIs(cuTest, FIRST_RSP);
+
+	givenATerminatedProcess(1);
+	whenTheTimerInterrupts(FIRST_RSP);
+
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testTerminatingAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedScheduler();
+
+	CuAssertIntEquals(cuTest, -1, scheduler_terminate(UNKNOWN_PID));
+}
+
+void testTerminatedProcessCannotBeBlocked(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenATerminatedProcess(1);
+
+	CuAssertIntEquals(cuTest, -1, scheduler_block(1));
+}
+
+void testUnblockingDoesNotReviveATerminatedProcess(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenATerminatedProcess(1);
+
+	scheduler_unblock(1);
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testIdleRunsWhenEveryProcessIsTerminated(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenATerminatedProcess(0);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheIdleIsRunning(cuTest);
+}
+
+void testCurrentPidIsTheShellAtStart(CuTest *const cuTest) {
+	givenAStartedScheduler();
+
+	thenTheCurrentPidIs(cuTest, 0);
+}
+
+void testCurrentPidFollowsTheScheduledProcess(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheCurrentPidIs(cuTest, 1);
+}
+
+void testCurrentPidIsInvalidWhileTheIdleRuns(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenABlockedProcess(0);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheCurrentPidIs(cuTest, INVALID_PID);
+}
+
 inline void givenAStartedScheduler(void) {
 	scheduler_init(fakeIdle);
 }
 
 inline void givenABlockedProcess(Pid pid) {
 	scheduler_block(pid);
+}
+
+inline void givenATerminatedProcess(Pid pid) {
+	scheduler_terminate(pid);
 }
 
 inline void givenAReadyProcess(Pid pid, uint64_t rsp) {
@@ -280,6 +386,10 @@ inline void whenTheTimerInterrupts(uint64_t rsp) {
 
 inline void thenTheNextRspIs(CuTest *const cuTest, uint64_t expected) {
 	CuAssertTrue(cuTest, nextRsp == expected);
+}
+
+inline void thenTheCurrentPidIs(CuTest *const cuTest, Pid expected) {
+	CuAssertTrue(cuTest, scheduler_getCurrentPid() == expected);
 }
 
 inline void thenTheIdleIsRunning(CuTest *const cuTest) {

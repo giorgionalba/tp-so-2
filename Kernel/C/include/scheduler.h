@@ -20,6 +20,10 @@ int scheduler_addProcess(Pid pid, uint8_t priority, uint64_t rsp);
 int scheduler_block(Pid pid);
 int scheduler_unblock(Pid pid);
 
+int scheduler_terminate(Pid pid);
+
+Pid scheduler_getCurrentPid(void);
+
 // Guarda rsp en el proceso actual. Si todavia le quedan ticks de su quantum (priority + 1)
 // devuelve el mismo rsp; si no, elige el siguiente con Round Robin y devuelve su rsp.
 // Si nadie esta READY devuelve el rsp del idle. Antes de scheduler_init devuelve el mismo rsp.

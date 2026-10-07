@@ -1,15 +1,13 @@
 #include <stddef.h>
 
+#include "processContext.h"
 #include "scheduler.h"
 
 #define SHELL_PID 0
-#define IDLE_PID -1				// el idle no esta en la tabla de procesos
-#define DEFAULT_PRIORITY PRIORITY_LOWEST
+#define IDLE_PID INVALID_PID
 
 #define IDLE_STACK_QWORDS 512	// 4 KiB
-#define KERNEL_CODE_SELECTOR 0x08
-#define RFLAGS_INTERRUPTS_ON 0x202	// IF=1; el bit 1 vale 1 siempre
-#define PUSHSTATE_REGISTERS 15
+#define STACK_ALIGNMENT 16
 
 static Process processes[MAX_PROCESSES];
 static uint64_t processCount = 0;
@@ -18,7 +16,7 @@ static Process *current = NULL;				// NULL = scheduler sin iniciar
 static uint8_t ticksLeft = 0;				// ticks extra que le quedan al actual antes de ceder la CPU
 
 static Process idle;						// fuera de la tabla: no participa del round robin
-static uint64_t idleStack[IDLE_STACK_QWORDS] __attribute__((aligned(16)));
+static uint64_t idleStack[IDLE_STACK_QWORDS] __attribute__((aligned(STACK_ALIGNMENT)));
 
 static void fillProcess(Process *process, Pid pid, ProcessState state, uint8_t priority, uint64_t rsp) {
 	process->pid = pid;
@@ -27,21 +25,9 @@ static void fillProcess(Process *process, Pid pid, ProcessState state, uint8_t p
 	process->rsp = rsp;
 }
 
-// Arma el stack como si el proceso hubiera sido interrumpido justo antes de empezar:
-// lo que lee iretq y, debajo, los 15 registros de pushState. Devuelve el rsp a guardar en el PCB.
-static uint64_t buildInitialStack(uint64_t *stack, uint64_t stackQwords, void (*entryPoint)(void)) {
-	uint64_t *sp = stack + stackQwords;
-	uint64_t processRsp = (uint64_t) (sp - 1);	// al entrar a una funcion rsp = 8 (mod 16)
-
-	*--sp = 0;						// SS
-	*--sp = processRsp;				// RSP
-	*--sp = RFLAGS_INTERRUPTS_ON;	// RFLAGS
-	*--sp = KERNEL_CODE_SELECTOR;	// CS
-	*--sp = (uint64_t) entryPoint;	// RIP
-	for (int i = 0; i < PUSHSTATE_REGISTERS; i++)
-		*--sp = 0;					// rax..r15
-
-	return (uint64_t) sp;
+static uint64_t buildIdleContext(void (*idleEntry)(void)) {
+	EntryCall idleCall = {.entryPoint = (uint64_t) idleEntry};
+	return buildInitialContext(idleStack, sizeof(idleStack), &idleCall);
 }
 
 static Process *findProcess(Pid pid) {
@@ -53,9 +39,9 @@ static Process *findProcess(Pid pid) {
 }
 
 void scheduler_init(void (*idleEntry)(void)) {
-	fillProcess(&idle, IDLE_PID, READY, PRIORITY_LOWEST, buildInitialStack(idleStack, IDLE_STACK_QWORDS, idleEntry));
+	fillProcess(&idle, IDLE_PID, READY, PRIORITY_LOWEST, buildIdleContext(idleEntry));
 
-	fillProcess(&processes[0], SHELL_PID, RUNNING, DEFAULT_PRIORITY, 0);
+	fillProcess(&processes[0], SHELL_PID, RUNNING, PRIORITY_DEFAULT, 0);
 	processCount = 1;
 	currentIndex = 0;
 	current = &processes[0];
@@ -73,7 +59,7 @@ int scheduler_addProcess(Pid pid, uint8_t priority, uint64_t rsp) {
 
 int scheduler_block(Pid pid) {
 	Process *process = findProcess(pid);
-	if (process == NULL)
+	if (process == NULL || process->state == ZOMBIE)
 		return -1;
 
 	process->state = BLOCKED;
@@ -88,6 +74,19 @@ int scheduler_unblock(Pid pid) {
 	if (process->state == BLOCKED)
 		process->state = READY;
 	return 0;
+}
+
+int scheduler_terminate(Pid pid) {
+	Process *process = findProcess(pid);
+	if (process == NULL)
+		return -1;
+
+	process->state = ZOMBIE;
+	return 0;
+}
+
+Pid scheduler_getCurrentPid(void) {
+	return current == NULL ? INVALID_PID : current->pid;
 }
 
 uint64_t schedule(uint64_t rsp) {
