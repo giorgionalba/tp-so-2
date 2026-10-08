@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <keyboardDriver.h>
 #include <memoryManager.h>
+#include <processSyscalls.h>
 #include <syscallDispatcher.h>
 #include <syscallHandlers.h>
 #include <time.h>
@@ -26,6 +27,7 @@ void initializeSyscalls(void) {
 	registerSyscall(SYS_MALLOC, sysMalloc);
 	registerSyscall(SYS_FREE, sysFree);
 	registerSyscall(SYS_MEM_INFO, sysMemInfo);
+	registerProcessSyscalls();
 }
 
 static uint64_t sysRead(const SyscallArgs *args) {
