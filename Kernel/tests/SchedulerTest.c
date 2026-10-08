@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "CuTest.h"
+#include "defs.h"
 #include "scheduler.h"
 #include "SchedulerTest.h"
 
@@ -210,7 +211,7 @@ void testIdleStackLooksLikeAnInterruptedProcess(CuTest *const cuTest) {
 	for (int i = 0; i < FRAME_RIP; i++)
 		CuAssertTrue(cuTest, frame[i] == 0);
 	CuAssertTrue(cuTest, frame[FRAME_RIP] == (uint64_t) fakeIdle);
-	CuAssertTrue(cuTest, frame[FRAME_CS] == 0x08);
+	CuAssertTrue(cuTest, frame[FRAME_CS] == KERNEL_CODE_SELECTOR);
 	CuAssertTrue(cuTest, frame[FRAME_RFLAGS] == 0x202);
 	CuAssertTrue(cuTest, frame[FRAME_RSP] % 16 == 8);
 	CuAssertTrue(cuTest, frame[FRAME_SS] == 0);
