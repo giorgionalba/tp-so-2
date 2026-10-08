@@ -4,7 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define KERNEL_CODE_SELECTOR 0x08
+#include "defs.h"
+
 #define KERNEL_STACK_SELECTOR 0x00
 #define RFLAGS_INTERRUPTS_ENABLED 0x202
 

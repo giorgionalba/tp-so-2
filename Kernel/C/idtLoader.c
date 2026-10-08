@@ -28,23 +28,21 @@ static void setup_IDT_entry (int index, uint64_t offset);
 
 void load_idt() {
 
-  setup_IDT_entry (0x20, (uint64_t)&_irq00Handler);
-  setup_IDT_entry (0x21, (uint64_t)&_irq01Handler);
-  setup_IDT_entry(0x00, (uint64_t)&_exception00Handler);
-  setup_IDT_entry(0x06, (uint64_t)&_exception06Handler);
-  setup_IDT_entry(0x80, (uint64_t)&_syscallHandler);
+  setup_IDT_entry(VECTOR_TIMER, (uint64_t)&_irq00Handler);
+  setup_IDT_entry(VECTOR_KEYBOARD, (uint64_t)&_irq01Handler);
+  setup_IDT_entry(VECTOR_DIVIDE_ERROR, (uint64_t)&_exception00Handler);
+  setup_IDT_entry(VECTOR_INVALID_OPCODE, (uint64_t)&_exception06Handler);
+  setup_IDT_entry(VECTOR_SYSCALL, (uint64_t)&_syscallHandler);
   setup_IDT_entry(RESCHEDULE_INTERRUPT_VECTOR, (uint64_t)&_rescheduleHandler);
 
+	picMasterMask(PIC_MASTER_ONLY_TIMER);
+	picSlaveMask(PIC_SLAVE_ALL_MASKED);
 
-	//Solo interrupcion timer tick habilitadas
-	picMasterMask(0xFE); 
-	picSlaveMask(0xFF);
-        
 	_sti();
 }
 
 static void setup_IDT_entry (int index, uint64_t offset) {
-  idt[index].selector = 0x08;
+  idt[index].selector = KERNEL_CODE_SELECTOR;
   idt[index].offset_l = offset & 0xFFFF;
   idt[index].offset_m = (offset >> 16) & 0xFFFF;
   idt[index].offset_h = (offset >> 32) & 0xFFFFFFFF;

@@ -12,6 +12,17 @@
 #define ACS_INT_386 	0x0E		/* Interrupt GATE 32 bits */
 #define ACS_INT         ( ACS_PRESENT | ACS_INT_386 )
 
+#define KERNEL_CODE_SELECTOR 0x08
+
+#define VECTOR_DIVIDE_ERROR     0x00
+#define VECTOR_INVALID_OPCODE   0x06
+#define VECTOR_TIMER            0x20
+#define VECTOR_KEYBOARD         0x21
+#define VECTOR_SYSCALL          0x80
+
+#define PIC_MASTER_ONLY_TIMER   0xFE
+#define PIC_SLAVE_ALL_MASKED    0xFF
+
 
 #define ACS_CODE        (ACS_PRESENT | ACS_CSEG | ACS_READ)
 #define ACS_DATA        (ACS_PRESENT | ACS_DSEG | ACS_WRITE)
