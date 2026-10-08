@@ -10,6 +10,7 @@ GLOBAL _hlt
 
 GLOBAL _irq00Handler
 GLOBAL _irq01Handler
+GLOBAL _rescheduleHandler
 
 GLOBAL _exception00Handler
 GLOBAL _exception06Handler
@@ -25,6 +26,7 @@ EXTERN exceptionDispatcher
 EXTERN getStackBase
 EXTERN syscallDispatcher
 EXTERN schedule
+EXTERN scheduler_yield
 
 ; ============================================================
 ; Macros
@@ -186,6 +188,14 @@ _irq00Handler:
 
 _irq01Handler:
 	irqHandlerMaster 1
+
+_rescheduleHandler:
+	pushState
+	mov rdi, rsp
+	call scheduler_yield
+	mov rsp, rax
+	popState
+	iretq
 
 ; ============================================================
 ; Exception handlers

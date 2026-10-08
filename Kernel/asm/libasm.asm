@@ -2,6 +2,9 @@ GLOBAL cpu_hlt
 GLOBAL atomicExchange
 GLOBAL saveInterruptStateAndDisable
 GLOBAL restoreInterruptState
+GLOBAL forceContextSwitch
+
+%define RESCHEDULE_INTERRUPT 81h
 
 section .text
 	
@@ -23,4 +26,8 @@ saveInterruptStateAndDisable:
 restoreInterruptState:
 	push rdi
 	popfq
+	ret
+
+forceContextSwitch:
+	int RESCHEDULE_INTERRUPT
 	ret

@@ -89,6 +89,11 @@ Pid scheduler_getCurrentPid(void) {
 	return current == NULL ? INVALID_PID : current->pid;
 }
 
+uint64_t scheduler_yield(uint64_t rsp) {
+	ticksLeft = 0;
+	return schedule(rsp);
+}
+
 uint64_t schedule(uint64_t rsp) {
 	if (current == NULL)
 		return rsp;
