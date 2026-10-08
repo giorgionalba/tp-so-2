@@ -6,6 +6,7 @@
 #include "MemoryManagerTest.h"
 #include "ProcessArgumentsTest.h"
 #include "ProcessContextTest.h"
+#include "ProcessManagerTest.h"
 #include "QueueTest.h"
 #include "SchedulerTest.h"
 #include "SpinlockTest.h"
@@ -20,6 +21,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getSchedulerTestSuite());
 	CuSuiteAddSuite(suite, getProcessContextTestSuite());
 	CuSuiteAddSuite(suite, getProcessArgumentsTestSuite());
+	CuSuiteAddSuite(suite, getProcessManagerTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
