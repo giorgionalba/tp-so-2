@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "CuTest.h"
+#include "processTable.h"
 #include "scheduler.h"
 #include "SchedulerTest.h"
 
@@ -25,7 +26,9 @@ void testOnlyTheShellKeepsRunning(CuTest *const cuTest);
 void testScheduleSwitchesToTheNextReadyProcess(CuTest *const cuTest);
 void testScheduleSavesTheRspOfTheInterruptedProcess(CuTest *const cuTest);
 void testProcessesRunInRoundRobinOrder(CuTest *const cuTest);
-void testAddingMoreThanTheMaximumFails(CuTest *const cuTest);
+void testReservedButNotAdmittedProcessIsNotScheduled(CuTest *const cuTest);
+void testAdmittingAnUnknownPidFails(CuTest *const cuTest);
+void testAdmittingTwiceFails(CuTest *const cuTest);
 void testInitForgetsThePreviousProcesses(CuTest *const cuTest);
 void testHighestPriorityProcessRunsForThreeTicks(CuTest *const cuTest);
 void testProcessesWithDifferentPrioritiesKeepTheRoundRobinOrder(CuTest *const cuTest);
@@ -56,7 +59,9 @@ static const Test SchedulerTests[] = {
 	testScheduleSwitchesToTheNextReadyProcess,
 	testScheduleSavesTheRspOfTheInterruptedProcess,
 	testProcessesRunInRoundRobinOrder,
-	testAddingMoreThanTheMaximumFails,
+	testReservedButNotAdmittedProcessIsNotScheduled,
+	testAdmittingAnUnknownPidFails,
+	testAdmittingTwiceFails,
 	testInitForgetsThePreviousProcesses,
 	testHighestPriorityProcessRunsForThreeTicks,
 	testProcessesWithDifferentPrioritiesKeepTheRoundRobinOrder,
@@ -86,6 +91,7 @@ static void fakeIdle(void) {
 }
 
 static inline void givenAStartedScheduler(void);
+static inline void givenAReservedProcess(Pid pid, uint8_t priority, uint64_t rsp);
 static inline void givenAReadyProcess(Pid pid, uint64_t rsp);
 static inline void givenAReadyProcessWithPriority(Pid pid, uint8_t priority, uint64_t rsp);
 static inline void givenABlockedProcess(Pid pid);
@@ -153,14 +159,26 @@ void testProcessesRunInRoundRobinOrder(CuTest *const cuTest) {
 	thenTheNextRspIs(cuTest, SHELL_RSP);
 }
 
-void testAddingMoreThanTheMaximumFails(CuTest *const cuTest) {
+void testReservedButNotAdmittedProcessIsNotScheduled(CuTest *const cuTest) {
 	givenAStartedScheduler();
-	for (Pid pid = 1; pid < MAX_PROCESSES; pid++)
-		CuAssertIntEquals(cuTest, 0, scheduler_addProcess(pid, PRIORITY_LOWEST, FIRST_RSP));
+	givenAReservedProcess(1, PRIORITY_LOWEST, FIRST_RSP);
 
-	int added = scheduler_addProcess(MAX_PROCESSES, PRIORITY_LOWEST, FIRST_RSP);
+	whenTheTimerInterrupts(SHELL_RSP);
 
-	CuAssertIntEquals(cuTest, -1, added);
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testAdmittingAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedScheduler();
+
+	CuAssertIntEquals(cuTest, -1, scheduler_admit(UNKNOWN_PID));
+}
+
+void testAdmittingTwiceFails(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+
+	CuAssertIntEquals(cuTest, -1, scheduler_admit(1));
 }
 
 void testInitForgetsThePreviousProcesses(CuTest *const cuTest) {
@@ -211,10 +229,12 @@ void testProcessesWithDifferentPrioritiesKeepTheRoundRobinOrder(CuTest *const cu
 void testPriorityAboveTheHighestIsRejected(CuTest *const cuTest) {
 	givenAStartedScheduler();
 
-	int added = scheduler_addProcess(1, PRIORITY_HIGHEST + 1, FIRST_RSP);
+	givenAReservedProcess(1, PRIORITY_HIGHEST + 1, FIRST_RSP);
+
+	int admitted = scheduler_admit(1);
 	whenTheTimerInterrupts(SHELL_RSP);
 
-	CuAssertIntEquals(cuTest, -1, added);
+	CuAssertIntEquals(cuTest, -1, admitted);
 	thenTheNextRspIs(cuTest, SHELL_RSP);
 }
 
@@ -400,7 +420,15 @@ void testYieldFromATerminatedProcessNeverComesBack(CuTest *const cuTest) {
 }
 
 inline void givenAStartedScheduler(void) {
-	scheduler_init(fakeIdle);
+	processTable_init();
+	processTable_reserve(SHELL_PID);
+	scheduler_init(fakeIdle, SHELL_PID);
+}
+
+inline void givenAReservedProcess(Pid pid, uint8_t priority, uint64_t rsp) {
+	ProcessControlBlock *process = processTable_reserve(pid);
+	process->priority = priority;
+	process->rsp = rsp;
 }
 
 inline void givenABlockedProcess(Pid pid) {
@@ -412,11 +440,12 @@ inline void givenATerminatedProcess(Pid pid) {
 }
 
 inline void givenAReadyProcess(Pid pid, uint64_t rsp) {
-	scheduler_addProcess(pid, PRIORITY_LOWEST, rsp);
+	givenAReadyProcessWithPriority(pid, PRIORITY_LOWEST, rsp);
 }
 
 inline void givenAReadyProcessWithPriority(Pid pid, uint8_t priority, uint64_t rsp) {
-	scheduler_addProcess(pid, priority, rsp);
+	givenAReservedProcess(pid, priority, rsp);
+	scheduler_admit(pid);
 }
 
 inline void whenTheTimerInterrupts(uint64_t rsp) {

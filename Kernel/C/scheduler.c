@@ -1,65 +1,66 @@
 #include <stddef.h>
 
 #include "processContext.h"
+#include "processTable.h"
 #include "scheduler.h"
 
-#define SHELL_PID 0
 #define IDLE_PID INVALID_PID
 
 #define IDLE_STACK_QWORDS 512	// 4 KiB
 #define STACK_ALIGNMENT 16
 
-static Process processes[MAX_PROCESSES];
-static uint64_t processCount = 0;
-static uint64_t currentIndex = 0;			// indice del ultimo proceso de la tabla que tuvo la CPU
-static Process *current = NULL;				// NULL = scheduler sin iniciar
+static size_t currentIndex = 0;				// indice del ultimo proceso de la tabla que tuvo la CPU
+static ProcessControlBlock *current = NULL;	// NULL = scheduler sin iniciar
 static uint8_t ticksLeft = 0;				// ticks extra que le quedan al actual antes de ceder la CPU
 
-static Process idle;						// fuera de la tabla: no participa del round robin
+static ProcessControlBlock idle;			// fuera de la tabla: no participa del round robin
 static uint64_t idleStack[IDLE_STACK_QWORDS] __attribute__((aligned(STACK_ALIGNMENT)));
-
-static void fillProcess(Process *process, Pid pid, ProcessState state, uint8_t priority, uint64_t rsp) {
-	process->pid = pid;
-	process->state = state;
-	process->priority = priority;
-	process->rsp = rsp;
-}
 
 static uint64_t buildIdleContext(void (*idleEntry)(void)) {
 	EntryCall idleCall = {.entryPoint = (uint64_t) idleEntry};
 	return buildInitialContext(idleStack, sizeof(idleStack), &idleCall);
 }
 
-static Process *findProcess(Pid pid) {
-	for (uint64_t i = 0; i < processCount; i++) {
-		if (processes[i].pid == pid)
-			return &processes[i];
-	}
-	return NULL;
+static void initIdle(void (*idleEntry)(void)) {
+	idle = (ProcessControlBlock) {
+		.pid = IDLE_PID,
+		.state = READY,
+		.priority = PRIORITY_LOWEST,
+		.rsp = buildIdleContext(idleEntry),
+	};
 }
 
-void scheduler_init(void (*idleEntry)(void)) {
-	fillProcess(&idle, IDLE_PID, READY, PRIORITY_LOWEST, buildIdleContext(idleEntry));
+static size_t indexOf(const ProcessControlBlock *process) {
+	size_t index = 0;
+	while (processTable_at(index) != process)
+		index++;
+	return index;
+}
 
-	fillProcess(&processes[0], SHELL_PID, RUNNING, PRIORITY_DEFAULT, 0);
-	processCount = 1;
-	currentIndex = 0;
-	current = &processes[0];
+void scheduler_init(void (*idleEntry)(void), Pid runningPid) {
+	initIdle(idleEntry);
+
+	current = processTable_find(runningPid);
+	if (current == NULL)
+		return;
+
+	current->state = RUNNING;
+	currentIndex = indexOf(current);
 	ticksLeft = current->priority;
 }
 
-int scheduler_addProcess(Pid pid, uint8_t priority, uint64_t rsp) {
-	if (processCount >= MAX_PROCESSES || priority > PRIORITY_HIGHEST)
+int scheduler_admit(Pid pid) {
+	ProcessControlBlock *process = processTable_find(pid);
+	if (process == NULL || process->state != NEW || process->priority > PRIORITY_HIGHEST)
 		return -1;
 
-	fillProcess(&processes[processCount], pid, READY, priority, rsp);
-	processCount++;
+	process->state = READY;
 	return 0;
 }
 
 int scheduler_block(Pid pid) {
-	Process *process = findProcess(pid);
-	if (process == NULL || process->state == ZOMBIE)
+	ProcessControlBlock *process = processTable_find(pid);
+	if (process == NULL || process->state == NEW || process->state == ZOMBIE)
 		return -1;
 
 	process->state = BLOCKED;
@@ -67,7 +68,7 @@ int scheduler_block(Pid pid) {
 }
 
 int scheduler_unblock(Pid pid) {
-	Process *process = findProcess(pid);
+	ProcessControlBlock *process = processTable_find(pid);
 	if (process == NULL)
 		return -1;
 
@@ -77,7 +78,7 @@ int scheduler_unblock(Pid pid) {
 }
 
 int scheduler_terminate(Pid pid) {
-	Process *process = findProcess(pid);
+	ProcessControlBlock *process = processTable_find(pid);
 	if (process == NULL)
 		return -1;
 
@@ -110,11 +111,12 @@ uint64_t schedule(uint64_t rsp) {
 	// Recorre en circulo desde el siguiente; en la ultima vuelta llega al ultimo que corrio.
 	// Si nadie esta READY, corre el idle.
 	current = &idle;
-	for (uint64_t offset = 1; offset <= processCount; offset++) {
-		uint64_t candidate = (currentIndex + offset) % processCount;
-		if (processes[candidate].state == READY) {
+	for (size_t offset = 1; offset <= MAX_PROCESSES; offset++) {
+		size_t candidate = (currentIndex + offset) % MAX_PROCESSES;
+		ProcessControlBlock *process = processTable_at(candidate);
+		if (process->state == READY) {
 			currentIndex = candidate;
-			current = &processes[candidate];
+			current = process;
 			break;
 		}
 	}

@@ -6,106 +6,83 @@
 #include "processArguments.h"
 #include "processContext.h"
 #include "processManager.h"
+#include "processTable.h"
 #include "scheduler.h"
 #include "stringUtils.h"
 
 #define PROCESS_STACK_SIZE 0x4000
-#define PROCESS_NAME_CAPACITY 32
-#define FIRST_CREATED_PID 1
-#define NO_EXIT_CODE 0
-
-typedef struct {
-	Pid pid;
-	Pid parentPid;
-	char name[PROCESS_NAME_CAPACITY];
-	void *stack;
-	uint64_t argc;
-	char **argv;
-	int64_t exitCode;
-	bool inUse;
-} ProcessControlBlock;
+#define SHELL_NAME "shell"
+#define FIRST_CREATED_PID (SHELL_PID + 1)
 
 static MemoryManagerADT memoryManager;
-static ProcessControlBlock processes[MAX_PROCESSES];
 static Pid nextPid;
 
 static void startProcess(ProcessMain main, uint64_t argc, char **argv) {
 	processManager_exitCurrent(main(argc, argv));
 }
 
-static ProcessControlBlock *findFreeBlock(void) {
-	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		if (!processes[i].inUse)
-			return &processes[i];
-	}
-	return NULL;
+static void describe(ProcessControlBlock *process, const char *name, Pid parentPid) {
+	copyString(process->name, name, PROCESS_NAME_CAPACITY);
+	process->parentPid = parentPid;
+	process->priority = PRIORITY_DEFAULT;
 }
 
-static ProcessControlBlock *findBlock(Pid pid) {
-	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		if (processes[i].inUse && processes[i].pid == pid)
-			return &processes[i];
-	}
-	return NULL;
-}
-
-static bool reserveResources(ProcessControlBlock *block, uint64_t argc, char *const argv[]) {
-	block->stack = allocMemory(memoryManager, PROCESS_STACK_SIZE);
-	if (block->stack == NULL)
+static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {
+	process->stack = allocMemory(memoryManager, PROCESS_STACK_SIZE);
+	if (process->stack == NULL)
 		return false;
 
-	block->argv = copyArguments(memoryManager, argc, argv);
-	if (block->argv == NULL) {
-		freeMemory(memoryManager, block->stack);
+	process->argv = copyArguments(memoryManager, argc, argv);
+	if (process->argv == NULL) {
+		freeMemory(memoryManager, process->stack);
 		return false;
 	}
 
-	block->argc = argc;
+	process->argc = argc;
 	return true;
 }
 
-static void releaseResources(ProcessControlBlock *block) {
-	releaseArguments(memoryManager, block->argv);
-	freeMemory(memoryManager, block->stack);
+static void releaseResources(ProcessControlBlock *process) {
+	releaseArguments(memoryManager, process->argv);
+	freeMemory(memoryManager, process->stack);
 }
 
-static uint64_t buildStartContext(ProcessControlBlock *block, ProcessMain main) {
+static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
 	EntryCall call = {
 		.entryPoint = (uint64_t) startProcess,
 		.firstArgument = (uint64_t) main,
-		.secondArgument = block->argc,
-		.thirdArgument = (uint64_t) block->argv,
+		.secondArgument = process->argc,
+		.thirdArgument = (uint64_t) process->argv,
 	};
-	return buildInitialContext(block->stack, PROCESS_STACK_SIZE, &call);
-}
-
-static void registerBlock(ProcessControlBlock *block, const char *name) {
-	block->pid = nextPid++;
-	block->parentPid = scheduler_getCurrentPid();
-	copyString(block->name, name, PROCESS_NAME_CAPACITY);
-	block->exitCode = NO_EXIT_CODE;
-	block->inUse = true;
+	return buildInitialContext(process->stack, PROCESS_STACK_SIZE, &call);
 }
 
 static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
-	ProcessControlBlock *block = findFreeBlock();
-	if (block == NULL || !reserveResources(block, argc, argv))
+	ProcessControlBlock *process = processTable_reserve(nextPid);
+	if (process == NULL)
 		return INVALID_PID;
 
-	if (scheduler_addProcess(nextPid, PRIORITY_DEFAULT, buildStartContext(block, main)) != 0) {
-		releaseResources(block);
+	describe(process, name, scheduler_getCurrentPid());
+	if (!reserveResources(process, argc, argv)) {
+		processTable_release(process);
 		return INVALID_PID;
 	}
 
-	registerBlock(block, name);
-	return block->pid;
+	process->rsp = buildStartContext(process, main);
+	if (scheduler_admit(process->pid) != 0) {
+		releaseResources(process);
+		processTable_release(process);
+		return INVALID_PID;
+	}
+
+	return nextPid++;
 }
 
 void processManager_init(MemoryManagerADT manager) {
 	memoryManager = manager;
 	nextPid = FIRST_CREATED_PID;
-	for (size_t i = 0; i < MAX_PROCESSES; i++)
-		processes[i].inUse = false;
+	processTable_init();
+	describe(processTable_reserve(SHELL_PID), SHELL_NAME, INVALID_PID);
 }
 
 Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
@@ -122,9 +99,9 @@ void processManager_exitCurrent(int64_t exitCode) {
 	saveInterruptStateAndDisable();
 
 	Pid pid = scheduler_getCurrentPid();
-	ProcessControlBlock *block = findBlock(pid);
-	if (block != NULL)
-		block->exitCode = exitCode;
+	ProcessControlBlock *process = processTable_find(pid);
+	if (process != NULL)
+		process->exitCode = exitCode;
 	scheduler_terminate(pid);
 
 	forceContextSwitch();

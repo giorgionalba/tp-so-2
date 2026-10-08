@@ -5,15 +5,9 @@
 
 #include "process.h"
 
-#define MAX_PROCESSES 64
+void scheduler_init(void (*idleEntry)(void), Pid runningPid);
 
-// Reinicia el scheduler y registra lo que se esta ejecutando ahora (main/shell) como proceso 0.
-// Su rsp se completa en el primer schedule. idleEntry es lo que corre cuando nadie esta READY.
-void scheduler_init(void (*idleEntry)(void));
-
-// Agrega un proceso READY cuyo stack ya esta armado en rsp. Uso interno del kernel.
-// Devuelve 0 si pudo, -1 si no hay lugar o la prioridad no es valida.
-int scheduler_addProcess(Pid pid, uint8_t priority, uint64_t rsp);
+int scheduler_admit(Pid pid);
 
 // Bloquea / desbloquea un proceso. Si se bloquea al actual, sigue corriendo hasta el proximo tick.
 // Devuelven 0 si pudieron, -1 si no existe un proceso con ese pid.

@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "ContextSwitchFake.h"
 #include "CpuFake.h"
@@ -9,17 +10,18 @@
 #include "ProcessManagerTest.h"
 #include "processContext.h"
 #include "processManager.h"
+#include "processTable.h"
 #include "scheduler.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define MEMORY_SMALLER_THAN_A_STACK 0x1000
 #define SHELL_RSP 0x1000
-#define SHELL_PID 0
+#define SHELL_NAME "shell"
+#define NAME_LONGER_THAN_THE_CAPACITY "a_process_name_that_is_much_longer_than_the_capacity"
 #define FIRST_CREATED_PID 1
 #define SECOND_CREATED_PID 2
 #define THIRD_CREATED_PID 3
 #define FILLER_PID_BASE 1000
-#define FILLER_RSP 0x2000
 #define STACK_ALIGNMENT 16
 #define ALIGNMENT_AFTER_A_CALL 8
 #define EXIT_CODE 7
@@ -41,7 +43,12 @@ void testCreationWithoutNameFails(CuTest *const cuTest);
 void testCreationWithoutMainFails(CuTest *const cuTest);
 void testCreationWithMissingArgvFails(CuTest *const cuTest);
 void testCreationWithoutMemoryFails(CuTest *const cuTest);
-void testCreationWhenTheSchedulerIsFullFails(CuTest *const cuTest);
+void testCreationWhenTheTableIsFullFails(CuTest *const cuTest);
+void testFailedCreationLeavesTheSlotFree(CuTest *const cuTest);
+void testShellIsRegisteredAsTheRunningProcess(CuTest *const cuTest);
+void testCreatedProcessKeepsItsNameAndParent(CuTest *const cuTest);
+void testLongNameIsTruncated(CuTest *const cuTest);
+void testExitKeepsTheExitCode(CuTest *const cuTest);
 void testCreationKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 void testExitedProcessIsNeverScheduledAgain(CuTest *const cuTest);
 void testExitForcesAContextSwitchWithInterruptsDisabled(CuTest *const cuTest);
@@ -60,7 +67,12 @@ static const Test ProcessManagerTests[] = {
 	testCreationWithoutMainFails,
 	testCreationWithMissingArgvFails,
 	testCreationWithoutMemoryFails,
-	testCreationWhenTheSchedulerIsFullFails,
+	testCreationWhenTheTableIsFullFails,
+	testFailedCreationLeavesTheSlotFree,
+	testShellIsRegisteredAsTheRunningProcess,
+	testCreatedProcessKeepsItsNameAndParent,
+	testLongNameIsTruncated,
+	testExitKeepsTheExitCode,
 	testCreationKeepsTheInterruptStateAsItWas,
 	testExitedProcessIsNeverScheduledAgain,
 	testExitForcesAContextSwitchWithInterruptsDisabled};
@@ -82,7 +94,7 @@ static int64_t fakeMain(uint64_t argc, char *argv[]) {
 
 static inline void givenAStartedSystem(CuTest *const cuTest);
 static inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySize);
-static inline void givenAFullScheduler(void);
+static inline void givenAFullProcessTable(void);
 static inline void givenTheCreatedProcessRunning(void);
 
 static inline void whenAProcessIsCreated(void);
@@ -204,13 +216,65 @@ void testCreationWithoutMemoryFails(CuTest *const cuTest) {
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
 
-void testCreationWhenTheSchedulerIsFullFails(CuTest *const cuTest) {
+void testCreationWhenTheTableIsFullFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
-	givenAFullScheduler();
+	givenAFullProcessTable();
 
 	whenAProcessIsCreated();
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
+}
+
+void testFailedCreationLeavesTheSlotFree(CuTest *const cuTest) {
+	givenAStartedSystemWithMemory(cuTest, MEMORY_SMALLER_THAN_A_STACK);
+
+	whenAProcessIsCreated();
+
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(FIRST_CREATED_PID));
+}
+
+void testShellIsRegisteredAsTheRunningProcess(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	ProcessControlBlock *shell = processTable_find(SHELL_PID);
+
+	CuAssertPtrNotNull(cuTest, shell);
+	CuAssertStrEquals(cuTest, SHELL_NAME, shell->name);
+	CuAssertTrue(cuTest, shell->state == RUNNING);
+	CuAssertTrue(cuTest, scheduler_getCurrentPid() == SHELL_PID);
+}
+
+void testCreatedProcessKeepsItsNameAndParent(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenAProcessIsCreated();
+
+	ProcessControlBlock *process = processTable_find(createdPid);
+	CuAssertPtrNotNull(cuTest, process);
+	CuAssertStrEquals(cuTest, PROCESS_NAME, process->name);
+	CuAssertTrue(cuTest, process->parentPid == SHELL_PID);
+}
+
+void testLongNameIsTruncated(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	createdPid = processManager_create(NAME_LONGER_THAN_THE_CAPACITY, fakeMain, NO_ARGUMENTS, NULL);
+
+	ProcessControlBlock *process = processTable_find(createdPid);
+	CuAssertPtrNotNull(cuTest, process);
+	CuAssertTrue(cuTest, strlen(process->name) == PROCESS_NAME_CAPACITY - 1);
+}
+
+void testExitKeepsTheExitCode(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenTheCreatedProcessRunning();
+
+	whenTheRunningProcessExits();
+
+	ProcessControlBlock *process = processTable_find(createdPid);
+	CuAssertPtrNotNull(cuTest, process);
+	CuAssertTrue(cuTest, process->state == ZOMBIE);
+	CuAssertTrue(cuTest, process->exitCode == EXIT_CODE);
 }
 
 void testCreationKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
@@ -249,15 +313,15 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySize) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
-	scheduler_init(fakeIdle);
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, memorySize);
 	processManager_init(memoryManager);
+	scheduler_init(fakeIdle, SHELL_PID);
 	createdPid = INVALID_PID;
 	createdContext = NULL;
 }
 
-inline void givenAFullScheduler(void) {
-	for (Pid pid = FILLER_PID_BASE; scheduler_addProcess(pid, PRIORITY_LOWEST, FILLER_RSP) == 0; pid++)
+inline void givenAFullProcessTable(void) {
+	for (Pid pid = FILLER_PID_BASE; processTable_reserve(pid) != NULL; pid++)
 		;
 }
 
