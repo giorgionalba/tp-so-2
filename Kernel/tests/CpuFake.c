@@ -42,6 +42,10 @@ InterruptState saveInterruptStateAndDisable(void) {
 	return saved;
 }
 
+void disableInterrupts(void) {
+	interruptsEnabled = false;
+}
+
 void restoreInterruptState(InterruptState state) {
 	interruptsEnabled = state;
 }

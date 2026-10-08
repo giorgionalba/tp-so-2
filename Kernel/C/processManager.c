@@ -96,7 +96,7 @@ Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, cha
 }
 
 void processManager_exitCurrent(int64_t exitCode) {
-	saveInterruptStateAndDisable();
+	disableInterrupts();
 
 	Pid pid = scheduler_getCurrentPid();
 	ProcessControlBlock *process = processTable_find(pid);

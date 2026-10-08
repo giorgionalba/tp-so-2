@@ -1,6 +1,7 @@
 GLOBAL cpu_hlt
 GLOBAL atomicExchange
 GLOBAL saveInterruptStateAndDisable
+GLOBAL disableInterrupts
 GLOBAL restoreInterruptState
 GLOBAL forceContextSwitch
 
@@ -20,6 +21,10 @@ atomicExchange:
 saveInterruptStateAndDisable:
 	pushfq
 	pop rax
+	cli
+	ret
+
+disableInterrupts:
 	cli
 	ret
 
