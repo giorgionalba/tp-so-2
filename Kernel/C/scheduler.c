@@ -1,5 +1,6 @@
 #include <stddef.h>
 
+#include "defs.h"
 #include "scheduler.h"
 
 #define SHELL_PID 0
@@ -7,7 +8,6 @@
 #define DEFAULT_PRIORITY PRIORITY_LOWEST
 
 #define IDLE_STACK_QWORDS 512	// 4 KiB
-#define KERNEL_CODE_SELECTOR 0x08
 #define RFLAGS_INTERRUPTS_ON 0x202	// IF=1; el bit 1 vale 1 siempre
 #define PUSHSTATE_REGISTERS 15
 

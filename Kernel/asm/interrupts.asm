@@ -27,6 +27,16 @@ EXTERN syscallDispatcher
 EXTERN schedule
 
 ; ============================================================
+; Constantes del PIC
+; ============================================================
+%define PIC_MASTER_COMMAND_PORT 0x20
+%define PIC_MASTER_DATA_PORT    0x21
+%define PIC_SLAVE_DATA_PORT     0xA1
+%define PIC_END_OF_INTERRUPT    0x20
+%define IRQ_TIMER               0
+%define IRQ_KEYBOARD            1
+
+; ============================================================
 ; Macros
 ; ============================================================
 SECTION .text
@@ -102,8 +112,8 @@ SECTION .text
 	pushState
 	mov rdi, %1
 	call irqDispatcher
-	mov al, 20h
-	out 20h, al
+	mov al, PIC_END_OF_INTERRUPT
+	out PIC_MASTER_COMMAND_PORT, al
 	popState
 	iretq
 %endmacro
@@ -147,7 +157,7 @@ picMasterMask:
 	push rbp
 	mov rbp, rsp
 	mov ax, di
-	out 21h, al
+	out PIC_MASTER_DATA_PORT, al
 	pop rbp
 	retn
 
@@ -155,7 +165,7 @@ picSlaveMask:
 	push rbp
 	mov rbp, rsp
 	mov ax, di
-	out 0A1h, al
+	out PIC_SLAVE_DATA_PORT, al
 	pop rbp
 	retn
 
@@ -171,21 +181,21 @@ haltcpu:
 _irq00Handler:
 	pushState
 
-	mov rdi, 0
-	call irqDispatcher		; timer_handler: ticks++
+	mov rdi, IRQ_TIMER
+	call irqDispatcher
 
 	mov rdi, rsp			; rsp del proceso interrumpido (apunta a su r15)
 	call schedule
 	mov rsp, rax			; desde aca estamos en el stack del proceso elegido
 
-	mov al, 20h				; EOI: se manda siempre, haya cambio de proceso o no
-	out 20h, al
+	mov al, PIC_END_OF_INTERRUPT
+	out PIC_MASTER_COMMAND_PORT, al
 
 	popState
 	iretq
 
 _irq01Handler:
-	irqHandlerMaster 1
+	irqHandlerMaster IRQ_KEYBOARD
 
 ; ============================================================
 ; Exception handlers
