@@ -7,6 +7,7 @@
 #include <syscallHandlers.h>
 #include <videoDriver.h>
 #include <memoryManager.h>
+#include <processManager.h>
 #include <scheduler.h>
 
 extern uint8_t bss;
@@ -68,7 +69,8 @@ int main()
 	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
 
 	initializeSyscalls();
-	scheduler_init(idleProcess);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
+	processManager_init(kernelMemoryManager);
+	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
 	load_idt();
 
 	pic_unmask_keyboard();

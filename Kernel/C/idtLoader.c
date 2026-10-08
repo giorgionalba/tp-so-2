@@ -2,6 +2,7 @@
 #include <idtLoader.h>
 #include <defs.h>
 #include <interrupts.h>
+#include <contextSwitch.h>
 
 
 #pragma pack(push)		/* Push de la alineación actual */
@@ -32,6 +33,7 @@ void load_idt() {
   setup_IDT_entry(VECTOR_DIVIDE_ERROR, (uint64_t)&_exception00Handler);
   setup_IDT_entry(VECTOR_INVALID_OPCODE, (uint64_t)&_exception06Handler);
   setup_IDT_entry(VECTOR_SYSCALL, (uint64_t)&_syscallHandler);
+  setup_IDT_entry(RESCHEDULE_INTERRUPT_VECTOR, (uint64_t)&_rescheduleHandler);
 
 	picMasterMask(PIC_MASTER_ONLY_TIMER);
 	picSlaveMask(PIC_SLAVE_ALL_MASKED);

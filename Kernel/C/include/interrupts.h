@@ -6,6 +6,7 @@
 
 void _irq00Handler(void);
 void _irq01Handler(void);
+void _rescheduleHandler(void);
 
 void _exception00Handler(void);
 void _exception06Handler(void);
