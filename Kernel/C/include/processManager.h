@@ -15,4 +15,10 @@ int processManager_wait(Pid childPid, int64_t *exitCode);
 
 void processManager_exitCurrent(int64_t exitCode);
 
+int processManager_kill(Pid pid);
+
+int processManager_block(Pid pid);
+
+int processManager_unblock(Pid pid);
+
 #endif

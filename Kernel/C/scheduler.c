@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "processContext.h"
@@ -58,12 +59,25 @@ int scheduler_admit(Pid pid) {
 	return 0;
 }
 
+static bool isAdmittedAndNotTerminated(const ProcessControlBlock *process) {
+	return process != NULL && process->state != NEW && process->state != ZOMBIE;
+}
+
 int scheduler_block(Pid pid) {
 	ProcessControlBlock *process = processTable_find(pid);
-	if (process == NULL || process->state == NEW || process->state == ZOMBIE)
+	if (!isAdmittedAndNotTerminated(process))
 		return -1;
 
 	process->state = BLOCKED;
+	return 0;
+}
+
+int scheduler_setPriority(Pid pid, uint8_t priority) {
+	ProcessControlBlock *process = processTable_find(pid);
+	if (!isAdmittedAndNotTerminated(process) || priority > PRIORITY_HIGHEST)
+		return -1;
+
+	process->priority = priority;
 	return 0;
 }
 

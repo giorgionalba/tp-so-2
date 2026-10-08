@@ -15,6 +15,9 @@
 #define FIRST_CREATED_PID (SHELL_PID + 1)
 #define WAIT_SUCCESS 0
 #define WAIT_ERROR -1
+#define CONTROL_SUCCESS 0
+#define CONTROL_ERROR -1
+#define KILLED_EXIT_CODE -1
 
 static MemoryManagerADT memoryManager;
 static Pid nextPid;
@@ -175,4 +178,63 @@ void processManager_exitCurrent(int64_t exitCode) {
 	releaseOrphanZombies();
 
 	forceContextSwitch();
+}
+
+static bool isAlive(const ProcessControlBlock *process) {
+	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
+}
+
+static bool canBeControlled(const ProcessControlBlock *process) {
+	return process != NULL && process->pid != SHELL_PID && isAlive(process);
+}
+
+static int killWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	if (pid == scheduler_getCurrentPid()) {
+		processManager_exitCurrent(KILLED_EXIT_CODE);
+	} else {
+		finish(processTable_find(pid), KILLED_EXIT_CODE);
+		scheduler_terminate(pid);
+		releaseOrphanZombies();
+	}
+	return CONTROL_SUCCESS;
+}
+
+static int blockWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	scheduler_block(pid);
+	if (pid == scheduler_getCurrentPid())
+		forceContextSwitch();
+	return CONTROL_SUCCESS;
+}
+
+static int unblockWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	scheduler_unblock(pid);
+	return CONTROL_SUCCESS;
+}
+
+static int runWithInterruptsDisabled(int (*operation)(Pid), Pid pid) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = operation(pid);
+	restoreInterruptState(previousState);
+	return result;
+}
+
+int processManager_kill(Pid pid) {
+	return runWithInterruptsDisabled(killWithInterruptsDisabled, pid);
+}
+
+int processManager_block(Pid pid) {
+	return runWithInterruptsDisabled(blockWithInterruptsDisabled, pid);
+}
+
+int processManager_unblock(Pid pid) {
+	return runWithInterruptsDisabled(unblockWithInterruptsDisabled, pid);
 }

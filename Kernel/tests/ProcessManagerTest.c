@@ -25,6 +25,9 @@
 #define ANY_RSP 0x3000
 #define WAIT_SUCCESS 0
 #define WAIT_ERROR -1
+#define CONTROL_SUCCESS 0
+#define CONTROL_ERROR -1
+#define KILLED_EXIT_CODE -1
 #define SWITCHES_TO_WAIT_ONCE 2
 #define SWITCHES_TO_WAIT_TWICE 3
 #define MORE_PROCESSES_THAN_SLOTS (2 * MAX_PROCESSES)
@@ -70,6 +73,27 @@ void testWaitedSlotsCanBeReused(CuTest *const cuTest);
 void testChildrenOfAnExitingProcessBecomeOrphans(CuTest *const cuTest);
 void testZombieChildrenOfAnExitingProcessAreReleased(CuTest *const cuTest);
 void testExitingOrphanIsKeptUntilTheNextCreation(CuTest *const cuTest);
+void testKillingAReadyChildMakesItAZombie(CuTest *const cuTest);
+void testKilledChildIsNeverScheduledAgain(CuTest *const cuTest);
+void testWaitOnAKilledChildGivesTheKilledExitCode(CuTest *const cuTest);
+void testWaitReleasesAKilledChild(CuTest *const cuTest);
+void testKillingAChildWakesTheParentThatWaitsForIt(CuTest *const cuTest);
+void testKillingAProcessOrphansItsChildren(CuTest *const cuTest);
+void testKillingAnOrphanReleasesItAtOnce(CuTest *const cuTest);
+void testKillingTheRunningProcessForcesAContextSwitch(CuTest *const cuTest);
+void testKillingTheShellFails(CuTest *const cuTest);
+void testKillingAnUnknownPidFails(CuTest *const cuTest);
+void testKillingAZombieFails(CuTest *const cuTest);
+void testKillKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testBlockedChildIsNotScheduled(CuTest *const cuTest);
+void testUnblockedChildRunsAgain(CuTest *const cuTest);
+void testBlockingTheRunningProcessForcesAContextSwitch(CuTest *const cuTest);
+void testBlockingTheShellFails(CuTest *const cuTest);
+void testManagerBlockingAnUnknownPidFails(CuTest *const cuTest);
+void testBlockingAZombieFails(CuTest *const cuTest);
+void testUnblockingTheShellFails(CuTest *const cuTest);
+void testUnblockingAnUnknownPidFails(CuTest *const cuTest);
+void testUnblockingAZombieFails(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -104,7 +128,28 @@ static const Test ProcessManagerTests[] = {
 	testWaitedSlotsCanBeReused,
 	testChildrenOfAnExitingProcessBecomeOrphans,
 	testZombieChildrenOfAnExitingProcessAreReleased,
-	testExitingOrphanIsKeptUntilTheNextCreation};
+	testExitingOrphanIsKeptUntilTheNextCreation,
+	testKillingAReadyChildMakesItAZombie,
+	testKilledChildIsNeverScheduledAgain,
+	testWaitOnAKilledChildGivesTheKilledExitCode,
+	testWaitReleasesAKilledChild,
+	testKillingAChildWakesTheParentThatWaitsForIt,
+	testKillingAProcessOrphansItsChildren,
+	testKillingAnOrphanReleasesItAtOnce,
+	testKillingTheRunningProcessForcesAContextSwitch,
+	testKillingTheShellFails,
+	testKillingAnUnknownPidFails,
+	testKillingAZombieFails,
+	testKillKeepsTheInterruptStateAsItWas,
+	testBlockedChildIsNotScheduled,
+	testUnblockedChildRunsAgain,
+	testBlockingTheRunningProcessForcesAContextSwitch,
+	testBlockingTheShellFails,
+	testManagerBlockingAnUnknownPidFails,
+	testBlockingAZombieFails,
+	testUnblockingTheShellFails,
+	testUnblockingAnUnknownPidFails,
+	testUnblockingAZombieFails};
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -137,6 +182,7 @@ static inline void thenCreationFailedWithoutUsingMemory(CuTest *const cuTest);
 static void switchTo(Pid pid);
 static void runAndExit(Pid pid);
 static void firstChildRunsAndExits(void);
+static void firstChildIsKilled(void);
 static void someoneUnblocksTheShellTooEarly(void);
 static Pid createFrom(Pid parentPid);
 static void waitFor(Pid childPid);
@@ -470,6 +516,208 @@ void testExitingOrphanIsKeptUntilTheNextCreation(CuTest *const cuTest) {
 	CuAssertPtrEquals(cuTest, NULL, processTable_find(grandchild));
 }
 
+void testKillingAReadyChildMakesItAZombie(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	int result = processManager_kill(createdPid);
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	ProcessControlBlock *process = processTable_find(createdPid);
+	CuAssertPtrNotNull(cuTest, process);
+	CuAssertTrue(cuTest, process->state == ZOMBIE);
+	CuAssertTrue(cuTest, process->exitCode == KILLED_EXIT_CODE);
+}
+
+void testKilledChildIsNeverScheduledAgain(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	processManager_kill(createdPid);
+
+	CuAssertTrue(cuTest, schedule(SHELL_RSP) == SHELL_RSP);
+	CuAssertTrue(cuTest, scheduler_yield(SHELL_RSP) == SHELL_RSP);
+}
+
+void testWaitOnAKilledChildGivesTheKilledExitCode(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+
+	waitFor(createdPid);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == KILLED_EXIT_CODE);
+}
+
+void testWaitReleasesAKilledChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+
+	waitFor(createdPid);
+
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(createdPid));
+	CuAssertTrue(cuTest, getMemoryInfo(memoryManager).used == 0);
+}
+
+void testKillingAChildWakesTheParentThatWaitsForIt(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	contextSwitchFakeRunOnNextSwitch(firstChildIsKilled);
+
+	waitFor(createdPid);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == KILLED_EXIT_CODE);
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
+}
+
+void testKillingAProcessOrphansItsChildren(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+	Pid grandchild = createFrom(child);
+	switchTo(SHELL_PID);
+
+	processManager_kill(child);
+
+	CuAssertTrue(cuTest, processTable_find(grandchild)->parentPid == INVALID_PID);
+}
+
+void testKillingAnOrphanReleasesItAtOnce(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+	Pid grandchild = createFrom(child);
+	runAndExit(child);
+
+	processManager_kill(grandchild);
+
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(grandchild));
+}
+
+void testKillingTheRunningProcessForcesAContextSwitch(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenTheCreatedProcessRunning();
+
+	processManager_kill(createdPid);
+
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
+	CuAssertTrue(cuTest, !contextSwitchFakeInterruptsWereEnabled());
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->exitCode == KILLED_EXIT_CODE);
+}
+
+void testKillingTheShellFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_kill(SHELL_PID));
+
+	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
+}
+
+void testKillingAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_kill(UNKNOWN_PID));
+}
+
+void testKillingAZombieFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_kill(createdPid));
+}
+
+void testKillKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	processManager_kill(createdPid);
+
+	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
+}
+
+void testBlockedChildIsNotScheduled(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	int result = processManager_block(createdPid);
+	whenTheTimerInterrupts();
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	CuAssertTrue(cuTest, createdContext == (ProcessContext *) SHELL_RSP);
+}
+
+void testUnblockedChildRunsAgain(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_block(createdPid);
+
+	int result = processManager_unblock(createdPid);
+	whenTheTimerInterrupts();
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	CuAssertTrue(cuTest, createdContext != (ProcessContext *) SHELL_RSP);
+}
+
+void testBlockingTheRunningProcessForcesAContextSwitch(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenTheCreatedProcessRunning();
+
+	int result = processManager_block(createdPid);
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
+	CuAssertTrue(cuTest, !contextSwitchFakeInterruptsWereEnabled());
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == BLOCKED);
+}
+
+void testBlockingTheShellFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_block(SHELL_PID));
+
+	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
+	CuAssertIntEquals(cuTest, 0, contextSwitchFakeForcedSwitches());
+}
+
+void testManagerBlockingAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_block(UNKNOWN_PID));
+}
+
+void testBlockingAZombieFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_block(createdPid));
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+}
+
+void testUnblockingTheShellFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_unblock(SHELL_PID));
+}
+
+void testUnblockingAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_unblock(UNKNOWN_PID));
+}
+
+void testUnblockingAZombieFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_unblock(createdPid));
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+}
+
 inline void givenAStartedSystem(CuTest *const cuTest) {
 	givenAStartedSystemWithMemory(cuTest, PROCESS_MEMORY_SIZE);
 }
@@ -519,6 +767,10 @@ void runAndExit(Pid pid) {
 
 void firstChildRunsAndExits(void) {
 	runAndExit(FIRST_CREATED_PID);
+}
+
+void firstChildIsKilled(void) {
+	processManager_kill(FIRST_CREATED_PID);
 }
 
 void someoneUnblocksTheShellTooEarly(void) {

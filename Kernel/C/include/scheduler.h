@@ -14,6 +14,8 @@ int scheduler_admit(Pid pid);
 int scheduler_block(Pid pid);
 int scheduler_unblock(Pid pid);
 
+int scheduler_setPriority(Pid pid, uint8_t priority);
+
 int scheduler_terminate(Pid pid);
 
 Pid scheduler_getCurrentPid(void);
