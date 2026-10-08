@@ -13,6 +13,8 @@
 #define PROCESS_STACK_SIZE 0x4000
 #define SHELL_NAME "shell"
 #define FIRST_CREATED_PID (SHELL_PID + 1)
+#define WAIT_SUCCESS 0
+#define WAIT_ERROR -1
 
 static MemoryManagerADT memoryManager;
 static Pid nextPid;
@@ -25,6 +27,7 @@ static void describe(ProcessControlBlock *process, const char *name, Pid parentP
 	copyString(process->name, name, PROCESS_NAME_CAPACITY);
 	process->parentPid = parentPid;
 	process->priority = PRIORITY_DEFAULT;
+	process->waitingFor = INVALID_PID;
 }
 
 static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {
@@ -42,9 +45,40 @@ static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *
 	return true;
 }
 
-static void releaseResources(ProcessControlBlock *process) {
+static void releaseProcess(ProcessControlBlock *process) {
 	releaseArguments(memoryManager, process->argv);
 	freeMemory(memoryManager, process->stack);
+	processTable_release(process);
+}
+
+static bool isOrphanZombie(const ProcessControlBlock *process, Pid runningPid) {
+	return process->state == ZOMBIE && process->parentPid == INVALID_PID && process->pid != runningPid;
+}
+
+static void releaseOrphanZombies(void) {
+	Pid runningPid = scheduler_getCurrentPid();
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		ProcessControlBlock *process = processTable_at(i);
+		if (isOrphanZombie(process, runningPid))
+			releaseProcess(process);
+	}
+}
+
+static void orphanChildrenOf(Pid parentPid) {
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		ProcessControlBlock *process = processTable_at(i);
+		if (process->state != FREE && process->parentPid == parentPid)
+			process->parentPid = INVALID_PID;
+	}
+}
+
+static void wakeParentWaitingFor(const ProcessControlBlock *child) {
+	ProcessControlBlock *parent = processTable_find(child->parentPid);
+	if (parent == NULL || parent->waitingFor != child->pid)
+		return;
+
+	parent->waitingFor = INVALID_PID;
+	scheduler_unblock(parent->pid);
 }
 
 static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
@@ -58,6 +92,8 @@ static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main
 }
 
 static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
+	releaseOrphanZombies();
+
 	ProcessControlBlock *process = processTable_reserve(nextPid);
 	if (process == NULL)
 		return INVALID_PID;
@@ -70,12 +106,38 @@ static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint
 
 	process->rsp = buildStartContext(process, main);
 	if (scheduler_admit(process->pid) != 0) {
-		releaseResources(process);
-		processTable_release(process);
+		releaseProcess(process);
 		return INVALID_PID;
 	}
 
 	return nextPid++;
+}
+
+static void sleepUntilChildExits(Pid parentPid, Pid childPid) {
+	processTable_find(parentPid)->waitingFor = childPid;
+	scheduler_block(parentPid);
+	forceContextSwitch();
+}
+
+static int waitWithInterruptsDisabled(Pid childPid, int64_t *exitCode) {
+	Pid parentPid = scheduler_getCurrentPid();
+	ProcessControlBlock *child = processTable_find(childPid);
+	if (child == NULL || child->parentPid != parentPid)
+		return WAIT_ERROR;
+
+	while (child->state != ZOMBIE)
+		sleepUntilChildExits(parentPid, childPid);
+
+	if (exitCode != NULL)
+		*exitCode = child->exitCode;
+	releaseProcess(child);
+	return WAIT_SUCCESS;
+}
+
+static void finish(ProcessControlBlock *process, int64_t exitCode) {
+	process->exitCode = exitCode;
+	orphanChildrenOf(process->pid);
+	wakeParentWaitingFor(process);
 }
 
 void processManager_init(MemoryManagerADT manager) {
@@ -95,14 +157,22 @@ Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, cha
 	return pid;
 }
 
+int processManager_wait(Pid childPid, int64_t *exitCode) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = waitWithInterruptsDisabled(childPid, exitCode);
+	restoreInterruptState(previousState);
+	return result;
+}
+
 void processManager_exitCurrent(int64_t exitCode) {
 	disableInterrupts();
 
 	Pid pid = scheduler_getCurrentPid();
 	ProcessControlBlock *process = processTable_find(pid);
 	if (process != NULL)
-		process->exitCode = exitCode;
+		finish(process, exitCode);
 	scheduler_terminate(pid);
+	releaseOrphanZombies();
 
 	forceContextSwitch();
 }

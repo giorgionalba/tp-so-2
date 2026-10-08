@@ -3,7 +3,11 @@
 
 #include <stdbool.h>
 
+typedef void (*SwitchAction)(void);
+
 void contextSwitchFakeReset(void);
+
+void contextSwitchFakeRunOnNextSwitch(SwitchAction action);
 
 int contextSwitchFakeForcedSwitches(void);
 

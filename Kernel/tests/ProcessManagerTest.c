@@ -21,6 +21,13 @@
 #define FIRST_CREATED_PID 1
 #define SECOND_CREATED_PID 2
 #define THIRD_CREATED_PID 3
+#define UNKNOWN_PID 42
+#define ANY_RSP 0x3000
+#define WAIT_SUCCESS 0
+#define WAIT_ERROR -1
+#define SWITCHES_TO_WAIT_ONCE 2
+#define SWITCHES_TO_WAIT_TWICE 3
+#define MORE_PROCESSES_THAN_SLOTS (2 * MAX_PROCESSES)
 #define FILLER_PID_BASE 1000
 #define STACK_ALIGNMENT 16
 #define ALIGNMENT_AFTER_A_CALL 8
@@ -52,6 +59,17 @@ void testExitKeepsTheExitCode(CuTest *const cuTest);
 void testCreationKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 void testExitedProcessIsNeverScheduledAgain(CuTest *const cuTest);
 void testExitForcesAContextSwitchWithInterruptsDisabled(CuTest *const cuTest);
+void testWaitOnAnExitedChildGivesItsExitCode(CuTest *const cuTest);
+void testWaitReleasesTheChild(CuTest *const cuTest);
+void testWaitWithoutExitCodeStillReleasesTheChild(CuTest *const cuTest);
+void testWaitBlocksUntilTheChildExits(CuTest *const cuTest);
+void testParentWokenTooEarlyWaitsAgain(CuTest *const cuTest);
+void testWaitingForAnUnknownPidFails(CuTest *const cuTest);
+void testWaitingForAProcessThatIsNotAChildFails(CuTest *const cuTest);
+void testWaitedSlotsCanBeReused(CuTest *const cuTest);
+void testChildrenOfAnExitingProcessBecomeOrphans(CuTest *const cuTest);
+void testZombieChildrenOfAnExitingProcessAreReleased(CuTest *const cuTest);
+void testExitingOrphanIsKeptUntilTheNextCreation(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -75,7 +93,18 @@ static const Test ProcessManagerTests[] = {
 	testExitKeepsTheExitCode,
 	testCreationKeepsTheInterruptStateAsItWas,
 	testExitedProcessIsNeverScheduledAgain,
-	testExitForcesAContextSwitchWithInterruptsDisabled};
+	testExitForcesAContextSwitchWithInterruptsDisabled,
+	testWaitOnAnExitedChildGivesItsExitCode,
+	testWaitReleasesTheChild,
+	testWaitWithoutExitCodeStillReleasesTheChild,
+	testWaitBlocksUntilTheChildExits,
+	testParentWokenTooEarlyWaitsAgain,
+	testWaitingForAnUnknownPidFails,
+	testWaitingForAProcessThatIsNotAChildFails,
+	testWaitedSlotsCanBeReused,
+	testChildrenOfAnExitingProcessBecomeOrphans,
+	testZombieChildrenOfAnExitingProcessAreReleased,
+	testExitingOrphanIsKeptUntilTheNextCreation};
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -84,6 +113,8 @@ static char secondArgument[] = SECOND_ARGUMENT;
 static char *arguments[] = {firstArgument, secondArgument, NULL};
 static Pid createdPid;
 static ProcessContext *createdContext;
+static int waitResult;
+static int64_t receivedExitCode;
 
 static void fakeIdle(void) {
 }
@@ -102,6 +133,13 @@ static inline void whenTheTimerInterrupts(void);
 static inline void whenTheRunningProcessExits(void);
 
 static inline void thenCreationFailedWithoutUsingMemory(CuTest *const cuTest);
+
+static void switchTo(Pid pid);
+static void runAndExit(Pid pid);
+static void firstChildRunsAndExits(void);
+static void someoneUnblocksTheShellTooEarly(void);
+static Pid createFrom(Pid parentPid);
+static void waitFor(Pid childPid);
 
 CuSuite *getProcessManagerTestSuite(void) {
 	CuSuite *const suite = CuSuiteNew();
@@ -306,6 +344,132 @@ void testExitForcesAContextSwitchWithInterruptsDisabled(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, !contextSwitchFakeInterruptsWereEnabled());
 }
 
+void testWaitOnAnExitedChildGivesItsExitCode(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	runAndExit(createdPid);
+
+	waitFor(createdPid);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == EXIT_CODE);
+}
+
+void testWaitReleasesTheChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	runAndExit(createdPid);
+
+	waitFor(createdPid);
+
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(createdPid));
+	CuAssertTrue(cuTest, getMemoryInfo(memoryManager).used == 0);
+}
+
+void testWaitWithoutExitCodeStillReleasesTheChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	runAndExit(createdPid);
+
+	waitResult = processManager_wait(createdPid, NULL);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(createdPid));
+}
+
+void testWaitBlocksUntilTheChildExits(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	contextSwitchFakeRunOnNextSwitch(firstChildRunsAndExits);
+
+	waitFor(createdPid);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == EXIT_CODE);
+	CuAssertIntEquals(cuTest, SWITCHES_TO_WAIT_ONCE, contextSwitchFakeForcedSwitches());
+	CuAssertTrue(cuTest, scheduler_getCurrentPid() == SHELL_PID);
+}
+
+void testParentWokenTooEarlyWaitsAgain(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	contextSwitchFakeRunOnNextSwitch(someoneUnblocksTheShellTooEarly);
+
+	waitFor(createdPid);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == EXIT_CODE);
+	CuAssertIntEquals(cuTest, SWITCHES_TO_WAIT_TWICE, contextSwitchFakeForcedSwitches());
+}
+
+void testWaitingForAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	waitFor(UNKNOWN_PID);
+
+	CuAssertIntEquals(cuTest, WAIT_ERROR, waitResult);
+	CuAssertIntEquals(cuTest, 0, contextSwitchFakeForcedSwitches());
+}
+
+void testWaitingForAProcessThatIsNotAChildFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+	Pid grandchild = createFrom(child);
+	switchTo(SHELL_PID);
+
+	waitFor(grandchild);
+
+	CuAssertIntEquals(cuTest, WAIT_ERROR, waitResult);
+	CuAssertPtrNotNull(cuTest, processTable_find(grandchild));
+}
+
+void testWaitedSlotsCanBeReused(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	for (size_t i = 0; i < MORE_PROCESSES_THAN_SLOTS; i++) {
+		whenAProcessIsCreated();
+		CuAssertTrue(cuTest, createdPid != INVALID_PID);
+		runAndExit(createdPid);
+		waitFor(createdPid);
+		CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	}
+}
+
+void testChildrenOfAnExitingProcessBecomeOrphans(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+	Pid grandchild = createFrom(child);
+
+	runAndExit(child);
+
+	CuAssertTrue(cuTest, processTable_find(grandchild)->parentPid == INVALID_PID);
+}
+
+void testZombieChildrenOfAnExitingProcessAreReleased(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+	Pid grandchild = createFrom(child);
+	runAndExit(grandchild);
+	CuAssertPtrNotNull(cuTest, processTable_find(grandchild));
+
+	runAndExit(child);
+
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(grandchild));
+}
+
+void testExitingOrphanIsKeptUntilTheNextCreation(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+	Pid grandchild = createFrom(child);
+	runAndExit(child);
+
+	runAndExit(grandchild);
+	CuAssertPtrNotNull(cuTest, processTable_find(grandchild));
+
+	whenAProcessIsCreated();
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(grandchild));
+}
+
 inline void givenAStartedSystem(CuTest *const cuTest) {
 	givenAStartedSystemWithMemory(cuTest, PROCESS_MEMORY_SIZE);
 }
@@ -340,6 +504,35 @@ inline void whenTheTimerInterrupts(void) {
 
 inline void whenTheRunningProcessExits(void) {
 	processManager_exitCurrent(EXIT_CODE);
+}
+
+void switchTo(Pid pid) {
+	for (size_t i = 0; i <= MAX_PROCESSES && scheduler_getCurrentPid() != pid; i++)
+		scheduler_yield(ANY_RSP);
+}
+
+void runAndExit(Pid pid) {
+	switchTo(pid);
+	processManager_exitCurrent(EXIT_CODE);
+	switchTo(SHELL_PID);
+}
+
+void firstChildRunsAndExits(void) {
+	runAndExit(FIRST_CREATED_PID);
+}
+
+void someoneUnblocksTheShellTooEarly(void) {
+	scheduler_unblock(SHELL_PID);
+	contextSwitchFakeRunOnNextSwitch(firstChildRunsAndExits);
+}
+
+Pid createFrom(Pid parentPid) {
+	switchTo(parentPid);
+	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL);
+}
+
+void waitFor(Pid childPid) {
+	waitResult = processManager_wait(childPid, &receivedExitCode);
 }
 
 inline void thenCreationFailedWithoutUsingMemory(CuTest *const cuTest) {

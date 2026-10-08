@@ -35,6 +35,7 @@ typedef struct {
 	uint64_t argc;
 	char **argv;
 	int64_t exitCode;
+	Pid waitingFor;
 } ProcessControlBlock;
 
 #endif
