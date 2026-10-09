@@ -17,6 +17,9 @@ typedef enum {
 	SYS_NICE,
 	SYS_BLOCK,
 	SYS_UNBLOCK,
+	SYS_YIELD,
+	SYS_WAIT,
+	SYS_PROCESS_LIST,
 	SYS_COUNT
 } Syscall;
 

@@ -147,7 +147,9 @@ void processManager_init(MemoryManagerADT manager) {
 	memoryManager = manager;
 	nextPid = FIRST_CREATED_PID;
 	processTable_init();
-	describe(processTable_reserve(SHELL_PID), SHELL_NAME, INVALID_PID);
+	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
+	describe(shell, SHELL_NAME, INVALID_PID);
+	shell->foreground = true;
 }
 
 Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
@@ -237,4 +239,39 @@ int processManager_block(Pid pid) {
 
 int processManager_unblock(Pid pid) {
 	return runWithInterruptsDisabled(unblockWithInterruptsDisabled, pid);
+}
+
+static uint64_t basePointerOf(const ProcessControlBlock *process) {
+	return process->stack == NULL ? 0 : (uint64_t) process->stack + PROCESS_STACK_SIZE;
+}
+
+static ProcessInfo describeForListing(const ProcessControlBlock *process) {
+	ProcessInfo info = {
+		.pid = process->pid,
+		.parentPid = process->parentPid,
+		.state = process->state,
+		.priority = process->priority,
+		.stackPointer = process->rsp,
+		.basePointer = basePointerOf(process),
+		.foreground = process->foreground,
+	};
+	copyString(info.name, process->name, PROCESS_NAME_CAPACITY);
+	return info;
+}
+
+static size_t listWithInterruptsDisabled(ProcessInfo *buffer, size_t capacity) {
+	size_t listed = 0;
+	for (size_t i = 0; i < MAX_PROCESSES && listed < capacity; i++) {
+		const ProcessControlBlock *process = processTable_at(i);
+		if (process->state != FREE)
+			buffer[listed++] = describeForListing(process);
+	}
+	return listed;
+}
+
+size_t processManager_list(ProcessInfo *buffer, size_t capacity) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	size_t listed = listWithInterruptsDisabled(buffer, capacity);
+	restoreInterruptState(previousState);
+	return listed;
 }

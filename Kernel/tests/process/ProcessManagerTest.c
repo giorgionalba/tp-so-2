@@ -41,6 +41,9 @@
 #define NO_ARGUMENTS 0
 #define ONE_ARGUMENT 1
 #define TWO_ARGUMENTS 2
+#define LISTING_CAPACITY 4
+#define ONE_PROCESS 1
+#define NO_PROCESSES 0
 
 void testFirstCreatedProcessGetsPidOne(CuTest *const cuTest);
 void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest);
@@ -94,6 +97,13 @@ void testBlockingAZombieFails(CuTest *const cuTest);
 void testUnblockingTheShellFails(CuTest *const cuTest);
 void testUnblockingAnUnknownPidFails(CuTest *const cuTest);
 void testUnblockingAZombieFails(CuTest *const cuTest);
+void testListReportsTheShellAndTheCreatedProcesses(CuTest *const cuTest);
+void testListDescribesACreatedProcess(CuTest *const cuTest);
+void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest);
+void testListDoesNotExceedTheCapacity(CuTest *const cuTest);
+void testListWithoutCapacityListsNothing(CuTest *const cuTest);
+void testListLeavesOutReleasedProcesses(CuTest *const cuTest);
+void testListKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -149,7 +159,14 @@ static const Test ProcessManagerTests[] = {
 	testBlockingAZombieFails,
 	testUnblockingTheShellFails,
 	testUnblockingAnUnknownPidFails,
-	testUnblockingAZombieFails};
+	testUnblockingAZombieFails,
+	testListReportsTheShellAndTheCreatedProcesses,
+	testListDescribesACreatedProcess,
+	testListMarksOnlyTheShellAsForeground,
+	testListDoesNotExceedTheCapacity,
+	testListWithoutCapacityListsNothing,
+	testListLeavesOutReleasedProcesses,
+	testListKeepsTheInterruptStateAsItWas};
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -160,6 +177,7 @@ static Pid createdPid;
 static ProcessContext *createdContext;
 static int waitResult;
 static int64_t receivedExitCode;
+static ProcessInfo listing[LISTING_CAPACITY];
 
 static void fakeIdle(void) {
 }
@@ -716,6 +734,80 @@ void testUnblockingAZombieFails(CuTest *const cuTest) {
 
 	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_unblock(createdPid));
 	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+}
+
+void testListReportsTheShellAndTheCreatedProcesses(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	size_t listed = processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertIntEquals(cuTest, 2, (int) listed);
+	CuAssertTrue(cuTest, listing[0].pid == SHELL_PID);
+	CuAssertTrue(cuTest, listing[1].pid == createdPid);
+}
+
+void testListDescribesACreatedProcess(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	ProcessControlBlock *process = processTable_find(createdPid);
+
+	processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertStrEquals(cuTest, PROCESS_NAME, listing[1].name);
+	CuAssertTrue(cuTest, listing[1].parentPid == SHELL_PID);
+	CuAssertTrue(cuTest, listing[1].state == READY);
+	CuAssertIntEquals(cuTest, PRIORITY_DEFAULT, listing[1].priority);
+	CuAssertTrue(cuTest, listing[1].stackPointer == process->rsp);
+	CuAssertTrue(cuTest, listing[1].basePointer > (uint64_t) process->stack);
+	CuAssertTrue(cuTest, listing[1].stackPointer < listing[1].basePointer);
+}
+
+void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, listing[0].foreground);
+	CuAssertTrue(cuTest, !listing[1].foreground);
+}
+
+void testListDoesNotExceedTheCapacity(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	size_t listed = processManager_list(listing, ONE_PROCESS);
+
+	CuAssertIntEquals(cuTest, ONE_PROCESS, (int) listed);
+}
+
+void testListWithoutCapacityListsNothing(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	size_t listed = processManager_list(listing, NO_PROCESSES);
+
+	CuAssertIntEquals(cuTest, NO_PROCESSES, (int) listed);
+}
+
+void testListLeavesOutReleasedProcesses(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+	waitFor(createdPid);
+
+	size_t listed = processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertIntEquals(cuTest, ONE_PROCESS, (int) listed);
+	CuAssertTrue(cuTest, listing[0].pid == SHELL_PID);
+}
+
+void testListKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
 }
 
 inline void givenAStartedSystem(CuTest *const cuTest) {

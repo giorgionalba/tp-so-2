@@ -1,11 +1,13 @@
 #ifndef PROCESS_MANAGER_H
 #define PROCESS_MANAGER_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "memory/memoryManager.h"
 #include "process/process.h"
 #include "processAbi.h"
+#include "processInfo.h"
 
 void processManager_init(MemoryManagerADT memoryManager);
 
@@ -20,5 +22,7 @@ int processManager_kill(Pid pid);
 int processManager_block(Pid pid);
 
 int processManager_unblock(Pid pid);
+
+size_t processManager_list(ProcessInfo *buffer, size_t capacity);
 
 #endif

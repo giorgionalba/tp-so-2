@@ -13,6 +13,10 @@ void testMemsetFillsTheGivenLength(CuTest *const cuTest);
 void testMemsetDoesNotWriteBeyondTheLength(CuTest *const cuTest);
 void testMemsetOfZeroLengthWritesNothing(CuTest *const cuTest);
 void testMemsetReturnsTheDestination(CuTest *const cuTest);
+void testStrcmpOfEqualStringsIsZero(CuTest *const cuTest);
+void testStrcmpOfASmallerStringIsNegative(CuTest *const cuTest);
+void testStrcmpOfABiggerStringIsPositive(CuTest *const cuTest);
+void testStrcmpOfAPrefixIsNegative(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -20,7 +24,11 @@ static const Test StringTests[] = {
 	testMemsetFillsTheGivenLength,
 	testMemsetDoesNotWriteBeyondTheLength,
 	testMemsetOfZeroLengthWritesNothing,
-	testMemsetReturnsTheDestination};
+	testMemsetReturnsTheDestination,
+	testStrcmpOfEqualStringsIsZero,
+	testStrcmpOfASmallerStringIsNegative,
+	testStrcmpOfABiggerStringIsPositive,
+	testStrcmpOfAPrefixIsNegative};
 static const size_t TestQuantity = sizeof(StringTests) / sizeof(StringTests[0]);
 
 static inline void givenAnUntouchedBuffer(void);
@@ -90,4 +98,20 @@ inline void thenTheBufferHolds(CuTest *const cuTest, char value, size_t from, si
 
 inline void thenTheDestinationIsReturned(CuTest *const cuTest) {
 	CuAssertPtrEquals(cuTest, buffer, returned);
+}
+
+void testStrcmpOfEqualStringsIsZero(CuTest *const cuTest) {
+	CuAssertIntEquals(cuTest, 0, strcmp("shell", "shell"));
+}
+
+void testStrcmpOfASmallerStringIsNegative(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, strcmp("block", "kill") < 0);
+}
+
+void testStrcmpOfABiggerStringIsPositive(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, strcmp("nice", "kill") > 0);
+}
+
+void testStrcmpOfAPrefixIsNegative(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, strcmp("test", "test_mm") < 0);
 }

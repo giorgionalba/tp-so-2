@@ -25,6 +25,7 @@
 #define TWO_ARGUMENTS 2
 #define PRIORITY_THAT_WRAPS_AROUND 256
 #define NO_ARGUMENT 0
+#define LISTING_CAPACITY 4
 
 void testGetPidReturnsTheShellPidForTheShell(CuTest *const cuTest);
 void testGetPidReturnsThePidOfTheRunningProcess(CuTest *const cuTest);
@@ -44,6 +45,15 @@ void testUnblockSyscallReadiesTheTarget(CuTest *const cuTest);
 void testBlockSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
 void testBlockSyscallOfTheShellReturnsError(CuTest *const cuTest);
 void testUnblockSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
+void testYieldSyscallForcesAContextSwitch(CuTest *const cuTest);
+void testWaitSyscallGivesTheExitCodeOfAnExitedChild(CuTest *const cuTest);
+void testWaitSyscallWithoutExitCodePointerStillSucceeds(CuTest *const cuTest);
+void testWaitSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
+void testWaitSyscallOfAProcessThatIsNotAChildReturnsError(CuTest *const cuTest);
+void testProcessListSyscallReturnsTheListedQuantity(CuTest *const cuTest);
+void testProcessListSyscallFillsTheBuffer(CuTest *const cuTest);
+void testProcessListSyscallWithoutBufferReturnsError(CuTest *const cuTest);
+void testProcessListSyscallDoesNotExceedTheCapacity(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -65,13 +75,24 @@ static const Test ProcessSyscallsTests[] = {
 	testUnblockSyscallReadiesTheTarget,
 	testBlockSyscallOfAnUnknownPidReturnsError,
 	testBlockSyscallOfTheShellReturnsError,
-	testUnblockSyscallOfAnUnknownPidReturnsError};
+	testUnblockSyscallOfAnUnknownPidReturnsError,
+	testYieldSyscallForcesAContextSwitch,
+	testWaitSyscallGivesTheExitCodeOfAnExitedChild,
+	testWaitSyscallWithoutExitCodePointerStillSucceeds,
+	testWaitSyscallOfAnUnknownPidReturnsError,
+	testWaitSyscallOfAProcessThatIsNotAChildReturnsError,
+	testProcessListSyscallReturnsTheListedQuantity,
+	testProcessListSyscallFillsTheBuffer,
+	testProcessListSyscallWithoutBufferReturnsError,
+	testProcessListSyscallDoesNotExceedTheCapacity};
 static const size_t TestQuantity = sizeof(ProcessSyscallsTests) / sizeof(ProcessSyscallsTests[0]);
 
 static char firstArgument[] = FIRST_ARGUMENT;
 static char secondArgument[] = SECOND_ARGUMENT;
 static char *arguments[] = {firstArgument, secondArgument, NULL};
 static uint64_t result;
+static int64_t exitCode;
+static ProcessInfo listing[LISTING_CAPACITY];
 
 static void fakeIdle(void) {
 }
@@ -267,6 +288,93 @@ void testUnblockSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest) {
 	whenTheSyscallIsDispatched(SYS_UNBLOCK, UNKNOWN_PID, NO_ARGUMENT);
 
 	thenTheResultIsAnError(cuTest);
+}
+
+void testYieldSyscallForcesAContextSwitch(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheSyscallIsDispatched(SYS_YIELD, NO_ARGUMENT, NO_ARGUMENT);
+
+	thenTheResultIsSuccess(cuTest);
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
+}
+
+void testWaitSyscallGivesTheExitCodeOfAnExitedChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid pid = givenACreatedProcess();
+	givenTheRunningProcessIs(pid);
+	whenTheSyscallIsDispatched(SYS_EXIT, EXIT_CODE, NO_ARGUMENT);
+	givenTheRunningProcessIs(SHELL_PID);
+
+	whenTheSyscallIsDispatched(SYS_WAIT, (uint64_t) pid, (uint64_t) &exitCode);
+
+	thenTheResultIsSuccess(cuTest);
+	CuAssertTrue(cuTest, exitCode == EXIT_CODE);
+}
+
+void testWaitSyscallWithoutExitCodePointerStillSucceeds(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid pid = givenACreatedProcess();
+	whenTheSyscallIsDispatched(SYS_KILL, (uint64_t) pid, NO_ARGUMENT);
+
+	whenTheSyscallIsDispatched(SYS_WAIT, (uint64_t) pid, NO_ARGUMENT);
+
+	thenTheResultIsSuccess(cuTest);
+}
+
+void testWaitSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheSyscallIsDispatched(SYS_WAIT, UNKNOWN_PID, NO_ARGUMENT);
+
+	thenTheResultIsAnError(cuTest);
+}
+
+void testWaitSyscallOfAProcessThatIsNotAChildReturnsError(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid pid = givenACreatedProcess();
+	givenTheRunningProcessIs(pid);
+
+	whenTheSyscallIsDispatched(SYS_WAIT, SHELL_PID, NO_ARGUMENT);
+
+	thenTheResultIsAnError(cuTest);
+}
+
+void testProcessListSyscallReturnsTheListedQuantity(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenACreatedProcess();
+
+	whenTheSyscallIsDispatched(SYS_PROCESS_LIST, (uint64_t) listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, result == 2);
+}
+
+void testProcessListSyscallFillsTheBuffer(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid pid = givenACreatedProcess();
+
+	whenTheSyscallIsDispatched(SYS_PROCESS_LIST, (uint64_t) listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, listing[0].pid == SHELL_PID);
+	CuAssertTrue(cuTest, listing[1].pid == pid);
+	CuAssertStrEquals(cuTest, PROCESS_NAME, listing[1].name);
+}
+
+void testProcessListSyscallWithoutBufferReturnsError(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheSyscallIsDispatched(SYS_PROCESS_LIST, NO_ARGUMENT, LISTING_CAPACITY);
+
+	thenTheResultIsAnError(cuTest);
+}
+
+void testProcessListSyscallDoesNotExceedTheCapacity(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenACreatedProcess();
+
+	whenTheSyscallIsDispatched(SYS_PROCESS_LIST, (uint64_t) listing, 1);
+
+	CuAssertTrue(cuTest, result == 1);
 }
 
 inline void givenAStartedSystem(CuTest *const cuTest) {
