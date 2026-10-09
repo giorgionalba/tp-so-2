@@ -4,13 +4,13 @@ KERNEL=kernel.bin
 KERNEL_ELF=kernel.elf
 OBJDIR=build/obj
 MEMORY_MANAGER?=memoryManager
-MEMORY_MANAGERS=C/memoryManager.c C/buddyMemoryManager.c
+MEMORY_MANAGERS=C/memory/memoryManager.c C/memory/buddyMemoryManager.c
 MEMORY_MANAGER_STAMP=$(OBJDIR)/memoryManager.selected
-ifeq ($(wildcard C/$(MEMORY_MANAGER).c),)
-$(error No existe C/$(MEMORY_MANAGER).c)
+ifeq ($(wildcard C/memory/$(MEMORY_MANAGER).c),)
+$(error No existe C/memory/$(MEMORY_MANAGER).c)
 endif
 
-SOURCES=$(filter-out $(MEMORY_MANAGERS),$(wildcard *.c) $(wildcard C/*.c) $(wildcard C/drivers/*.c)) C/$(MEMORY_MANAGER).c
+SOURCES=$(filter-out $(MEMORY_MANAGERS),$(wildcard *.c) $(wildcard C/*/*.c)) C/memory/$(MEMORY_MANAGER).c
 SOURCES_ASM=$(wildcard asm/*.asm)
 OBJECTS=$(patsubst %.c,$(OBJDIR)/%.o,$(SOURCES))
 OBJECTS_ASM=$(patsubst %.asm,$(OBJDIR)/%.o,$(SOURCES_ASM))
@@ -36,7 +36,7 @@ $(KERNEL): $(LOADEROBJECT) $(OBJECTS) $(STATICLIBS) $(OBJECTS_ASM) $(MEMORY_MANA
 
 $(OBJDIR)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(GCC) $(GCCFLAGS) -I. -IC -IC/include -I../Shared/include -c $< -o $@
+	$(GCC) $(GCCFLAGS) -I. -IC -I../Shared/include -c $< -o $@
 
 
 $(OBJDIR)/%.o: %.asm
@@ -44,6 +44,6 @@ $(OBJDIR)/%.o: %.asm
 	$(ASM) $(ASMFLAGS) $< -o $@
 
 clean:
-	rm -rf $(OBJDIR) asm/*.o C/*.o C/drivers/*.o *.o *.bin *.elf
+	rm -rf $(OBJDIR) asm/*.o C/*/*.o *.o *.bin *.elf
 
 .PHONY: all buddy clean FORCE

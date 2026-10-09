@@ -4,7 +4,8 @@
             "name": "tp-so-2",
             "includePath": [
                 "${workspaceFolder}/Userland/SampleCodeModule/include",
-                "${workspaceFolder}/Kernel/C/include",
+                "${workspaceFolder}/Kernel/C",
+                "${workspaceFolder}/Kernel",
                 "${workspaceFolder}/Shared/include"
             ],
             "cStandard": "c99"

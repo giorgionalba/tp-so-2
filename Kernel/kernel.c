@@ -1,14 +1,14 @@
 #include <stdint.h>
-#include <lib.h>
-#include <moduleLoader.h>
-#include <keyboardDriver.h>
-#include <idtLoader.h>
-#include <pic.h>
-#include <syscallHandlers.h>
-#include <videoDriver.h>
-#include <memoryManager.h>
-#include <processManager.h>
-#include <scheduler.h>
+#include "arch/pic.h"
+#include "drivers/keyboardDriver.h"
+#include "drivers/videoDriver.h"
+#include "interrupts/idtLoader.h"
+#include "lib/memUtils.h"
+#include "memory/memoryManager.h"
+#include "moduleLoader.h"
+#include "process/processManager.h"
+#include "process/scheduler.h"
+#include "syscalls/syscallHandlers.h"
 
 extern uint8_t bss;
 extern uint8_t endOfKernelBinary;
