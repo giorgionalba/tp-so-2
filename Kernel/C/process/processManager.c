@@ -1,0 +1,240 @@
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "arch/cpu.h"
+#include "lib/stringUtils.h"
+#include "process/contextSwitch.h"
+#include "process/processArguments.h"
+#include "process/processContext.h"
+#include "process/processManager.h"
+#include "process/processTable.h"
+#include "process/scheduler.h"
+
+#define PROCESS_STACK_SIZE 0x4000
+#define SHELL_NAME "shell"
+#define FIRST_CREATED_PID (SHELL_PID + 1)
+#define WAIT_SUCCESS 0
+#define WAIT_ERROR -1
+#define CONTROL_SUCCESS 0
+#define CONTROL_ERROR -1
+#define KILLED_EXIT_CODE -1
+
+static MemoryManagerADT memoryManager;
+static Pid nextPid;
+
+static void startProcess(ProcessMain main, uint64_t argc, char **argv) {
+	processManager_exitCurrent(main(argc, argv));
+}
+
+static void describe(ProcessControlBlock *process, const char *name, Pid parentPid) {
+	copyString(process->name, name, PROCESS_NAME_CAPACITY);
+	process->parentPid = parentPid;
+	process->priority = PRIORITY_DEFAULT;
+	process->waitingFor = INVALID_PID;
+}
+
+static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {
+	process->stack = allocMemory(memoryManager, PROCESS_STACK_SIZE);
+	if (process->stack == NULL)
+		return false;
+
+	process->argv = copyArguments(memoryManager, argc, argv);
+	if (process->argv == NULL) {
+		freeMemory(memoryManager, process->stack);
+		return false;
+	}
+
+	process->argc = argc;
+	return true;
+}
+
+static void releaseProcess(ProcessControlBlock *process) {
+	releaseArguments(memoryManager, process->argv);
+	freeMemory(memoryManager, process->stack);
+	processTable_release(process);
+}
+
+static bool isOrphanZombie(const ProcessControlBlock *process, Pid runningPid) {
+	return process->state == ZOMBIE && process->parentPid == INVALID_PID && process->pid != runningPid;
+}
+
+static void releaseOrphanZombies(void) {
+	Pid runningPid = scheduler_getCurrentPid();
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		ProcessControlBlock *process = processTable_at(i);
+		if (isOrphanZombie(process, runningPid))
+			releaseProcess(process);
+	}
+}
+
+static void orphanChildrenOf(Pid parentPid) {
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		ProcessControlBlock *process = processTable_at(i);
+		if (process->state != FREE && process->parentPid == parentPid)
+			process->parentPid = INVALID_PID;
+	}
+}
+
+static void wakeParentWaitingFor(const ProcessControlBlock *child) {
+	ProcessControlBlock *parent = processTable_find(child->parentPid);
+	if (parent == NULL || parent->waitingFor != child->pid)
+		return;
+
+	parent->waitingFor = INVALID_PID;
+	scheduler_unblock(parent->pid);
+}
+
+static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
+	EntryCall call = {
+		.entryPoint = (uint64_t) startProcess,
+		.firstArgument = (uint64_t) main,
+		.secondArgument = process->argc,
+		.thirdArgument = (uint64_t) process->argv,
+	};
+	return buildInitialContext(process->stack, PROCESS_STACK_SIZE, &call);
+}
+
+static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
+	releaseOrphanZombies();
+
+	ProcessControlBlock *process = processTable_reserve(nextPid);
+	if (process == NULL)
+		return INVALID_PID;
+
+	describe(process, name, scheduler_getCurrentPid());
+	if (!reserveResources(process, argc, argv)) {
+		processTable_release(process);
+		return INVALID_PID;
+	}
+
+	process->rsp = buildStartContext(process, main);
+	if (scheduler_admit(process->pid) != 0) {
+		releaseProcess(process);
+		return INVALID_PID;
+	}
+
+	return nextPid++;
+}
+
+static void sleepUntilChildExits(Pid parentPid, Pid childPid) {
+	processTable_find(parentPid)->waitingFor = childPid;
+	scheduler_block(parentPid);
+	forceContextSwitch();
+}
+
+static int waitWithInterruptsDisabled(Pid childPid, int64_t *exitCode) {
+	Pid parentPid = scheduler_getCurrentPid();
+	ProcessControlBlock *child = processTable_find(childPid);
+	if (child == NULL || child->parentPid != parentPid)
+		return WAIT_ERROR;
+
+	while (child->state != ZOMBIE)
+		sleepUntilChildExits(parentPid, childPid);
+
+	if (exitCode != NULL)
+		*exitCode = child->exitCode;
+	releaseProcess(child);
+	return WAIT_SUCCESS;
+}
+
+static void finish(ProcessControlBlock *process, int64_t exitCode) {
+	process->exitCode = exitCode;
+	orphanChildrenOf(process->pid);
+	wakeParentWaitingFor(process);
+}
+
+void processManager_init(MemoryManagerADT manager) {
+	memoryManager = manager;
+	nextPid = FIRST_CREATED_PID;
+	processTable_init();
+	describe(processTable_reserve(SHELL_PID), SHELL_NAME, INVALID_PID);
+}
+
+Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
+	if (name == NULL || main == NULL)
+		return INVALID_PID;
+
+	InterruptState previousState = saveInterruptStateAndDisable();
+	Pid pid = createWithInterruptsDisabled(name, main, argc, argv);
+	restoreInterruptState(previousState);
+	return pid;
+}
+
+int processManager_wait(Pid childPid, int64_t *exitCode) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = waitWithInterruptsDisabled(childPid, exitCode);
+	restoreInterruptState(previousState);
+	return result;
+}
+
+void processManager_exitCurrent(int64_t exitCode) {
+	disableInterrupts();
+
+	Pid pid = scheduler_getCurrentPid();
+	ProcessControlBlock *process = processTable_find(pid);
+	if (process != NULL)
+		finish(process, exitCode);
+	scheduler_terminate(pid);
+	releaseOrphanZombies();
+
+	forceContextSwitch();
+}
+
+static bool isAlive(const ProcessControlBlock *process) {
+	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
+}
+
+static bool canBeControlled(const ProcessControlBlock *process) {
+	return process != NULL && process->pid != SHELL_PID && isAlive(process);
+}
+
+static int killWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	if (pid == scheduler_getCurrentPid()) {
+		processManager_exitCurrent(KILLED_EXIT_CODE);
+	} else {
+		finish(processTable_find(pid), KILLED_EXIT_CODE);
+		scheduler_terminate(pid);
+		releaseOrphanZombies();
+	}
+	return CONTROL_SUCCESS;
+}
+
+static int blockWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	scheduler_block(pid);
+	if (pid == scheduler_getCurrentPid())
+		forceContextSwitch();
+	return CONTROL_SUCCESS;
+}
+
+static int unblockWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	scheduler_unblock(pid);
+	return CONTROL_SUCCESS;
+}
+
+static int runWithInterruptsDisabled(int (*operation)(Pid), Pid pid) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = operation(pid);
+	restoreInterruptState(previousState);
+	return result;
+}
+
+int processManager_kill(Pid pid) {
+	return runWithInterruptsDisabled(killWithInterruptsDisabled, pid);
+}
+
+int processManager_block(Pid pid) {
+	return runWithInterruptsDisabled(blockWithInterruptsDisabled, pid);
+}
+
+int processManager_unblock(Pid pid) {
+	return runWithInterruptsDisabled(unblockWithInterruptsDisabled, pid);
+}

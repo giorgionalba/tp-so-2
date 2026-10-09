@@ -1,6 +1,6 @@
-#include <videoDriver.h>
-#include <modernDos.h>
-#include <lib.h>
+#include "drivers/modernDos.h"
+#include "drivers/videoDriver.h"
+#include "lib/memUtils.h"
 
 #define FONT_WIDTH       8
 #define FONT_HEIGHT      15
