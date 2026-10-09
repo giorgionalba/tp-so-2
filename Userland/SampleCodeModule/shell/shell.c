@@ -1,7 +1,9 @@
+#include "shell/processCommands.h"
 #include "shell/shell.h"
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
 #include <stdint.h>
+#include <string.h>
 
 #define MAX_COMMAND_LEN 128
 
@@ -10,7 +12,10 @@ typedef enum {
     CMD_CLEAR,
     CMD_ECHO,
     CMD_MEM,
-    CMD_TEST_MM,
+    CMD_PS,
+    CMD_KILL,
+    CMD_NICE,
+    CMD_BLOCK,
     CMD_UNKNOWN
 } CommandCode;
 
@@ -19,20 +24,23 @@ static const char *commandNames[] = {
     "clear",
     "echo",
     "mem",
-    "test_mm"
+    "ps",
+    "kill",
+    "nice",
+    "block"
 };
 
 #define COMMAND_COUNT ((int)(sizeof(commandNames) / sizeof(commandNames[0])))
 
 static CommandCode getCommandCode(const char *command) {
     for (int i = 0; i < COMMAND_COUNT; i++) {
-        if (shell_strcmp(command, commandNames[i]) == 0)
+        if (strcmp(command, commandNames[i]) == 0)
             return (CommandCode)i;
     }
     return CMD_UNKNOWN;
 }
 
-void executeCommand(const char *line) {
+void executeCommand(char *line) {
     if (line == NULL || line[0] == '\0')
         return;
 
@@ -49,16 +57,22 @@ void executeCommand(const char *line) {
     if (j == 0) return;
 
     while (line[i] == ' ' || line[i] == '\t') i++;
-    const char *args = &line[i];
+    char *args = &line[i];
 
     switch (getCommandCode(command)) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
         case CMD_ECHO:    shell_printEcho(args);                 break;
         case CMD_MEM:     shell_printMemoryStatus();             break;
-        case CMD_TEST_MM: shell_runTestMm(args);                 break;
+        case CMD_PS:      shell_printProcesses();                break;
+        case CMD_KILL:    shell_killProcess(args);               break;
+        case CMD_NICE:    shell_changePriority(args);            break;
+        case CMD_BLOCK:   shell_toggleBlockedProcess(args);      break;
 
-        default:                shell_printUnknownCommand(line); break;
+        default:
+            if (!shell_launchProgram(command, args))
+                shell_printUnknownCommand(line);
+            break;
     }
 }
 

@@ -1,15 +1,6 @@
 #include "shell/shellUtils.h"
-#include "shell/testRunners.h"
 #include "syscalls/syscallWrappers.h"
 #include <stdint.h>
-
-int shell_strcmp(const char *a, const char *b) {
-    while (*a && *b && *a == *b) {
-        a++;
-        b++;
-    }
-    return *a - *b;
-}
 
 int readLine(char *buffer, int maxLen) {
     int i = 0;
@@ -47,7 +38,14 @@ void shell_printHelp(void) {
                 "clear       - Clear screen.\n"
                 "echo        - Print a message.\n"
                 "mem         - Print the memory status.\n"
-                "test_mm     - Run the memory manager test: test_mm <max bytes>.\n");
+                "ps          - List the processes.\n"
+                "kill        - Kill a process: kill <pid>.\n"
+                "nice        - Change a process priority: nice <pid> <priority>.\n"
+                "block       - Block or unblock a process: block <pid>.\n"
+                "test_mm     - Run the memory manager test: test_mm <max bytes>.\n"
+                "test_proc   - Run the processes test: test_proc <max processes>.\n"
+                "test_prio   - Run the priorities test: test_prio <max value>.\n"
+                "Add & after a command to run it in background.\n");
 }
 
 void shell_printUnknownCommand(const char *line) {
@@ -82,11 +80,4 @@ void shell_printMemoryStatus(void) {
     printMemoryLine("Total: ", info.total);
     printMemoryLine("Used:  ", info.used);
     printMemoryLine("Free:  ", info.free);
-}
-
-void shell_runTestMm(const char *args) {
-    char *argv[] = {(char *)args};
-
-    if (test_mm(1, argv) != 0)
-        printString("test_mm: usage: test_mm <max bytes>\n");
 }
