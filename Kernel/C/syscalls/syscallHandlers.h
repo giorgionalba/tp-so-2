@@ -1,6 +1,8 @@
 #ifndef SYSCALL_HANDLERS_H
 #define SYSCALL_HANDLERS_H
 
-void initializeSyscalls(void);
+#include "memory/memoryManager.h"
+
+void initializeSyscalls(MemoryManagerADT memoryManager);
 
 #endif

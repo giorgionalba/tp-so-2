@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "arch/defs.h"
+#include "arch/segments.h"
 #include "process/processTable.h"
 #include "process/scheduler.h"
 #include "process/SchedulerTest.h"

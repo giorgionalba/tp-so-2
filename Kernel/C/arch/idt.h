@@ -1,0 +1,14 @@
+#ifndef IDT_H
+#define IDT_H
+
+#define ACS_PRESENT 0x80
+#define ACS_INT_386 0x0E
+#define ACS_INT (ACS_PRESENT | ACS_INT_386)
+
+#define VECTOR_DIVIDE_ERROR 0x00
+#define VECTOR_INVALID_OPCODE 0x06
+#define VECTOR_TIMER 0x20
+#define VECTOR_KEYBOARD 0x21
+#define VECTOR_SYSCALL 0x80
+
+#endif

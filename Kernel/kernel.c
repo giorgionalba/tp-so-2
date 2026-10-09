@@ -28,7 +28,7 @@ static void *const heapStartAddress = (void *)0x600000;
 static const uint16_t *const totalRamMiBAddress = (uint16_t *)0x5020;
 static const uint64_t BytesPerMiB = 0x100000;
 
-MemoryManagerADT kernelMemoryManager;
+static MemoryManagerADT kernelMemoryManager;
 
 typedef int (*EntryPoint)();
 
@@ -68,7 +68,7 @@ int main()
 	uint8_t *managedMemory = (uint8_t *)heapStartAddress + MEMORY_MANAGER_STATE_SIZE;
 	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
 
-	initializeSyscalls();
+	initializeSyscalls(kernelMemoryManager);
 	processManager_init(kernelMemoryManager);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
 	load_idt();

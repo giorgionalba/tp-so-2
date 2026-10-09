@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "arch/defs.h"
+#include "arch/segments.h"
 
 #define KERNEL_STACK_SELECTOR 0x00
 #define RFLAGS_INTERRUPTS_ENABLED 0x202

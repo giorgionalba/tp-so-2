@@ -11,7 +11,9 @@
 #include "process/SchedulerTest.h"
 #include "support/CuTest.h"
 #include "sync/SpinlockTest.h"
+#include "syscalls/MemorySyscallsTest.h"
 #include "syscalls/SyscallDispatcherTest.h"
+#include "syscalls/TimeSyscallsTest.h"
 #include "userland/FormatterTest.h"
 #include "userland/StringTest.h"
 
@@ -19,6 +21,8 @@
 static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
+	CuSuiteAddSuite(suite, getMemorySyscallsTestSuite());
+	CuSuiteAddSuite(suite, getTimeSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getProcessTableTestSuite());
 	CuSuiteAddSuite(suite, getSchedulerTestSuite());
 	CuSuiteAddSuite(suite, getProcessContextTestSuite());

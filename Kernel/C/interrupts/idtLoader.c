@@ -1,5 +1,7 @@
 #include <stdint.h>
-#include "arch/defs.h"
+#include "arch/idt.h"
+#include "arch/pic.h"
+#include "arch/segments.h"
 #include "interrupts/idtLoader.h"
 #include "interrupts/interrupts.h"
 #include "process/contextSwitch.h"

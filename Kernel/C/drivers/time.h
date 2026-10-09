@@ -3,8 +3,8 @@
 
 #define PIT_DEFAULT_HZ 18
 
-void timer_handler();
-unsigned long ticks_elapsed();
-unsigned long seconds_elapsed();
+void timer_handler(void);
+unsigned long ticks_elapsed(void);
+unsigned long seconds_elapsed(void);
 
 #endif
