@@ -1,0 +1,30 @@
+#include <stddef.h>
+#include <string.h>
+
+#include "programs/programTable.h"
+#include "programs/testPrograms.h"
+
+typedef struct {
+    const char *name;
+    ProcessMain main;
+} Program;
+
+static const Program programs[] = {
+    {"test_mm", (ProcessMain) test_mm},
+    {"test_proc", (ProcessMain) test_processes},
+    {"test_prio", (ProcessMain) test_prio},
+    {"test_sync", (ProcessMain) test_sync},
+    {"my_process_inc", (ProcessMain) my_process_inc},
+    {"zero_to_max", (ProcessMain) zero_to_max},
+    {"endless_loop", (ProcessMain) endless_loop},
+};
+
+#define PROGRAM_COUNT (sizeof(programs) / sizeof(programs[0]))
+
+ProcessMain findProgram(const char *name) {
+    for (size_t i = 0; i < PROGRAM_COUNT; i++) {
+        if (strcmp(programs[i].name, name) == 0)
+            return programs[i].main;
+    }
+    return NULL;
+}

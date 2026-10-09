@@ -18,7 +18,7 @@ LDLIBS=-lm
 
 TARGET=KernelTests.out
 BUDDY_TARGET=KernelBuddyTests.out
-KERNEL_SOURCES=../C/syscalls/syscallDispatcher.c ../C/syscalls/memorySyscalls.c ../C/syscalls/timeSyscalls.c ../C/drivers/time.c ../C/process/scheduler.c ../C/sync/spinlock.c ../C/lib/queue.c ../C/process/processContext.c ../C/lib/stringUtils.c ../C/process/processArguments.c ../C/process/processManager.c ../C/process/processTable.c
+KERNEL_SOURCES=../C/syscalls/syscallDispatcher.c ../C/syscalls/memorySyscalls.c ../C/syscalls/timeSyscalls.c ../C/syscalls/processSyscalls.c ../C/drivers/time.c ../C/process/scheduler.c ../C/sync/spinlock.c ../C/lib/queue.c ../C/process/processContext.c ../C/lib/stringUtils.c ../C/process/processArguments.c ../C/process/processManager.c ../C/process/processTable.c
 USERLAND_ROOT=../../Userland/SampleCodeModule
 USERLAND_SOURCES=$(USERLAND_ROOT)/libc/string.c $(USERLAND_ROOT)/libc/formatter.c
 MEMORY_MANAGER_SOURCE=../C/memory/memoryManager.c

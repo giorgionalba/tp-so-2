@@ -52,6 +52,11 @@ void testCurrentPidIsInvalidWhileTheIdleRuns(CuTest *const cuTest);
 void testYieldSwitchesEvenWithQuantumLeft(CuTest *const cuTest);
 void testYieldKeepsTheOnlyReadyProcessRunning(CuTest *const cuTest);
 void testYieldFromATerminatedProcessNeverComesBack(CuTest *const cuTest);
+void testNewPriorityMakesTheProcessRunLonger(CuTest *const cuTest);
+void testNewPriorityAboveTheHighestIsRejected(CuTest *const cuTest);
+void testChangingThePriorityOfAnUnknownPidFails(CuTest *const cuTest);
+void testChangingThePriorityOfATerminatedProcessFails(CuTest *const cuTest);
+void testChangingThePriorityOfAnUnadmittedProcessFails(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -84,7 +89,12 @@ static const Test SchedulerTests[] = {
 	testCurrentPidIsInvalidWhileTheIdleRuns,
 	testYieldSwitchesEvenWithQuantumLeft,
 	testYieldKeepsTheOnlyReadyProcessRunning,
-	testYieldFromATerminatedProcessNeverComesBack};
+	testYieldFromATerminatedProcessNeverComesBack,
+	testNewPriorityMakesTheProcessRunLonger,
+	testNewPriorityAboveTheHighestIsRejected,
+	testChangingThePriorityOfAnUnknownPidFails,
+	testChangingThePriorityOfATerminatedProcessFails,
+	testChangingThePriorityOfAnUnadmittedProcessFails};
 static const size_t TestQuantity = sizeof(SchedulerTests) / sizeof(SchedulerTests[0]);
 
 // Entry point de mentira para el idle: los tests nunca lo ejecutan, solo comparan su direccion.
@@ -418,6 +428,55 @@ void testYieldFromATerminatedProcessNeverComesBack(CuTest *const cuTest) {
 
 	whenTheRunningProcessYields(SHELL_RSP);
 	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testNewPriorityMakesTheProcessRunLonger(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+
+	int changed = scheduler_setPriority(1, PRIORITY_HIGHEST);
+
+	CuAssertIntEquals(cuTest, 0, changed);
+	whenTheTimerInterrupts(SHELL_RSP);
+	thenTheNextRspIs(cuTest, FIRST_RSP);
+	whenTheTimerInterrupts(FIRST_RSP);
+	thenTheNextRspIs(cuTest, FIRST_RSP);
+	whenTheTimerInterrupts(FIRST_RSP);
+	thenTheNextRspIs(cuTest, FIRST_RSP);
+	whenTheTimerInterrupts(FIRST_RSP);
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testNewPriorityAboveTheHighestIsRejected(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+
+	CuAssertIntEquals(cuTest, -1, scheduler_setPriority(1, PRIORITY_HIGHEST + 1));
+
+	whenTheTimerInterrupts(SHELL_RSP);
+	whenTheTimerInterrupts(FIRST_RSP);
+	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testChangingThePriorityOfAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedScheduler();
+
+	CuAssertIntEquals(cuTest, -1, scheduler_setPriority(UNKNOWN_PID, PRIORITY_HIGHEST));
+}
+
+void testChangingThePriorityOfATerminatedProcessFails(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenATerminatedProcess(1);
+
+	CuAssertIntEquals(cuTest, -1, scheduler_setPriority(1, PRIORITY_HIGHEST));
+}
+
+void testChangingThePriorityOfAnUnadmittedProcessFails(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReservedProcess(1, PRIORITY_LOWEST, FIRST_RSP);
+
+	CuAssertIntEquals(cuTest, -1, scheduler_setPriority(1, PRIORITY_HIGHEST));
 }
 
 inline void givenAStartedScheduler(void) {

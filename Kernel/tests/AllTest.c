@@ -12,6 +12,7 @@
 #include "support/CuTest.h"
 #include "sync/SpinlockTest.h"
 #include "syscalls/MemorySyscallsTest.h"
+#include "syscalls/ProcessSyscallsTest.h"
 #include "syscalls/SyscallDispatcherTest.h"
 #include "syscalls/TimeSyscallsTest.h"
 #include "userland/FormatterTest.h"
@@ -28,6 +29,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getProcessContextTestSuite());
 	CuSuiteAddSuite(suite, getProcessArgumentsTestSuite());
 	CuSuiteAddSuite(suite, getProcessManagerTestSuite());
+	CuSuiteAddSuite(suite, getProcessSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());

@@ -40,6 +40,42 @@ uint64_t getMemoryInfo(MemoryInfo *info) {
     return int80(SYS_MEM_INFO, (uint64_t)info, 0, 0, 0, 0);
 }
 
+int64_t getPid(void) {
+    return (int64_t)int80(SYS_GETPID, 0, 0, 0, 0, 0);
+}
+
+int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[]) {
+    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)name, (uint64_t)main, argc, (uint64_t)argv, 0);
+}
+
+int64_t killProcess(int64_t pid) {
+    return (int64_t)int80(SYS_KILL, (uint64_t)pid, 0, 0, 0, 0);
+}
+
+int64_t setProcessPriority(int64_t pid, uint64_t priority) {
+    return (int64_t)int80(SYS_NICE, (uint64_t)pid, priority, 0, 0, 0);
+}
+
+int64_t blockProcess(int64_t pid) {
+    return (int64_t)int80(SYS_BLOCK, (uint64_t)pid, 0, 0, 0, 0);
+}
+
+int64_t unblockProcess(int64_t pid) {
+    return (int64_t)int80(SYS_UNBLOCK, (uint64_t)pid, 0, 0, 0, 0);
+}
+
+void yieldCpu(void) {
+    int80(SYS_YIELD, 0, 0, 0, 0, 0);
+}
+
+int64_t waitForProcess(int64_t pid, int64_t *exitCode) {
+    return (int64_t)int80(SYS_WAIT, (uint64_t)pid, (uint64_t)exitCode, 0, 0, 0);
+}
+
+uint64_t listProcesses(ProcessInfo *buffer, size_t capacity) {
+    return int80(SYS_PROCESS_LIST, (uint64_t)buffer, capacity, 0, 0, 0);
+}
+
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);

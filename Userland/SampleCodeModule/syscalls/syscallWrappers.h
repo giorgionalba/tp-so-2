@@ -6,6 +6,8 @@
 #include <stdlib.h>
 
 #include "memoryInfo.h"
+#include "processAbi.h"
+#include "processInfo.h"
 #include "syscallAbi.h"
 
 
@@ -16,6 +18,15 @@ void     clearShell(void);
 uint64_t getTicks(void);
 void     setFontColor(uint32_t color);
 uint64_t getMemoryInfo(MemoryInfo *info);
+int64_t  getPid(void);
+int64_t  createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[]);
+int64_t  killProcess(int64_t pid);
+int64_t  setProcessPriority(int64_t pid, uint64_t priority);
+int64_t  blockProcess(int64_t pid);
+int64_t  unblockProcess(int64_t pid);
+void     yieldCpu(void);
+int64_t  waitForProcess(int64_t pid, int64_t *exitCode);
+uint64_t listProcesses(ProcessInfo *buffer, size_t capacity);
 
 void printString(const char *str);
 void printUint64(uint64_t n);

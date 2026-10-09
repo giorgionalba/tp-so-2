@@ -15,6 +15,9 @@
 #define FIRST_CREATED_PID (SHELL_PID + 1)
 #define WAIT_SUCCESS 0
 #define WAIT_ERROR -1
+#define CONTROL_SUCCESS 0
+#define CONTROL_ERROR -1
+#define KILLED_EXIT_CODE -1
 
 static MemoryManagerADT memoryManager;
 static Pid nextPid;
@@ -144,7 +147,9 @@ void processManager_init(MemoryManagerADT manager) {
 	memoryManager = manager;
 	nextPid = FIRST_CREATED_PID;
 	processTable_init();
-	describe(processTable_reserve(SHELL_PID), SHELL_NAME, INVALID_PID);
+	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
+	describe(shell, SHELL_NAME, INVALID_PID);
+	shell->foreground = true;
 }
 
 Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
@@ -175,4 +180,98 @@ void processManager_exitCurrent(int64_t exitCode) {
 	releaseOrphanZombies();
 
 	forceContextSwitch();
+}
+
+static bool isAlive(const ProcessControlBlock *process) {
+	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
+}
+
+static bool canBeControlled(const ProcessControlBlock *process) {
+	return process != NULL && process->pid != SHELL_PID && isAlive(process);
+}
+
+static int killWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	if (pid == scheduler_getCurrentPid()) {
+		processManager_exitCurrent(KILLED_EXIT_CODE);
+	} else {
+		finish(processTable_find(pid), KILLED_EXIT_CODE);
+		scheduler_terminate(pid);
+		releaseOrphanZombies();
+	}
+	return CONTROL_SUCCESS;
+}
+
+static int blockWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	scheduler_block(pid);
+	if (pid == scheduler_getCurrentPid())
+		forceContextSwitch();
+	return CONTROL_SUCCESS;
+}
+
+static int unblockWithInterruptsDisabled(Pid pid) {
+	if (!canBeControlled(processTable_find(pid)))
+		return CONTROL_ERROR;
+
+	scheduler_unblock(pid);
+	return CONTROL_SUCCESS;
+}
+
+static int runWithInterruptsDisabled(int (*operation)(Pid), Pid pid) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = operation(pid);
+	restoreInterruptState(previousState);
+	return result;
+}
+
+int processManager_kill(Pid pid) {
+	return runWithInterruptsDisabled(killWithInterruptsDisabled, pid);
+}
+
+int processManager_block(Pid pid) {
+	return runWithInterruptsDisabled(blockWithInterruptsDisabled, pid);
+}
+
+int processManager_unblock(Pid pid) {
+	return runWithInterruptsDisabled(unblockWithInterruptsDisabled, pid);
+}
+
+static uint64_t basePointerOf(const ProcessControlBlock *process) {
+	return process->stack == NULL ? 0 : (uint64_t) process->stack + PROCESS_STACK_SIZE;
+}
+
+static ProcessInfo describeForListing(const ProcessControlBlock *process) {
+	ProcessInfo info = {
+		.pid = process->pid,
+		.parentPid = process->parentPid,
+		.state = process->state,
+		.priority = process->priority,
+		.stackPointer = process->rsp,
+		.basePointer = basePointerOf(process),
+		.foreground = process->foreground,
+	};
+	copyString(info.name, process->name, PROCESS_NAME_CAPACITY);
+	return info;
+}
+
+static size_t listWithInterruptsDisabled(ProcessInfo *buffer, size_t capacity) {
+	size_t listed = 0;
+	for (size_t i = 0; i < MAX_PROCESSES && listed < capacity; i++) {
+		const ProcessControlBlock *process = processTable_at(i);
+		if (process->state != FREE)
+			buffer[listed++] = describeForListing(process);
+	}
+	return listed;
+}
+
+size_t processManager_list(ProcessInfo *buffer, size_t capacity) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	size_t listed = listWithInterruptsDisabled(buffer, capacity);
+	restoreInterruptState(previousState);
+	return listed;
 }

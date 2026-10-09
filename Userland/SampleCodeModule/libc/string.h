@@ -4,5 +4,6 @@
 #include <stddef.h>
 
 void *memset(void *destination, int value, size_t length);
+int strcmp(const char *first, const char *second);
 
 #endif // STRING_H
