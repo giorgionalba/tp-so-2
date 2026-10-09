@@ -1,6 +1,7 @@
 #ifndef SYSCALL_WRAPPERS_H
 #define SYSCALL_WRAPPERS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -19,7 +20,7 @@ uint64_t getTicks(void);
 void     setFontColor(uint32_t color);
 uint64_t getMemoryInfo(MemoryInfo *info);
 int64_t  getPid(void);
-int64_t  createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[]);
+int64_t  createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground);
 int64_t  killProcess(int64_t pid);
 int64_t  setProcessPriority(int64_t pid, uint64_t priority);
 int64_t  blockProcess(int64_t pid);

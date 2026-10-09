@@ -84,6 +84,29 @@ static void wakeParentWaitingFor(const ProcessControlBlock *child) {
 	scheduler_unblock(parent->pid);
 }
 
+static void assignForeground(ProcessControlBlock *process, bool requested) {
+	ProcessControlBlock *creator = processTable_find(process->parentPid);
+	process->foreground = requested && creator != NULL && creator->foreground;
+	if (process->foreground && creator->pid == SHELL_PID)
+		creator->foreground = false;
+}
+
+static bool someoneHoldsTheForeground(void) {
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		const ProcessControlBlock *process = processTable_at(i);
+		if (process->state != FREE && process->pid != SHELL_PID && process->foreground)
+			return true;
+	}
+	return false;
+}
+
+static void releaseForeground(ProcessControlBlock *process) {
+	process->foreground = false;
+	ProcessControlBlock *shell = processTable_find(SHELL_PID);
+	if (shell != NULL && !someoneHoldsTheForeground())
+		shell->foreground = true;
+}
+
 static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
 	EntryCall call = {
 		.entryPoint = (uint64_t) startProcess,
@@ -94,7 +117,7 @@ static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main
 	return buildInitialContext(process->stack, PROCESS_STACK_SIZE, &call);
 }
 
-static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
+static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground) {
 	releaseOrphanZombies();
 
 	ProcessControlBlock *process = processTable_reserve(nextPid);
@@ -113,6 +136,7 @@ static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint
 		return INVALID_PID;
 	}
 
+	assignForeground(process, foreground);
 	return nextPid++;
 }
 
@@ -139,6 +163,7 @@ static int waitWithInterruptsDisabled(Pid childPid, int64_t *exitCode) {
 
 static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
+	releaseForeground(process);
 	orphanChildrenOf(process->pid);
 	wakeParentWaitingFor(process);
 }
@@ -152,12 +177,12 @@ void processManager_init(MemoryManagerADT manager) {
 	shell->foreground = true;
 }
 
-Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[]) {
+Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground) {
 	if (name == NULL || main == NULL)
 		return INVALID_PID;
 
 	InterruptState previousState = saveInterruptStateAndDisable();
-	Pid pid = createWithInterruptsDisabled(name, main, argc, argv);
+	Pid pid = createWithInterruptsDisabled(name, main, argc, argv, foreground);
 	restoreInterruptState(previousState);
 	return pid;
 }
@@ -239,6 +264,15 @@ int processManager_block(Pid pid) {
 
 int processManager_unblock(Pid pid) {
 	return runWithInterruptsDisabled(unblockWithInterruptsDisabled, pid);
+}
+
+static int isForegroundWithInterruptsDisabled(Pid pid) {
+	const ProcessControlBlock *process = processTable_find(pid);
+	return process != NULL && process->foreground;
+}
+
+bool processManager_isForeground(Pid pid) {
+	return runWithInterruptsDisabled(isForegroundWithInterruptsDisabled, pid);
 }
 
 static uint64_t basePointerOf(const ProcessControlBlock *process) {

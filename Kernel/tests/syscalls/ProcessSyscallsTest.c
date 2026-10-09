@@ -26,12 +26,16 @@
 #define PRIORITY_THAT_WRAPS_AROUND 256
 #define NO_ARGUMENT 0
 #define LISTING_CAPACITY 4
+#define FOREGROUND true
+#define BACKGROUND false
 
 void testGetPidReturnsTheShellPidForTheShell(CuTest *const cuTest);
 void testGetPidReturnsThePidOfTheRunningProcess(CuTest *const cuTest);
 void testCreateProcessSyscallReturnsTheNewPid(CuTest *const cuTest);
 void testCreateProcessSyscallKeepsTheNameAndArguments(CuTest *const cuTest);
 void testCreateProcessSyscallWithoutMainReturnsError(CuTest *const cuTest);
+void testCreateProcessSyscallInForegroundTakesTheForeground(CuTest *const cuTest);
+void testCreateProcessSyscallInBackgroundLeavesTheShellInTheForeground(CuTest *const cuTest);
 void testExitSyscallTerminatesTheCaller(CuTest *const cuTest);
 void testKillSyscallTerminatesTheTarget(CuTest *const cuTest);
 void testKillSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
@@ -63,6 +67,8 @@ static const Test ProcessSyscallsTests[] = {
 	testCreateProcessSyscallReturnsTheNewPid,
 	testCreateProcessSyscallKeepsTheNameAndArguments,
 	testCreateProcessSyscallWithoutMainReturnsError,
+	testCreateProcessSyscallInForegroundTakesTheForeground,
+	testCreateProcessSyscallInBackgroundLeavesTheShellInTheForeground,
 	testExitSyscallTerminatesTheCaller,
 	testKillSyscallTerminatesTheTarget,
 	testKillSyscallOfAnUnknownPidReturnsError,
@@ -164,6 +170,24 @@ void testCreateProcessSyscallWithoutMainReturnsError(CuTest *const cuTest) {
 	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, 0, TWO_ARGUMENTS, (uint64_t) arguments, 0);
 
 	thenTheResultIsAnError(cuTest);
+}
+
+void testCreateProcessSyscallInForegroundTakesTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, (uint64_t) fakeMain, TWO_ARGUMENTS, (uint64_t) arguments, FOREGROUND);
+
+	CuAssertTrue(cuTest, processManager_isForeground((Pid) result));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+}
+
+void testCreateProcessSyscallInBackgroundLeavesTheShellInTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, (uint64_t) fakeMain, TWO_ARGUMENTS, (uint64_t) arguments, BACKGROUND);
+
+	CuAssertTrue(cuTest, !processManager_isForeground((Pid) result));
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
 }
 
 void testExitSyscallTerminatesTheCaller(CuTest *const cuTest) {
@@ -386,7 +410,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 }
 
 inline Pid givenACreatedProcess(void) {
-	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments);
+	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND);
 }
 
 inline void givenTheRunningProcessIs(Pid pid) {

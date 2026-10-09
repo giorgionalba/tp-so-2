@@ -8,7 +8,6 @@
 
 #define MAX_LISTED_PROCESSES 64
 #define MAX_ARGUMENTS 8
-#define BACKGROUND_MARK "&"
 #define NO_PARENT_MARK "-"
 #define HEX_PREFIX "0x"
 #define HEX64_DIGITS 16
@@ -99,7 +98,7 @@ static void printProcess(const ProcessInfo *process) {
     printString("\n");
 }
 
-static void reapFinishedChildren(void) {
+void shell_reapFinishedChildren(void) {
     uint64_t shellPid = (uint64_t)getPid();
     uint64_t listed = listProcesses(listing, MAX_LISTED_PROCESSES);
 
@@ -159,19 +158,15 @@ void shell_toggleBlockedProcess(char *args) {
         printString("block: could not change that process\n");
 }
 
-bool shell_launchProgram(const char *command, char *args) {
+bool shell_launchProgram(const char *command, char *args, bool inBackground) {
     ProcessMain main = findProgram(command);
     if (main == NULL)
         return false;
 
     char *argv[MAX_ARGUMENTS];
     int argc = splitArguments(args, argv, MAX_ARGUMENTS);
-    bool inBackground = argc > 0 && strcmp(argv[argc - 1], BACKGROUND_MARK) == 0;
-    if (inBackground)
-        argc--;
 
-    reapFinishedChildren();
-    int64_t pid = createProcess(command, main, (uint64_t)argc, argv);
+    int64_t pid = createProcess(command, main, (uint64_t)argc, argv, !inBackground);
     if (pid < 0)
         printString("could not create the process\n");
     else if (inBackground)

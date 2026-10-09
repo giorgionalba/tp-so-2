@@ -1,8 +1,12 @@
 #include <stdint.h>
 #include "drivers/keyboardDriver.h"
 #include "drivers/videoDriver.h"
+#include "process/processManager.h"
+#include "process/scheduler.h"
 #include "syscalls/ioSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
+
+#define END_OF_FILE 0
 
 static uint64_t sysRead(const SyscallArgs *args);
 static uint64_t sysWrite(const SyscallArgs *args);
@@ -23,6 +27,9 @@ static uint64_t sysRead(const SyscallArgs *args) {
 
 	if (fd != STDIN || buffer == 0)
 		return SYSCALL_ERROR;
+
+	if (!processManager_isForeground(scheduler_getCurrentPid()))
+		return END_OF_FILE;
 
 	for (uint64_t i = 0; i < count; i++) {
 		buffer[i] = keyboard_getchar();

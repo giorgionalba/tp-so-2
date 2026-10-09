@@ -44,8 +44,8 @@ int64_t getPid(void) {
     return (int64_t)int80(SYS_GETPID, 0, 0, 0, 0, 0);
 }
 
-int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[]) {
-    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)name, (uint64_t)main, argc, (uint64_t)argv, 0);
+int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground) {
+    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)name, (uint64_t)main, argc, (uint64_t)argv, (uint64_t)foreground);
 }
 
 int64_t killProcess(int64_t pid) {

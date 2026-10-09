@@ -1,6 +1,7 @@
 #ifndef PROCESS_MANAGER_H
 #define PROCESS_MANAGER_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -11,7 +12,7 @@
 
 void processManager_init(MemoryManagerADT memoryManager);
 
-Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[]);
+Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground);
 
 int processManager_wait(Pid childPid, int64_t *exitCode);
 
@@ -24,5 +25,7 @@ int processManager_block(Pid pid);
 int processManager_unblock(Pid pid);
 
 size_t processManager_list(ProcessInfo *buffer, size_t capacity);
+
+bool processManager_isForeground(Pid pid);
 
 #endif

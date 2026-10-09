@@ -11,10 +11,12 @@
 #include "process/SchedulerTest.h"
 #include "support/CuTest.h"
 #include "sync/SpinlockTest.h"
+#include "syscalls/IoSyscallsTest.h"
 #include "syscalls/MemorySyscallsTest.h"
 #include "syscalls/ProcessSyscallsTest.h"
 #include "syscalls/SyscallDispatcherTest.h"
 #include "syscalls/TimeSyscallsTest.h"
+#include "userland/CommandLineTest.h"
 #include "userland/FormatterTest.h"
 #include "userland/StringTest.h"
 
@@ -30,11 +32,13 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getProcessArgumentsTestSuite());
 	CuSuiteAddSuite(suite, getProcessManagerTestSuite());
 	CuSuiteAddSuite(suite, getProcessSyscallsTestSuite());
+	CuSuiteAddSuite(suite, getIoSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
 	CuSuiteAddSuite(suite, getStringUtilsTestSuite());
 	CuSuiteAddSuite(suite, getFormatterTestSuite());
+	CuSuiteAddSuite(suite, getCommandLineTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
 	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());
 #endif

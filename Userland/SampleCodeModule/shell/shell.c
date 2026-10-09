@@ -1,7 +1,9 @@
+#include "shell/commandLine.h"
 #include "shell/processCommands.h"
 #include "shell/shell.h"
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -44,6 +46,7 @@ void executeCommand(char *line) {
     if (line == NULL || line[0] == '\0')
         return;
 
+    bool inBackground = takeBackgroundMark(line);
     char command[MAX_COMMAND_LEN];
     int i = 0, j = 0;
 
@@ -70,7 +73,7 @@ void executeCommand(char *line) {
         case CMD_BLOCK:   shell_toggleBlockedProcess(args);      break;
 
         default:
-            if (!shell_launchProgram(command, args))
+            if (!shell_launchProgram(command, args, inBackground))
                 shell_printUnknownCommand(line);
             break;
     }
@@ -82,6 +85,7 @@ void shellLoop(void) {
     while (1) {
         printString("$ ");
         readLine(buffer, MAX_COMMAND_LEN);
+        shell_reapFinishedChildren();
         executeCommand(buffer);
     }
 }
