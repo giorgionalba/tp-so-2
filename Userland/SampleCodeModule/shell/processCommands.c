@@ -9,6 +9,16 @@
 #define MAX_LISTED_PROCESSES 64
 #define MAX_ARGUMENTS 8
 #define BACKGROUND_MARK "&"
+#define NO_PARENT_MARK "-"
+#define HEX_PREFIX "0x"
+#define HEX64_DIGITS 16
+#define DECIMAL_BASE 10
+#define PID_WIDTH 5
+#define PPID_WIDTH 6
+#define PRIORITY_WIDTH 6
+#define STATE_WIDTH 9
+#define FOREGROUND_WIDTH 4
+#define ADDRESS_WIDTH 20
 
 static const char *const stateNames[] = {"FREE", "NEW", "READY", "RUNNING", "BLOCKED", "ZOMBIE"};
 
@@ -32,24 +42,59 @@ static int splitArguments(char *line, char *argv[], int capacity) {
     return count;
 }
 
+static size_t decimalDigits(uint64_t number) {
+    size_t digits = 1;
+
+    while (number >= DECIMAL_BASE) {
+        number /= DECIMAL_BASE;
+        digits++;
+    }
+    return digits;
+}
+
+static void printPadding(size_t usedWidth, size_t columnWidth) {
+    for (size_t i = usedWidth; i < columnWidth; i++)
+        putChar(' ');
+}
+
+static void printTextColumn(const char *text, size_t columnWidth) {
+    printString(text);
+    printPadding(strlen(text), columnWidth);
+}
+
+static void printNumberColumn(uint64_t number, size_t columnWidth) {
+    printUint64(number);
+    printPadding(decimalDigits(number), columnWidth);
+}
+
+static void printAddressColumn(uint64_t address, size_t columnWidth) {
+    printString(HEX_PREFIX);
+    printHex64(address);
+    printPadding(strlen(HEX_PREFIX) + HEX64_DIGITS, columnWidth);
+}
+
+static void printProcessHeader(void) {
+    printTextColumn("PID", PID_WIDTH);
+    printTextColumn("PPID", PPID_WIDTH);
+    printTextColumn("PRIO", PRIORITY_WIDTH);
+    printTextColumn("STATE", STATE_WIDTH);
+    printTextColumn("FG", FOREGROUND_WIDTH);
+    printTextColumn("SP", ADDRESS_WIDTH);
+    printTextColumn("BP", ADDRESS_WIDTH);
+    printString("NAME\n");
+}
+
 static void printProcess(const ProcessInfo *process) {
-    printUint64((uint64_t)process->pid);
-    printString("  ");
+    printNumberColumn((uint64_t)process->pid, PID_WIDTH);
     if (process->parentPid < 0)
-        printString("-");
+        printTextColumn(NO_PARENT_MARK, PPID_WIDTH);
     else
-        printUint64((uint64_t)process->parentPid);
-    printString("  ");
-    printUint64(process->priority);
-    printString("  ");
-    printString(stateNames[process->state]);
-    printString("  ");
-    printString(process->foreground ? "fg" : "bg");
-    printString("  0x");
-    printHex64(process->stackPointer);
-    printString("  0x");
-    printHex64(process->basePointer);
-    printString("  ");
+        printNumberColumn((uint64_t)process->parentPid, PPID_WIDTH);
+    printNumberColumn(process->priority, PRIORITY_WIDTH);
+    printTextColumn(stateNames[process->state], STATE_WIDTH);
+    printTextColumn(process->foreground ? "fg" : "bg", FOREGROUND_WIDTH);
+    printAddressColumn(process->stackPointer, ADDRESS_WIDTH);
+    printAddressColumn(process->basePointer, ADDRESS_WIDTH);
     printString(process->name);
     printString("\n");
 }
@@ -77,7 +122,7 @@ static bool isBlocked(int64_t pid) {
 void shell_printProcesses(void) {
     uint64_t listed = listProcesses(listing, MAX_LISTED_PROCESSES);
 
-    printString("PID  PPID  PRIO  STATE  FG  SP  BP  NAME\n");
+    printProcessHeader();
     for (uint64_t i = 0; i < listed; i++)
         printProcess(&listing[i]);
 }

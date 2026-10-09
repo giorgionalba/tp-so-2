@@ -16,3 +16,12 @@ int strcmp(const char *first, const char *second) {
     }
     return (unsigned char)*first - (unsigned char)*second;
 }
+
+size_t strlen(const char *string) {
+    size_t length = 0;
+
+    while (string[length] != '\0')
+        length++;
+
+    return length;
+}
