@@ -13,18 +13,18 @@
 # Los dos memory managers comparten la suite MemoryManagerTest: cada uno se compila
 # en su propio ejecutable. La suite BuddyMemoryManagerTest solo corre con el buddy.
 CC=gcc
-CFLAGS=-g -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -Wno-implicit-fallthrough -D_POSIX_C_SOURCE=200809L -fno-builtin -I. -I../C -I../../Shared/include -iquote $(USERLAND_INCLUDE)
+CFLAGS=-g -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -Wno-implicit-fallthrough -D_POSIX_C_SOURCE=200809L -fno-builtin -I. -I../C -I../../Shared/include -iquote $(USERLAND_ROOT)
 LDLIBS=-lm
 
 TARGET=KernelTests.out
 BUDDY_TARGET=KernelBuddyTests.out
 KERNEL_SOURCES=../C/syscalls/syscallDispatcher.c ../C/process/scheduler.c ../C/sync/spinlock.c ../C/lib/queue.c ../C/process/processContext.c ../C/lib/stringUtils.c ../C/process/processArguments.c ../C/process/processManager.c ../C/process/processTable.c
-USERLAND_INCLUDE=../../Userland/SampleCodeModule/include
-USERLAND_SOURCES=../../Userland/SampleCodeModule/C/string.c ../../Userland/SampleCodeModule/C/formatter.c
+USERLAND_ROOT=../../Userland/SampleCodeModule
+USERLAND_SOURCES=$(USERLAND_ROOT)/libc/string.c $(USERLAND_ROOT)/libc/formatter.c
 MEMORY_MANAGER_SOURCE=../C/memory/memoryManager.c
 BUDDY_MEMORY_MANAGER_SOURCE=../C/memory/buddyMemoryManager.c
 SOURCES=$(wildcard *.c) $(wildcard */*.c) $(KERNEL_SOURCES) $(USERLAND_SOURCES)
-HEADERS=$(wildcard */*.h) $(wildcard ../C/*/*.h) $(USERLAND_INCLUDE)/formatter.h
+HEADERS=$(wildcard */*.h) $(wildcard ../C/*/*.h) $(USERLAND_ROOT)/libc/formatter.h
 
 all: $(TARGET) $(BUDDY_TARGET)
 

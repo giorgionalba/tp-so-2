@@ -1,6 +1,6 @@
-#include <shellUtils.h>
-#include <syscallWrappers.h>
-#include <testRunners.h>
+#include "shell/shellUtils.h"
+#include "shell/testRunners.h"
+#include "syscalls/syscallWrappers.h"
 #include <stdint.h>
 
 int shell_strcmp(const char *a, const char *b) {

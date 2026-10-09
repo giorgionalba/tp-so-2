@@ -2,7 +2,7 @@
 #include <stdarg.h>
 #include <stddef.h>
 
-#include "formatter.h"
+#include "libc/formatter.h"
 #include "support/CuTest.h"
 #include "userland/FormatterTest.h"
 

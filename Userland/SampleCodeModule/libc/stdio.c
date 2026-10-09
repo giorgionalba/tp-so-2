@@ -2,8 +2,8 @@
 #include <stddef.h>
 #include <stdio.h>
 
-#include "formatter.h"
-#include "syscallWrappers.h"
+#include "libc/formatter.h"
+#include "syscalls/syscallWrappers.h"
 
 #define PRINTF_BUFFER_SIZE 256
 

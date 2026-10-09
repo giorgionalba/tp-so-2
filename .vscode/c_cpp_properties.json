@@ -3,7 +3,8 @@
         {
             "name": "tp-so-2",
             "includePath": [
-                "${workspaceFolder}/Userland/SampleCodeModule/include",
+                "${workspaceFolder}/Userland/SampleCodeModule",
+                "${workspaceFolder}/Userland/SampleCodeModule/libc",
                 "${workspaceFolder}/Kernel/C",
                 "${workspaceFolder}/Kernel",
                 "${workspaceFolder}/Shared/include"

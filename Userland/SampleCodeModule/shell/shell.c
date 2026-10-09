@@ -1,6 +1,6 @@
-#include <shell.h>
-#include <shellUtils.h>
-#include <syscallWrappers.h>
+#include "shell/shell.h"
+#include "shell/shellUtils.h"
+#include "syscalls/syscallWrappers.h"
 #include <stdint.h>
 
 #define MAX_COMMAND_LEN 128
