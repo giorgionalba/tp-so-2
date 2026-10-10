@@ -1,26 +1,28 @@
-#include "drivers/keyboardDriver.h"
+#include <stdint.h>
+
+#include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 
+#define FAKE_READER 0
 #define CHARACTER_WHEN_NOTHING_WAS_TYPED '\n'
 
-static const char *pendingInput;
-static int reads;
+static int64_t fakeCurrentReader(void) {
+	return FAKE_READER;
+}
+
+static void fakeBlockCurrentReader(void) {
+	keyboardInput_push(CHARACTER_WHEN_NOTHING_WAS_TYPED);
+}
+
+static void fakeWakeReader(int64_t reader) {
+}
 
 void keyboardFakeReset(const char *typedInput) {
-	pendingInput = typedInput;
-	reads = 0;
-}
+	keyboardInput_init((KeyboardBlocker){
+		.currentReader = fakeCurrentReader,
+		.blockCurrentReader = fakeBlockCurrentReader,
+		.wakeReader = fakeWakeReader});
 
-int keyboardFakeReads(void) {
-	return reads;
-}
-
-char keyboard_getchar(void) {
-	reads++;
-	if (*pendingInput == '\0')
-		return CHARACTER_WHEN_NOTHING_WAS_TYPED;
-	return *pendingInput++;
-}
-
-void kb_cleanBuffer(void) {
+	for (; *typedInput != '\0'; typedInput++)
+		keyboardInput_push(*typedInput);
 }

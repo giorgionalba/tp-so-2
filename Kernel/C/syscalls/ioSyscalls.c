@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include "drivers/keyboardDriver.h"
+#include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
 #include "process/processManager.h"
 #include "process/scheduler.h"
@@ -33,7 +33,7 @@ static uint64_t sysRead(const SyscallArgs *args) {
 		return END_OF_FILE;
 
 	for (uint64_t i = 0; i < count; i++) {
-		char character = keyboard_getchar();
+		char character = keyboardInput_getchar();
 
 		if (character == END_OF_TRANSMISSION)
 			return i;

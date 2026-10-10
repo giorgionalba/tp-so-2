@@ -3,6 +3,4 @@
 
 void keyboardFakeReset(const char *typedInput);
 
-int keyboardFakeReads(void);
-
 #endif

@@ -7,6 +7,7 @@
 #include "support/ContextSwitchFake.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
+#include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
 #include "syscalls/IoSyscallsTest.h"
@@ -116,7 +117,7 @@ void testBackgroundChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 
 	whenTheRunningProcessReads(STDIN);
 
-	CuAssertIntEquals(cuTest, 0, keyboardFakeReads());
+	CuAssertTrue(cuTest, keyboardInput_getchar() == TYPED_CHARACTER);
 }
 
 void testShellReadsEndOfFileWhileAChildHoldsTheForeground(CuTest *const cuTest) {
