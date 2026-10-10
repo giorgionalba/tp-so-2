@@ -91,10 +91,13 @@ static void assignForeground(ProcessControlBlock *process, bool requested) {
 		creator->foreground = false;
 }
 
+static bool isForegroundChild(const ProcessControlBlock *process) {
+	return process->state != FREE && process->pid != SHELL_PID && process->foreground;
+}
+
 static bool someoneHoldsTheForeground(void) {
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		const ProcessControlBlock *process = processTable_at(i);
-		if (process->state != FREE && process->pid != SHELL_PID && process->foreground)
+		if (isForegroundChild(processTable_at(i)))
 			return true;
 	}
 	return false;
@@ -256,6 +259,29 @@ static int runWithInterruptsDisabled(int (*operation)(Pid), Pid pid) {
 
 int processManager_kill(Pid pid) {
 	return runWithInterruptsDisabled(killWithInterruptsDisabled, pid);
+}
+
+static int killTheForegroundWithInterruptsDisabled(void) {
+	Pid runningPid = scheduler_getCurrentPid();
+	int result = CONTROL_ERROR;
+
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		const ProcessControlBlock *process = processTable_at(i);
+		if (isForegroundChild(process) && process->pid != runningPid)
+			result = killWithInterruptsDisabled(process->pid);
+	}
+
+	const ProcessControlBlock *running = processTable_find(runningPid);
+	if (running != NULL && isForegroundChild(running))
+		result = killWithInterruptsDisabled(runningPid);
+	return result;
+}
+
+int processManager_killForeground(void) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = killTheForegroundWithInterruptsDisabled();
+	restoreInterruptState(previousState);
+	return result;
 }
 
 int processManager_block(Pid pid) {

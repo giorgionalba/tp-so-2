@@ -20,6 +20,8 @@ void processManager_exitCurrent(int64_t exitCode);
 
 int processManager_kill(Pid pid);
 
+int processManager_killForeground(void);
+
 int processManager_block(Pid pid);
 
 int processManager_unblock(Pid pid);
