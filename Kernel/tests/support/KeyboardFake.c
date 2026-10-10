@@ -21,3 +21,6 @@ char keyboard_getchar(void) {
 		return CHARACTER_WHEN_NOTHING_WAS_TYPED;
 	return *pendingInput++;
 }
+
+void kb_cleanBuffer(void) {
+}
