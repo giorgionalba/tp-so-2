@@ -1,0 +1,233 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "interrupts/ExceptionsTest.h"
+#include "interrupts/exceptions.h"
+#include "process/processManager.h"
+#include "process/processTable.h"
+#include "process/scheduler.h"
+#include "support/ContextSwitchFake.h"
+#include "support/CpuFake.h"
+#include "support/CuTest.h"
+#include "support/KeyboardFake.h"
+#include "support/MemoryManagerTestSupport.h"
+
+#define PROCESS_MEMORY_SIZE 0x40000
+#define ANY_RSP 0x3000
+#define PROCESS_NAME "failing"
+#define NO_ARGUMENTS 0
+#define FOREGROUND true
+#define BACKGROUND false
+#define NO_TYPED_INPUT ""
+#define UNKNOWN_EXCEPTION 99
+#define SUCCESS 0
+
+void testFailingChildBecomesAZombieWithTheExceptionExitCode(CuTest *const cuTest);
+void testParentWaitingForTheFailingChildGetsTheExceptionExitCode(CuTest *const cuTest);
+void testFailingChildForcesAContextSwitch(CuTest *const cuTest);
+void testFailingChildDoesNotWaitForTheKeyboard(CuTest *const cuTest);
+void testInvalidOpcodeInAChildAlsoTerminatesIt(CuTest *const cuTest);
+void testUnknownExceptionInAChildAlsoTerminatesIt(CuTest *const cuTest);
+void testFailingForegroundChildGivesTheForegroundBackToTheShell(CuTest *const cuTest);
+void testFailingBackgroundChildDoesNotTouchTheForeground(CuTest *const cuTest);
+void testFailingChildDoesNotTerminateItsSiblings(CuTest *const cuTest);
+void testFailingShellIsNotTerminated(CuTest *const cuTest);
+void testFailingShellWaitsForEnter(CuTest *const cuTest);
+void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest);
+
+typedef void (*Test)(CuTest *const cuTest);
+
+static const Test ExceptionsTests[] = {
+	testFailingChildBecomesAZombieWithTheExceptionExitCode,
+	testParentWaitingForTheFailingChildGetsTheExceptionExitCode,
+	testFailingChildForcesAContextSwitch,
+	testFailingChildDoesNotWaitForTheKeyboard,
+	testInvalidOpcodeInAChildAlsoTerminatesIt,
+	testUnknownExceptionInAChildAlsoTerminatesIt,
+	testFailingForegroundChildGivesTheForegroundBackToTheShell,
+	testFailingBackgroundChildDoesNotTouchTheForeground,
+	testFailingChildDoesNotTerminateItsSiblings,
+	testFailingShellIsNotTerminated,
+	testFailingShellWaitsForEnter,
+	testFailingShellDoesNotForceAContextSwitch};
+static const size_t TestQuantity = sizeof(ExceptionsTests) / sizeof(ExceptionsTests[0]);
+
+static Pid failingPid;
+static Pid siblingPid;
+static int waitResult;
+static int64_t receivedExitCode;
+
+static void fakeIdle(void) {
+}
+
+static int64_t fakeMain(uint64_t argc, char *argv[]) {
+	return 0;
+}
+
+static inline void givenAStartedSystem(CuTest *const cuTest);
+static inline void givenAChildRunning(bool foreground);
+static inline void givenASiblingCreated(void);
+
+static inline void whenTheRunningProcessDividesByZero(void);
+static inline void whenTheRunningProcessRaises(uint64_t exceptionId);
+static inline void whenTheShellWaitsForTheFailingChild(void);
+
+static inline void thenTheFailingChildIsAZombieWithTheExceptionExitCode(CuTest *const cuTest);
+
+CuSuite *getExceptionsTestSuite(void) {
+	CuSuite *const suite = CuSuiteNew();
+
+	for (size_t i = 0; i < TestQuantity; i++)
+		SUITE_ADD_TEST(suite, ExceptionsTests[i]);
+
+	return suite;
+}
+
+void testFailingChildBecomesAZombieWithTheExceptionExitCode(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	thenTheFailingChildIsAZombieWithTheExceptionExitCode(cuTest);
+}
+
+void testParentWaitingForTheFailingChildGetsTheExceptionExitCode(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+	whenTheRunningProcessDividesByZero();
+
+	whenTheShellWaitsForTheFailingChild();
+
+	CuAssertIntEquals(cuTest, SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == EXCEPTION_EXIT_CODE);
+}
+
+void testFailingChildForcesAContextSwitch(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
+}
+
+void testFailingChildDoesNotWaitForTheKeyboard(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(FOREGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertIntEquals(cuTest, 0, keyboardFakeReads());
+}
+
+void testInvalidOpcodeInAChildAlsoTerminatesIt(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessRaises(EXCEPTION_INVALID_OPCODE);
+
+	thenTheFailingChildIsAZombieWithTheExceptionExitCode(cuTest);
+}
+
+void testUnknownExceptionInAChildAlsoTerminatesIt(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessRaises(UNKNOWN_EXCEPTION);
+
+	thenTheFailingChildIsAZombieWithTheExceptionExitCode(cuTest);
+}
+
+void testFailingForegroundChildGivesTheForegroundBackToTheShell(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(FOREGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, !processManager_isForeground(failingPid));
+}
+
+void testFailingBackgroundChildDoesNotTouchTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testFailingChildDoesNotTerminateItsSiblings(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenASiblingCreated();
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, processTable_find(siblingPid)->state == READY);
+}
+
+void testFailingShellIsNotTerminated(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
+}
+
+void testFailingShellWaitsForEnter(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, keyboardFakeReads() > 0);
+}
+
+void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertIntEquals(cuTest, 0, contextSwitchFakeForcedSwitches());
+}
+
+inline void givenAStartedSystem(CuTest *const cuTest) {
+	cpuFakeReset(true);
+	contextSwitchFakeReset();
+	keyboardFakeReset(NO_TYPED_INPUT);
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE));
+	scheduler_init(fakeIdle, SHELL_PID);
+}
+
+inline void givenASiblingCreated(void) {
+	siblingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
+}
+
+inline void givenAChildRunning(bool foreground) {
+	failingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground);
+	while (scheduler_getCurrentPid() != failingPid)
+		scheduler_yield(ANY_RSP);
+	contextSwitchFakeReset();
+}
+
+inline void whenTheRunningProcessDividesByZero(void) {
+	whenTheRunningProcessRaises(EXCEPTION_ZERO_DIVISION);
+}
+
+inline void whenTheRunningProcessRaises(uint64_t exceptionId) {
+	exceptionDispatcher(exceptionId);
+}
+
+inline void whenTheShellWaitsForTheFailingChild(void) {
+	while (scheduler_getCurrentPid() != SHELL_PID)
+		scheduler_yield(ANY_RSP);
+	waitResult = processManager_wait(failingPid, &receivedExitCode);
+}
+
+inline void thenTheFailingChildIsAZombieWithTheExceptionExitCode(CuTest *const cuTest) {
+	const ProcessControlBlock *process = processTable_find(failingPid);
+	CuAssertTrue(cuTest, process->state == ZOMBIE);
+	CuAssertTrue(cuTest, process->exitCode == EXCEPTION_EXIT_CODE);
+}
