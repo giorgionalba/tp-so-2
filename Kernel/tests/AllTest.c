@@ -1,5 +1,6 @@
 #include <stdio.h>
 
+#include "drivers/ScancodeDecoderTest.h"
 #include "interrupts/ExceptionsTest.h"
 #include "lib/QueueTest.h"
 #include "lib/StringUtilsTest.h"
@@ -25,6 +26,7 @@
 static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
 	CuSuiteAddSuite(suite, getExceptionsTestSuite());
+	CuSuiteAddSuite(suite, getScancodeDecoderTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 	CuSuiteAddSuite(suite, getMemorySyscallsTestSuite());
 	CuSuiteAddSuite(suite, getTimeSyscallsTestSuite());
