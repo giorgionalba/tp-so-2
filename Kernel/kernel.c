@@ -62,6 +62,10 @@ void * initializeKernelBinary()
 	return getStackBase();
 }
 
+static void interruptTheForeground(void) {
+	processManager_killForeground();
+}
+
 int main()
 {	
 	uint64_t ramEnd = *totalRamMiBAddress * BytesPerMiB;
@@ -71,6 +75,7 @@ int main()
 	initializeSyscalls(kernelMemoryManager);
 	processManager_init(kernelMemoryManager);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
+	keyboard_setInterruptHandler(interruptTheForeground);
 	load_idt();
 
 	pic_unmask_keyboard();
