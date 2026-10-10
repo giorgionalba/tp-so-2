@@ -37,8 +37,9 @@ static uint64_t sysCreateProcess(const SyscallArgs *args) {
 	ProcessMain main = (ProcessMain) args->second;
 	uint64_t argc = args->third;
 	char *const *argv = (char *const *) args->fourth;
+	bool foreground = args->fifth;
 
-	return (uint64_t) processManager_create(name, main, argc, argv);
+	return (uint64_t) processManager_create(name, main, argc, argv, foreground);
 }
 
 static uint64_t sysExit(const SyscallArgs *args) {

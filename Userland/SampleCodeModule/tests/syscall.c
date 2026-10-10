@@ -5,6 +5,8 @@
 #include "syscall.h"
 #include "syscalls/syscallWrappers.h"
 
+#define INHERITED_FOREGROUND true
+
 int64_t my_getpid() {
   return getPid();
 }
@@ -15,7 +17,7 @@ int64_t my_create_process(char *name, uint64_t argc, char *argv[]) {
   if (main == NULL)
     return -1;
 
-  return createProcess(name, main, argc, argv);
+  return createProcess(name, main, argc, argv, INHERITED_FOREGROUND);
 }
 
 int64_t my_nice(uint64_t pid, uint64_t newPrio) {

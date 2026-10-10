@@ -44,6 +44,8 @@
 #define LISTING_CAPACITY 4
 #define ONE_PROCESS 1
 #define NO_PROCESSES 0
+#define FOREGROUND true
+#define BACKGROUND false
 
 void testFirstCreatedProcessGetsPidOne(CuTest *const cuTest);
 void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest);
@@ -104,6 +106,18 @@ void testListDoesNotExceedTheCapacity(CuTest *const cuTest);
 void testListWithoutCapacityListsNothing(CuTest *const cuTest);
 void testListLeavesOutReleasedProcesses(CuTest *const cuTest);
 void testListKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testListMarksAForegroundChild(CuTest *const cuTest);
+void testForegroundChildOfTheShellTakesTheForeground(CuTest *const cuTest);
+void testBackgroundChildLeavesTheShellInTheForeground(CuTest *const cuTest);
+void testBackgroundProcessCannotCreateAForegroundChild(CuTest *const cuTest);
+void testForegroundChildOfAForegroundProcessSharesTheForeground(CuTest *const cuTest);
+void testFailedForegroundCreationLeavesTheShellInTheForeground(CuTest *const cuTest);
+void testShellTakesTheForegroundBackWhenTheChildExits(CuTest *const cuTest);
+void testShellTakesTheForegroundBackWhenTheChildIsKilled(CuTest *const cuTest);
+void testShellWaitsForTheWholeForegroundBeforeTakingItBack(CuTest *const cuTest);
+void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest);
+void testUnknownPidIsNotInTheForeground(CuTest *const cuTest);
+void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -166,7 +180,19 @@ static const Test ProcessManagerTests[] = {
 	testListDoesNotExceedTheCapacity,
 	testListWithoutCapacityListsNothing,
 	testListLeavesOutReleasedProcesses,
-	testListKeepsTheInterruptStateAsItWas};
+	testListKeepsTheInterruptStateAsItWas,
+	testListMarksAForegroundChild,
+	testForegroundChildOfTheShellTakesTheForeground,
+	testBackgroundChildLeavesTheShellInTheForeground,
+	testBackgroundProcessCannotCreateAForegroundChild,
+	testForegroundChildOfAForegroundProcessSharesTheForeground,
+	testFailedForegroundCreationLeavesTheShellInTheForeground,
+	testShellTakesTheForegroundBackWhenTheChildExits,
+	testShellTakesTheForegroundBackWhenTheChildIsKilled,
+	testShellWaitsForTheWholeForegroundBeforeTakingItBack,
+	testEndingABackgroundChildKeepsTheForegroundChild,
+	testUnknownPidIsNotInTheForeground,
+	testIsForegroundKeepsTheInterruptStateAsItWas};
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -192,6 +218,7 @@ static inline void givenAFullProcessTable(void);
 static inline void givenTheCreatedProcessRunning(void);
 
 static inline void whenAProcessIsCreated(void);
+static inline void whenAForegroundProcessIsCreated(void);
 static inline void whenTheTimerInterrupts(void);
 static inline void whenTheRunningProcessExits(void);
 
@@ -203,6 +230,7 @@ static void firstChildRunsAndExits(void);
 static void firstChildIsKilled(void);
 static void someoneUnblocksTheShellTooEarly(void);
 static Pid createFrom(Pid parentPid);
+static Pid createInForegroundFrom(Pid parentPid);
 static void waitFor(Pid childPid);
 
 CuSuite *getProcessManagerTestSuite(void) {
@@ -225,9 +253,9 @@ void testFirstCreatedProcessGetsPidOne(CuTest *const cuTest) {
 void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	Pid first = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL);
-	Pid second = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL);
-	Pid third = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL);
+	Pid first = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
+	Pid second = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
+	Pid third = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
 
 	CuAssertTrue(cuTest, first == FIRST_CREATED_PID);
 	CuAssertTrue(cuTest, second == SECOND_CREATED_PID);
@@ -236,7 +264,7 @@ void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest) {
 
 void testFailedCreationDoesNotConsumeAPid(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
-	processManager_create(NULL, fakeMain, NO_ARGUMENTS, NULL);
+	processManager_create(NULL, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
 
 	whenAProcessIsCreated();
 
@@ -289,7 +317,7 @@ void testCreatedProcessStackFollowsTheAbi(CuTest *const cuTest) {
 void testCreationWithoutNameFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(NULL, fakeMain, TWO_ARGUMENTS, arguments);
+	createdPid = processManager_create(NULL, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
@@ -297,7 +325,7 @@ void testCreationWithoutNameFails(CuTest *const cuTest) {
 void testCreationWithoutMainFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(PROCESS_NAME, NULL, TWO_ARGUMENTS, arguments);
+	createdPid = processManager_create(PROCESS_NAME, NULL, TWO_ARGUMENTS, arguments, BACKGROUND);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
@@ -305,7 +333,7 @@ void testCreationWithoutMainFails(CuTest *const cuTest) {
 void testCreationWithMissingArgvFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(PROCESS_NAME, fakeMain, ONE_ARGUMENT, NULL);
+	createdPid = processManager_create(PROCESS_NAME, fakeMain, ONE_ARGUMENT, NULL, BACKGROUND);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
@@ -360,7 +388,7 @@ void testCreatedProcessKeepsItsNameAndParent(CuTest *const cuTest) {
 void testLongNameIsTruncated(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(NAME_LONGER_THAN_THE_CAPACITY, fakeMain, NO_ARGUMENTS, NULL);
+	createdPid = processManager_create(NAME_LONGER_THAN_THE_CAPACITY, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
 
 	ProcessControlBlock *process = processTable_find(createdPid);
 	CuAssertPtrNotNull(cuTest, process);
@@ -810,6 +838,121 @@ void testListKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
 }
 
+void testListMarksAForegroundChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, !listing[0].foreground);
+	CuAssertTrue(cuTest, listing[1].foreground);
+}
+
+void testForegroundChildOfTheShellTakesTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenAForegroundProcessIsCreated();
+
+	CuAssertTrue(cuTest, processManager_isForeground(createdPid));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+}
+
+void testBackgroundChildLeavesTheShellInTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenAProcessIsCreated();
+
+	CuAssertTrue(cuTest, !processManager_isForeground(createdPid));
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testBackgroundProcessCannotCreateAForegroundChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createFrom(SHELL_PID);
+
+	Pid grandchild = createInForegroundFrom(child);
+
+	CuAssertTrue(cuTest, !processManager_isForeground(grandchild));
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testForegroundChildOfAForegroundProcessSharesTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+
+	Pid grandchild = createInForegroundFrom(child);
+
+	CuAssertTrue(cuTest, processManager_isForeground(child));
+	CuAssertTrue(cuTest, processManager_isForeground(grandchild));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+}
+
+void testFailedForegroundCreationLeavesTheShellInTheForeground(CuTest *const cuTest) {
+	givenAStartedSystemWithMemory(cuTest, MEMORY_SMALLER_THAN_A_STACK);
+
+	whenAForegroundProcessIsCreated();
+
+	CuAssertTrue(cuTest, createdPid == INVALID_PID);
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testShellTakesTheForegroundBackWhenTheChildExits(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	runAndExit(createdPid);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, !processManager_isForeground(createdPid));
+}
+
+void testShellTakesTheForegroundBackWhenTheChildIsKilled(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	processManager_kill(createdPid);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, !processManager_isForeground(createdPid));
+}
+
+void testShellWaitsForTheWholeForegroundBeforeTakingItBack(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
+
+	runAndExit(child);
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+
+	runAndExit(grandchild);
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid backgroundChild = createFrom(SHELL_PID);
+	Pid foregroundChild = createInForegroundFrom(SHELL_PID);
+
+	processManager_kill(backgroundChild);
+
+	CuAssertTrue(cuTest, processManager_isForeground(foregroundChild));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+}
+
+void testUnknownPidIsNotInTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertTrue(cuTest, !processManager_isForeground(UNKNOWN_PID));
+}
+
+void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	processManager_isForeground(SHELL_PID);
+
+	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
+}
+
 inline void givenAStartedSystem(CuTest *const cuTest) {
 	givenAStartedSystemWithMemory(cuTest, PROCESS_MEMORY_SIZE);
 }
@@ -835,7 +978,11 @@ inline void givenTheCreatedProcessRunning(void) {
 }
 
 inline void whenAProcessIsCreated(void) {
-	createdPid = processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments);
+	createdPid = processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND);
+}
+
+inline void whenAForegroundProcessIsCreated(void) {
+	createdPid = processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, FOREGROUND);
 }
 
 inline void whenTheTimerInterrupts(void) {
@@ -872,7 +1019,12 @@ void someoneUnblocksTheShellTooEarly(void) {
 
 Pid createFrom(Pid parentPid) {
 	switchTo(parentPid);
-	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL);
+	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
+}
+
+Pid createInForegroundFrom(Pid parentPid) {
+	switchTo(parentPid);
+	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND);
 }
 
 void waitFor(Pid childPid) {
