@@ -11,7 +11,8 @@ void keyboard_setInterruptHandler(InterruptKeyHandler handler) {
     interruptHandler = handler;
 }
 
-static void notifyInterruptKey(void) {
+static void interruptDiscardingThePendingKeys(void) {
+    keyboardInput_clear();
     if (interruptHandler != NULL)
         interruptHandler();
 }
@@ -19,7 +20,7 @@ static void notifyInterruptKey(void) {
 void readKeyboard(void) {
     char character = scancodeDecoder_feed(&decoder, keyboard_read());
     if (character == END_OF_TEXT)
-        notifyInterruptKey();
+        interruptDiscardingThePendingKeys();
     else if (character != NO_CHARACTER)
         keyboardInput_push(character);
 }

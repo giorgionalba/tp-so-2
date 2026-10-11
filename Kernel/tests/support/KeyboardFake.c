@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include "drivers/keyboardDriver.h"
 #include "drivers/keyboardInput.h"
 #include "lib/queue.h"
 #include "memory/memoryManager.h"
@@ -15,6 +16,7 @@
 static void *memoryForMemoryManager;
 static void *managedMemory;
 static MemoryManagerADT waitingReadersMemory;
+static uint8_t nextScancode;
 
 static int64_t fakeCurrentReader(void) {
 	return FAKE_READER;
@@ -60,4 +62,12 @@ char keyboardFakeNextCharacter(void) {
 	char character = 0;
 	keyboardInput_getchar(&character);
 	return character;
+}
+
+void keyboardFakeSetNextScancode(uint8_t scancode) {
+	nextScancode = scancode;
+}
+
+uint8_t keyboard_read(void) {
+	return nextScancode;
 }

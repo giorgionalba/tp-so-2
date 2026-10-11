@@ -1,5 +1,6 @@
 #include <stdio.h>
 
+#include "drivers/KeyboardDriverTest.h"
 #include "drivers/KeyboardInputTest.h"
 #include "drivers/ScancodeDecoderTest.h"
 #include "interrupts/ExceptionsTest.h"
@@ -29,6 +30,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getExceptionsTestSuite());
 	CuSuiteAddSuite(suite, getScancodeDecoderTestSuite());
 	CuSuiteAddSuite(suite, getKeyboardInputTestSuite());
+	CuSuiteAddSuite(suite, getKeyboardDriverTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 	CuSuiteAddSuite(suite, getMemorySyscallsTestSuite());
 	CuSuiteAddSuite(suite, getTimeSyscallsTestSuite());
