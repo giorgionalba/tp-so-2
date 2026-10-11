@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "programs/loop.h"
 #include "programs/programTable.h"
 #include "programs/testPrograms.h"
 
@@ -17,6 +18,7 @@ static const Program programs[] = {
     {"my_process_inc", (ProcessMain) my_process_inc},
     {"zero_to_max", (ProcessMain) zero_to_max},
     {"endless_loop", (ProcessMain) endless_loop},
+    {"loop", loop},
 };
 
 #define PROGRAM_COUNT (sizeof(programs) / sizeof(programs[0]))
