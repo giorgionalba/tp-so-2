@@ -28,6 +28,7 @@
 #define END_OF_TRANSMISSION_KEY "\x04"
 #define LINE_CAPACITY 8
 #define TWO_CHARACTERS 2
+#define NO_TYPED_INPUT ""
 
 void testShellInTheForegroundReadsWhatIsTyped(CuTest *const cuTest);
 void testForegroundChildReadsWhatIsTyped(CuTest *const cuTest);
@@ -39,6 +40,7 @@ void testEndOfTransmissionAloneReadsEndOfFile(CuTest *const cuTest);
 void testEndOfTransmissionStopsTheReadAfterWhatWasTyped(CuTest *const cuTest);
 void testEndOfTransmissionIsNotCopiedToTheBuffer(CuTest *const cuTest);
 void testEndOfTransmissionIsConsumed(CuTest *const cuTest);
+void testReadFailsWhenTheReaderCannotWaitForAKey(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -52,7 +54,8 @@ static const Test IoSyscallsTests[] = {
 	testEndOfTransmissionAloneReadsEndOfFile,
 	testEndOfTransmissionStopsTheReadAfterWhatWasTyped,
 	testEndOfTransmissionIsNotCopiedToTheBuffer,
-	testEndOfTransmissionIsConsumed};
+	testEndOfTransmissionIsConsumed,
+	testReadFailsWhenTheReaderCannotWaitForAKey};
 static const size_t TestQuantity = sizeof(IoSyscallsTests) / sizeof(IoSyscallsTests[0]);
 
 static uint64_t result;
@@ -117,7 +120,7 @@ void testBackgroundChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 
 	whenTheRunningProcessReads(STDIN);
 
-	CuAssertTrue(cuTest, keyboardInput_getchar() == TYPED_CHARACTER);
+	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == TYPED_CHARACTER);
 }
 
 void testShellReadsEndOfFileWhileAChildHoldsTheForeground(CuTest *const cuTest) {
@@ -170,6 +173,15 @@ void testEndOfTransmissionIsConsumed(CuTest *const cuTest) {
 
 	CuAssertTrue(cuTest, result > END_OF_FILE);
 	CuAssertTrue(cuTest, readLine[0] == 'a');
+}
+
+void testReadFailsWhenTheReaderCannotWaitForAKey(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, NO_TYPED_INPUT);
+	keyboardFakeExhaustTheMemoryForWaitingReaders();
+
+	whenTheRunningProcessReads(STDIN);
+
+	CuAssertTrue(cuTest, result == SYSCALL_ERROR);
 }
 
 inline void givenAStartedSystemWithTypedInput(CuTest *const cuTest) {

@@ -89,7 +89,8 @@ int main()
 	keyboardInput_init((KeyboardBlocker){
 		.currentReader = scheduler_getCurrentPid,
 		.blockCurrentReader = blockTheCurrentReader,
-		.wakeReader = wakeTheReader});
+		.wakeReader = wakeTheReader,
+		.isBlocked = scheduler_isBlocked}, createQueue(kernelMemoryManager));
 	keyboard_setInterruptHandler(interruptTheForeground);
 	load_idt();
 

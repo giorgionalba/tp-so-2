@@ -3,4 +3,8 @@
 
 void keyboardFakeReset(const char *typedInput);
 
+void keyboardFakeExhaustTheMemoryForWaitingReaders(void);
+
+char keyboardFakeNextCharacter(void);
+
 #endif

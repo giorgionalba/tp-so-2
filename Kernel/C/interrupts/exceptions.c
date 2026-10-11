@@ -54,9 +54,7 @@ static void waitForEnter(void) {
     vdPrint("\nPress ENTER to return to shell...\n");
     vdChangeFontColor(NORMAL_COLOR);
     char c=0;
-    do {
-        c = keyboardInput_getchar();
-    } while (c != ENTER_KEY);
+    while (keyboardInput_getchar(&c) && c != ENTER_KEY);
     keyboardInput_clear();
 }
 

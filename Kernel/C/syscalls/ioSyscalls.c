@@ -33,7 +33,9 @@ static uint64_t sysRead(const SyscallArgs *args) {
 		return END_OF_FILE;
 
 	for (uint64_t i = 0; i < count; i++) {
-		char character = keyboardInput_getchar();
+		char character;
+		if (!keyboardInput_getchar(&character))
+			return SYSCALL_ERROR;
 
 		if (character == END_OF_TRANSMISSION)
 			return i;

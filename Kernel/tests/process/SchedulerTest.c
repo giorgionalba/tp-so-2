@@ -45,6 +45,11 @@ void testTerminatingTheRunningProcessSwitchesOnTheNextTick(CuTest *const cuTest)
 void testTerminatingAnUnknownPidFails(CuTest *const cuTest);
 void testTerminatedProcessCannotBeBlocked(CuTest *const cuTest);
 void testUnblockingDoesNotReviveATerminatedProcess(CuTest *const cuTest);
+void testABlockedProcessIsBlocked(CuTest *const cuTest);
+void testAReadyProcessIsNotBlocked(CuTest *const cuTest);
+void testAnUnblockedProcessIsNotBlocked(CuTest *const cuTest);
+void testATerminatedProcessIsNotBlocked(CuTest *const cuTest);
+void testAnUnknownPidIsNotBlocked(CuTest *const cuTest);
 void testIdleRunsWhenEveryProcessIsTerminated(CuTest *const cuTest);
 void testCurrentPidIsTheShellAtStart(CuTest *const cuTest);
 void testCurrentPidFollowsTheScheduledProcess(CuTest *const cuTest);
@@ -83,6 +88,11 @@ static const Test SchedulerTests[] = {
 	testTerminatingAnUnknownPidFails,
 	testTerminatedProcessCannotBeBlocked,
 	testUnblockingDoesNotReviveATerminatedProcess,
+	testABlockedProcessIsBlocked,
+	testAReadyProcessIsNotBlocked,
+	testAnUnblockedProcessIsNotBlocked,
+	testATerminatedProcessIsNotBlocked,
+	testAnUnknownPidIsNotBlocked,
 	testIdleRunsWhenEveryProcessIsTerminated,
 	testCurrentPidIsTheShellAtStart,
 	testCurrentPidFollowsTheScheduledProcess,
@@ -363,6 +373,46 @@ void testUnblockingDoesNotReviveATerminatedProcess(CuTest *const cuTest) {
 	whenTheTimerInterrupts(SHELL_RSP);
 
 	thenTheNextRspIs(cuTest, SHELL_RSP);
+}
+
+void testABlockedProcessIsBlocked(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenABlockedProcess(1);
+
+	CuAssertTrue(cuTest, scheduler_isBlocked(1));
+}
+
+void testAReadyProcessIsNotBlocked(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+
+	CuAssertTrue(cuTest, !scheduler_isBlocked(1));
+}
+
+void testAnUnblockedProcessIsNotBlocked(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenABlockedProcess(1);
+
+	scheduler_unblock(1);
+
+	CuAssertTrue(cuTest, !scheduler_isBlocked(1));
+}
+
+void testATerminatedProcessIsNotBlocked(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenABlockedProcess(1);
+	givenATerminatedProcess(1);
+
+	CuAssertTrue(cuTest, !scheduler_isBlocked(1));
+}
+
+void testAnUnknownPidIsNotBlocked(CuTest *const cuTest) {
+	givenAStartedScheduler();
+
+	CuAssertTrue(cuTest, !scheduler_isBlocked(UNKNOWN_PID));
 }
 
 void testIdleRunsWhenEveryProcessIsTerminated(CuTest *const cuTest) {

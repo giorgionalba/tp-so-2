@@ -41,6 +41,7 @@ void testFailingChildDoesNotTerminateItsSiblings(CuTest *const cuTest);
 void testFailingShellIsNotTerminated(CuTest *const cuTest);
 void testFailingShellReadsUntilEnterAndDiscardsTheRest(CuTest *const cuTest);
 void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest);
+void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -56,7 +57,8 @@ static const Test ExceptionsTests[] = {
 	testFailingChildDoesNotTerminateItsSiblings,
 	testFailingShellIsNotTerminated,
 	testFailingShellReadsUntilEnterAndDiscardsTheRest,
-	testFailingShellDoesNotForceAContextSwitch};
+	testFailingShellDoesNotForceAContextSwitch,
+	testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead};
 static const size_t TestQuantity = sizeof(ExceptionsTests) / sizeof(ExceptionsTests[0]);
 
 static Pid failingPid;
@@ -126,7 +128,7 @@ void testFailingChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 
 	whenTheRunningProcessDividesByZero();
 
-	CuAssertTrue(cuTest, keyboardInput_getchar() == NEXT_TYPED_CHARACTER);
+	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == NEXT_TYPED_CHARACTER);
 }
 
 void testInvalidOpcodeInAChildAlsoTerminatesIt(CuTest *const cuTest) {
@@ -190,7 +192,7 @@ void testFailingShellReadsUntilEnterAndDiscardsTheRest(CuTest *const cuTest) {
 
 	whenTheRunningProcessDividesByZero();
 
-	CuAssertTrue(cuTest, keyboardInput_getchar() == CHARACTER_FROM_AN_EMPTY_KEYBOARD);
+	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == CHARACTER_FROM_AN_EMPTY_KEYBOARD);
 }
 
 void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest) {
@@ -199,6 +201,15 @@ void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest) {
 	whenTheRunningProcessDividesByZero();
 
 	CuAssertIntEquals(cuTest, 0, contextSwitchFakeForcedSwitches());
+}
+
+void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	keyboardFakeExhaustTheMemoryForWaitingReaders();
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
 }
 
 inline void givenAStartedSystem(CuTest *const cuTest) {

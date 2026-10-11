@@ -1,21 +1,20 @@
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "arch/cpu.h"
 #include "drivers/keyboardInput.h"
 
-#define NO_READER ((int64_t) -1)
-
 static volatile char buffer[KEYBOARD_BUFFER_CAPACITY];
 static volatile uint64_t readIndex;
 static volatile uint64_t writeIndex;
-static volatile int64_t waitingReader = NO_READER;
+static QueueADT waitingReaders;
 static KeyboardBlocker blocker;
 
 static bool isEmpty(void) {
 	return readIndex == writeIndex;
 }
 
-static void enqueue(char character) {
+static void storeKey(char character) {
 	uint64_t next = (writeIndex + 1) % KEYBOARD_BUFFER_CAPACITY;
 	if (next == readIndex)
 		return;
@@ -23,44 +22,66 @@ static void enqueue(char character) {
 	writeIndex = next;
 }
 
-static char dequeue(void) {
+static char takeKey(void) {
 	char character = buffer[readIndex];
 	readIndex = (readIndex + 1) % KEYBOARD_BUFFER_CAPACITY;
 	return character;
 }
 
-static void wakeTheWaitingReader(void) {
-	if (waitingReader == NO_READER)
-		return;
-	int64_t reader = waitingReader;
-	waitingReader = NO_READER;
-	blocker.wakeReader(reader);
+static void *asQueueElement(int64_t reader) {
+	return (void *) (intptr_t) reader;
 }
 
-static void blockUntilAKeyArrives(void) {
-	waitingReader = blocker.currentReader();
+static int64_t asReader(void *element) {
+	return (int64_t) (intptr_t) element;
+}
+
+static void wakeTheFirstBlockedReader(void) {
+	while (!isQueueEmpty(waitingReaders)) {
+		int64_t reader = asReader(dequeue(waitingReaders));
+		if (blocker.isBlocked(reader)) {
+			blocker.wakeReader(reader);
+			return;
+		}
+	}
+}
+
+static bool blockUntilAKeyArrives(void) {
+	void *reader = asQueueElement(blocker.currentReader());
+	if (!enqueue(waitingReaders, reader))
+		return false;
 	blocker.blockCurrentReader();
+	removeFromQueue(waitingReaders, reader);
+	return true;
 }
 
-void keyboardInput_init(KeyboardBlocker newBlocker) {
+static bool waitForAKey(void) {
+	while (isEmpty()) {
+		if (!blockUntilAKeyArrives())
+			return false;
+	}
+	return true;
+}
+
+void keyboardInput_init(KeyboardBlocker newBlocker, QueueADT newWaitingReaders) {
 	blocker = newBlocker;
+	waitingReaders = newWaitingReaders;
 	readIndex = 0;
 	writeIndex = 0;
-	waitingReader = NO_READER;
 }
 
 void keyboardInput_push(char character) {
-	enqueue(character);
-	wakeTheWaitingReader();
+	storeKey(character);
+	wakeTheFirstBlockedReader();
 }
 
-char keyboardInput_getchar(void) {
+bool keyboardInput_getchar(char *character) {
 	InterruptState previousState = saveInterruptStateAndDisable();
-	while (isEmpty())
-		blockUntilAKeyArrives();
-	char character = dequeue();
+	bool keyArrived = waitForAKey();
+	if (keyArrived)
+		*character = takeKey();
 	restoreInterruptState(previousState);
-	return character;
+	return keyArrived;
 }
 
 void keyboardInput_clear(void) {
