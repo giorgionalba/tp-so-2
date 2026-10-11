@@ -31,6 +31,7 @@ static void describe(ProcessControlBlock *process, const char *name, Pid parentP
 	process->parentPid = parentPid;
 	process->priority = PRIORITY_DEFAULT;
 	process->waitingFor = INVALID_PID;
+	fileDescriptorTable_init(&process->fileDescriptors);
 }
 
 static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {

@@ -122,6 +122,9 @@ void testShellDoesNotTakeTheForegroundBackWhenADescendantExits(CuTest *const cuT
 void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest);
 void testUnknownPidIsNotInTheForeground(CuTest *const cuTest);
 void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testTheShellStartsWithTheStandardDescriptors(CuTest *const cuTest);
+void testACreatedProcessStartsWithTheStandardDescriptors(CuTest *const cuTest);
+void testEachProcessHasItsOwnDescriptors(CuTest *const cuTest);
 void testKillingTheForegroundKillsTheForegroundChild(CuTest *const cuTest);
 void testKillingTheForegroundGivesItBackToTheShell(CuTest *const cuTest);
 void testKillingTheForegroundLeavesBackgroundChildrenAlive(CuTest *const cuTest);
@@ -211,6 +214,9 @@ static const Test ProcessManagerTests[] = {
 	testEndingABackgroundChildKeepsTheForegroundChild,
 	testUnknownPidIsNotInTheForeground,
 	testIsForegroundKeepsTheInterruptStateAsItWas,
+	testTheShellStartsWithTheStandardDescriptors,
+	testACreatedProcessStartsWithTheStandardDescriptors,
+	testEachProcessHasItsOwnDescriptors,
 	testKillingTheForegroundKillsTheForegroundChild,
 	testKillingTheForegroundGivesItBackToTheShell,
 	testKillingTheForegroundLeavesBackgroundChildrenAlive,
@@ -251,6 +257,7 @@ static inline void whenTheTimerInterrupts(void);
 static inline void whenTheRunningProcessExits(void);
 
 static inline void thenCreationFailedWithoutUsingMemory(CuTest *const cuTest);
+static inline void thenItHasTheStandardDescriptors(CuTest *const cuTest, Pid pid);
 
 static void switchTo(Pid pid);
 static void runAndExit(Pid pid);
@@ -1023,6 +1030,36 @@ void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
 	processManager_isForeground(SHELL_PID);
 
 	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
+}
+
+void testTheShellStartsWithTheStandardDescriptors(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	thenItHasTheStandardDescriptors(cuTest, SHELL_PID);
+}
+
+void testACreatedProcessStartsWithTheStandardDescriptors(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenAProcessIsCreated();
+
+	thenItHasTheStandardDescriptors(cuTest, createdPid);
+}
+
+void testEachProcessHasItsOwnDescriptors(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	processTable_find(createdPid)->fileDescriptors.targets[STDIN] = IO_CLOSED;
+
+	thenItHasTheStandardDescriptors(cuTest, SHELL_PID);
+}
+
+inline void thenItHasTheStandardDescriptors(CuTest *const cuTest, Pid pid) {
+	const FileDescriptorTable *descriptors = &processTable_find(pid)->fileDescriptors;
+	CuAssertTrue(cuTest, fileDescriptorTable_targetOf(descriptors, STDIN) == IO_KEYBOARD);
+	CuAssertTrue(cuTest, fileDescriptorTable_targetOf(descriptors, STDOUT) == IO_SCREEN);
+	CuAssertTrue(cuTest, fileDescriptorTable_targetOf(descriptors, STDERR) == IO_SCREEN);
 }
 
 inline void givenAStartedSystem(CuTest *const cuTest) {

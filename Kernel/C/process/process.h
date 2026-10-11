@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "process/fileDescriptorTable.h"
 #include "processInfo.h"
 
 typedef int64_t Pid;
@@ -22,13 +23,14 @@ typedef struct {
 	char name[PROCESS_NAME_CAPACITY];
 	ProcessState state;
 	uint8_t priority;
-	uint64_t rsp;		// donde quedo su stack despues de pushState; lo lee y escribe schedule
+	uint64_t rsp;		
 	void *stack;
 	uint64_t argc;
 	char **argv;
 	int64_t exitCode;
 	Pid waitingFor;
 	bool foreground;
+	FileDescriptorTable fileDescriptors;
 } ProcessControlBlock;
 
 #endif
