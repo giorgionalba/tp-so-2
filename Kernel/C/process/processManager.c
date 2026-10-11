@@ -103,7 +103,21 @@ static bool someoneHoldsTheForeground(void) {
 	return false;
 }
 
+static void sendTheForegroundToTheBackground(void) {
+	for (size_t i = 0; i < MAX_PROCESSES; i++) {
+		ProcessControlBlock *process = processTable_at(i);
+		if (isForegroundChild(process))
+			process->foreground = false;
+	}
+}
+
+static bool receivedTheForegroundFromTheShell(const ProcessControlBlock *process) {
+	return process->foreground && process->parentPid == SHELL_PID;
+}
+
 static void releaseForeground(ProcessControlBlock *process) {
+	if (receivedTheForegroundFromTheShell(process))
+		sendTheForegroundToTheBackground();
 	process->foreground = false;
 	ProcessControlBlock *shell = processTable_find(SHELL_PID);
 	if (shell != NULL && !someoneHoldsTheForeground())
@@ -261,20 +275,33 @@ int processManager_kill(Pid pid) {
 	return runWithInterruptsDisabled(killWithInterruptsDisabled, pid);
 }
 
-static int killTheForegroundWithInterruptsDisabled(void) {
-	Pid runningPid = scheduler_getCurrentPid();
-	int result = CONTROL_ERROR;
+static size_t collectTheForeground(Pid foreground[]) {
+	size_t count = 0;
 
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
 		const ProcessControlBlock *process = processTable_at(i);
-		if (isForegroundChild(process) && process->pid != runningPid)
-			result = killWithInterruptsDisabled(process->pid);
+		if (isForegroundChild(process))
+			foreground[count++] = process->pid;
+	}
+	return count;
+}
+
+static int killTheForegroundWithInterruptsDisabled(void) {
+	Pid foreground[MAX_PROCESSES];
+	size_t count = collectTheForeground(foreground);
+	Pid runningPid = scheduler_getCurrentPid();
+	bool runningIsInTheForeground = false;
+
+	for (size_t i = 0; i < count; i++) {
+		if (foreground[i] == runningPid)
+			runningIsInTheForeground = true;
+		else
+			killWithInterruptsDisabled(foreground[i]);
 	}
 
-	const ProcessControlBlock *running = processTable_find(runningPid);
-	if (running != NULL && isForegroundChild(running))
-		result = killWithInterruptsDisabled(runningPid);
-	return result;
+	if (runningIsInTheForeground)
+		killWithInterruptsDisabled(runningPid);
+	return count > 0 ? CONTROL_SUCCESS : CONTROL_ERROR;
 }
 
 int processManager_killForeground(void) {

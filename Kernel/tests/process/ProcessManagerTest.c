@@ -114,7 +114,11 @@ void testForegroundChildOfAForegroundProcessSharesTheForeground(CuTest *const cu
 void testFailedForegroundCreationLeavesTheShellInTheForeground(CuTest *const cuTest);
 void testShellTakesTheForegroundBackWhenTheChildExits(CuTest *const cuTest);
 void testShellTakesTheForegroundBackWhenTheChildIsKilled(CuTest *const cuTest);
-void testShellWaitsForTheWholeForegroundBeforeTakingItBack(CuTest *const cuTest);
+void testShellTakesTheForegroundBackWhenItsChildExitsBeforeItsDescendants(CuTest *const cuTest);
+void testDescendantsLeftByTheShellChildGoToTheBackground(CuTest *const cuTest);
+void testDescendantsLeftByTheKilledShellChildGoToTheBackground(CuTest *const cuTest);
+void testDescendantsSentToTheBackgroundSurviveKillingTheForeground(CuTest *const cuTest);
+void testShellDoesNotTakeTheForegroundBackWhenADescendantExits(CuTest *const cuTest);
 void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest);
 void testUnknownPidIsNotInTheForeground(CuTest *const cuTest);
 void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
@@ -199,7 +203,11 @@ static const Test ProcessManagerTests[] = {
 	testFailedForegroundCreationLeavesTheShellInTheForeground,
 	testShellTakesTheForegroundBackWhenTheChildExits,
 	testShellTakesTheForegroundBackWhenTheChildIsKilled,
-	testShellWaitsForTheWholeForegroundBeforeTakingItBack,
+	testShellTakesTheForegroundBackWhenItsChildExitsBeforeItsDescendants,
+	testDescendantsLeftByTheShellChildGoToTheBackground,
+	testDescendantsLeftByTheKilledShellChildGoToTheBackground,
+	testDescendantsSentToTheBackgroundSurviveKillingTheForeground,
+	testShellDoesNotTakeTheForegroundBackWhenADescendantExits,
 	testEndingABackgroundChildKeepsTheForegroundChild,
 	testUnknownPidIsNotInTheForeground,
 	testIsForegroundKeepsTheInterruptStateAsItWas,
@@ -936,16 +944,60 @@ void testShellTakesTheForegroundBackWhenTheChildIsKilled(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, !processManager_isForeground(createdPid));
 }
 
-void testShellWaitsForTheWholeForegroundBeforeTakingItBack(CuTest *const cuTest) {
+void testShellTakesTheForegroundBackWhenItsChildExitsBeforeItsDescendants(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	createInForegroundFrom(child);
+
+	runAndExit(child);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testDescendantsLeftByTheShellChildGoToTheBackground(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	Pid child = createInForegroundFrom(SHELL_PID);
 	Pid grandchild = createInForegroundFrom(child);
 
 	runAndExit(child);
-	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+
+	CuAssertTrue(cuTest, !processManager_isForeground(grandchild));
+}
+
+void testDescendantsLeftByTheKilledShellChildGoToTheBackground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
+	switchTo(SHELL_PID);
+
+	processManager_kill(child);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, !processManager_isForeground(grandchild));
+}
+
+void testDescendantsSentToTheBackgroundSurviveKillingTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
+	runAndExit(child);
+	switchTo(SHELL_PID);
+
+	int result = processManager_killForeground();
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, result);
+	CuAssertTrue(cuTest, processTable_find(grandchild)->state != ZOMBIE);
+}
+
+void testShellDoesNotTakeTheForegroundBackWhenADescendantExits(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
 
 	runAndExit(grandchild);
-	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, processManager_isForeground(child));
 }
 
 void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest) {
