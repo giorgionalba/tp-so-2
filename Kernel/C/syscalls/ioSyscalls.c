@@ -1,10 +1,11 @@
 #include <stdint.h>
-#include "drivers/keyboardDriver.h"
+#include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
 #include "process/processManager.h"
 #include "process/scheduler.h"
 #include "syscalls/ioSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
+#include "drivers/scancodeDecoder.h"
 
 #define END_OF_FILE 0
 
@@ -32,9 +33,16 @@ static uint64_t sysRead(const SyscallArgs *args) {
 		return END_OF_FILE;
 
 	for (uint64_t i = 0; i < count; i++) {
-		buffer[i] = keyboard_getchar();
+		char character;
+		if (!keyboardInput_getchar(&character))
+			return SYSCALL_ERROR;
 
-		if (buffer[i] == '\n')
+		if (character == END_OF_TRANSMISSION)
+			return i;
+
+		buffer[i] = character;
+
+		if (character == '\n')
 			return i + 1;
 	}
 

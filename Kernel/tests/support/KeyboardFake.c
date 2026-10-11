@@ -1,26 +1,73 @@
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
+
 #include "drivers/keyboardDriver.h"
+#include "drivers/keyboardInput.h"
+#include "lib/queue.h"
+#include "memory/memoryManager.h"
 #include "support/KeyboardFake.h"
 
+#define FAKE_READER 0
 #define CHARACTER_WHEN_NOTHING_WAS_TYPED '\n'
+#define WAITING_READERS_MEMORY_SIZE 4096
+#define SMALLEST_ALLOCATION 1
 
-static const char *pendingInput;
-static int reads;
+static void *memoryForMemoryManager;
+static void *managedMemory;
+static MemoryManagerADT waitingReadersMemory;
+static uint8_t nextScancode;
+
+static int64_t fakeCurrentReader(void) {
+	return FAKE_READER;
+}
+
+static void fakeBlockCurrentReader(void) {
+	keyboardInput_push(CHARACTER_WHEN_NOTHING_WAS_TYPED);
+}
+
+static void fakeWakeReader(int64_t reader) {
+}
+
+static bool fakeIsBlocked(int64_t reader) {
+	return true;
+}
+
+static QueueADT createWaitingReadersOverFreshMemory(void) {
+	free(memoryForMemoryManager);
+	free(managedMemory);
+	memoryForMemoryManager = malloc(MEMORY_MANAGER_STATE_SIZE);
+	managedMemory = malloc(WAITING_READERS_MEMORY_SIZE);
+	waitingReadersMemory = createMemoryManager(memoryForMemoryManager, managedMemory, WAITING_READERS_MEMORY_SIZE);
+	return createQueue(waitingReadersMemory);
+}
 
 void keyboardFakeReset(const char *typedInput) {
-	pendingInput = typedInput;
-	reads = 0;
+	keyboardInput_init((KeyboardBlocker){
+		.currentReader = fakeCurrentReader,
+		.blockCurrentReader = fakeBlockCurrentReader,
+		.wakeReader = fakeWakeReader,
+		.isBlocked = fakeIsBlocked}, createWaitingReadersOverFreshMemory());
+
+	for (; *typedInput != '\0'; typedInput++)
+		keyboardInput_push(*typedInput);
 }
 
-int keyboardFakeReads(void) {
-	return reads;
+void keyboardFakeExhaustTheMemoryForWaitingReaders(void) {
+	while (allocMemory(waitingReadersMemory, SMALLEST_ALLOCATION) != NULL)
+		;
 }
 
-char keyboard_getchar(void) {
-	reads++;
-	if (*pendingInput == '\0')
-		return CHARACTER_WHEN_NOTHING_WAS_TYPED;
-	return *pendingInput++;
+char keyboardFakeNextCharacter(void) {
+	char character = 0;
+	keyboardInput_getchar(&character);
+	return character;
 }
 
-void kb_cleanBuffer(void) {
+void keyboardFakeSetNextScancode(uint8_t scancode) {
+	nextScancode = scancode;
+}
+
+uint8_t keyboard_read(void) {
+	return nextScancode;
 }

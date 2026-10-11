@@ -114,10 +114,24 @@ void testForegroundChildOfAForegroundProcessSharesTheForeground(CuTest *const cu
 void testFailedForegroundCreationLeavesTheShellInTheForeground(CuTest *const cuTest);
 void testShellTakesTheForegroundBackWhenTheChildExits(CuTest *const cuTest);
 void testShellTakesTheForegroundBackWhenTheChildIsKilled(CuTest *const cuTest);
-void testShellWaitsForTheWholeForegroundBeforeTakingItBack(CuTest *const cuTest);
+void testShellTakesTheForegroundBackWhenItsChildExitsBeforeItsDescendants(CuTest *const cuTest);
+void testDescendantsLeftByTheShellChildGoToTheBackground(CuTest *const cuTest);
+void testDescendantsLeftByTheKilledShellChildGoToTheBackground(CuTest *const cuTest);
+void testDescendantsSentToTheBackgroundSurviveKillingTheForeground(CuTest *const cuTest);
+void testShellDoesNotTakeTheForegroundBackWhenADescendantExits(CuTest *const cuTest);
 void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest);
 void testUnknownPidIsNotInTheForeground(CuTest *const cuTest);
 void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testKillingTheForegroundKillsTheForegroundChild(CuTest *const cuTest);
+void testKillingTheForegroundGivesItBackToTheShell(CuTest *const cuTest);
+void testKillingTheForegroundLeavesBackgroundChildrenAlive(CuTest *const cuTest);
+void testKillingTheForegroundWithOnlyTheShellFails(CuTest *const cuTest);
+void testKillingTheForegroundNeverKillsTheShell(CuTest *const cuTest);
+void testKillingTheRunningForegroundForcesAContextSwitch(CuTest *const cuTest);
+void testParentWaitingForTheKilledForegroundGetsTheKilledExitCode(CuTest *const cuTest);
+void testKillingTheForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testKillingTheForegroundKillsEveryForegroundProcess(CuTest *const cuTest);
+void testKillingTheForegroundFromTheRunningParentKillsItsForegroundChildToo(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -189,10 +203,24 @@ static const Test ProcessManagerTests[] = {
 	testFailedForegroundCreationLeavesTheShellInTheForeground,
 	testShellTakesTheForegroundBackWhenTheChildExits,
 	testShellTakesTheForegroundBackWhenTheChildIsKilled,
-	testShellWaitsForTheWholeForegroundBeforeTakingItBack,
+	testShellTakesTheForegroundBackWhenItsChildExitsBeforeItsDescendants,
+	testDescendantsLeftByTheShellChildGoToTheBackground,
+	testDescendantsLeftByTheKilledShellChildGoToTheBackground,
+	testDescendantsSentToTheBackgroundSurviveKillingTheForeground,
+	testShellDoesNotTakeTheForegroundBackWhenADescendantExits,
 	testEndingABackgroundChildKeepsTheForegroundChild,
 	testUnknownPidIsNotInTheForeground,
-	testIsForegroundKeepsTheInterruptStateAsItWas};
+	testIsForegroundKeepsTheInterruptStateAsItWas,
+	testKillingTheForegroundKillsTheForegroundChild,
+	testKillingTheForegroundGivesItBackToTheShell,
+	testKillingTheForegroundLeavesBackgroundChildrenAlive,
+	testKillingTheForegroundWithOnlyTheShellFails,
+	testKillingTheForegroundNeverKillsTheShell,
+	testKillingTheRunningForegroundForcesAContextSwitch,
+	testParentWaitingForTheKilledForegroundGetsTheKilledExitCode,
+	testKillingTheForegroundKeepsTheInterruptStateAsItWas,
+	testKillingTheForegroundKillsEveryForegroundProcess,
+	testKillingTheForegroundFromTheRunningParentKillsItsForegroundChildToo};
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -916,16 +944,60 @@ void testShellTakesTheForegroundBackWhenTheChildIsKilled(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, !processManager_isForeground(createdPid));
 }
 
-void testShellWaitsForTheWholeForegroundBeforeTakingItBack(CuTest *const cuTest) {
+void testShellTakesTheForegroundBackWhenItsChildExitsBeforeItsDescendants(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	createInForegroundFrom(child);
+
+	runAndExit(child);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testDescendantsLeftByTheShellChildGoToTheBackground(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	Pid child = createInForegroundFrom(SHELL_PID);
 	Pid grandchild = createInForegroundFrom(child);
 
 	runAndExit(child);
-	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+
+	CuAssertTrue(cuTest, !processManager_isForeground(grandchild));
+}
+
+void testDescendantsLeftByTheKilledShellChildGoToTheBackground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
+	switchTo(SHELL_PID);
+
+	processManager_kill(child);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, !processManager_isForeground(grandchild));
+}
+
+void testDescendantsSentToTheBackgroundSurviveKillingTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
+	runAndExit(child);
+	switchTo(SHELL_PID);
+
+	int result = processManager_killForeground();
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, result);
+	CuAssertTrue(cuTest, processTable_find(grandchild)->state != ZOMBIE);
+}
+
+void testShellDoesNotTakeTheForegroundBackWhenADescendantExits(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	Pid child = createInForegroundFrom(SHELL_PID);
+	Pid grandchild = createInForegroundFrom(child);
 
 	runAndExit(grandchild);
-	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, processManager_isForeground(child));
 }
 
 void testEndingABackgroundChildKeepsTheForegroundChild(CuTest *const cuTest) {
@@ -970,6 +1042,113 @@ inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySiz
 inline void givenAFullProcessTable(void) {
 	for (Pid pid = FILLER_PID_BASE; processTable_reserve(pid) != NULL; pid++)
 		;
+}
+
+void testKillingTheForegroundKillsTheForegroundChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	int result = processManager_killForeground();
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->exitCode == KILLED_EXIT_CODE);
+}
+
+void testKillingTheForegroundGivesItBackToTheShell(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+	CuAssertTrue(cuTest, !processManager_isForeground(createdPid));
+}
+
+void testKillingTheForegroundLeavesBackgroundChildrenAlive(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	Pid background = createdPid;
+	whenAForegroundProcessIsCreated();
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, processTable_find(background)->state == READY);
+}
+
+void testKillingTheForegroundWithOnlyTheShellFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	int result = processManager_killForeground();
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, result);
+}
+
+void testKillingTheForegroundNeverKillsTheShell(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testKillingTheRunningForegroundForcesAContextSwitch(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	whenTheTimerInterrupts();
+
+	processManager_killForeground();
+
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+}
+
+void testParentWaitingForTheKilledForegroundGetsTheKilledExitCode(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	processManager_killForeground();
+
+	waitFor(createdPid);
+
+	CuAssertIntEquals(cuTest, WAIT_SUCCESS, waitResult);
+	CuAssertTrue(cuTest, receivedExitCode == KILLED_EXIT_CODE);
+}
+
+void testKillingTheForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
+}
+
+void testKillingTheForegroundKillsEveryForegroundProcess(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	Pid parent = createdPid;
+	Pid child = createInForegroundFrom(parent);
+	switchTo(SHELL_PID);
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, processTable_find(parent)->state == ZOMBIE);
+	CuAssertTrue(cuTest, processTable_find(child) == NULL);
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testKillingTheForegroundFromTheRunningParentKillsItsForegroundChildToo(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	Pid parent = createdPid;
+	Pid child = createInForegroundFrom(parent);
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, processTable_find(parent)->state == ZOMBIE);
+	CuAssertTrue(cuTest, processTable_find(child) == NULL);
+	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
 }
 
 inline void givenTheCreatedProcessRunning(void) {

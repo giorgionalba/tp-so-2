@@ -112,10 +112,10 @@ SECTION .text
 
 %macro irqHandlerMaster 1
 	pushState
-	mov rdi, %1
-	call irqDispatcher
 	mov al, PIC_END_OF_INTERRUPT
 	out PIC_MASTER_COMMAND_PORT, al
+	mov rdi, %1
+	call irqDispatcher
 	popState
 	iretq
 %endmacro

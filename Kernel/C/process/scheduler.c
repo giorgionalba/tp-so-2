@@ -91,6 +91,11 @@ int scheduler_unblock(Pid pid) {
 	return 0;
 }
 
+bool scheduler_isBlocked(Pid pid) {
+	const ProcessControlBlock *process = processTable_find(pid);
+	return process != NULL && process->state == BLOCKED;
+}
+
 int scheduler_terminate(Pid pid) {
 	ProcessControlBlock *process = processTable_find(pid);
 	if (process == NULL)

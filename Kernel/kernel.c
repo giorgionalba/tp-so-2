@@ -1,11 +1,13 @@
 #include <stdint.h>
 #include "arch/pic.h"
 #include "drivers/keyboardDriver.h"
+#include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
 #include "interrupts/idtLoader.h"
 #include "lib/memUtils.h"
 #include "memory/memoryManager.h"
 #include "moduleLoader.h"
+#include "process/contextSwitch.h"
 #include "process/processManager.h"
 #include "process/scheduler.h"
 #include "syscalls/syscallHandlers.h"
@@ -62,6 +64,19 @@ void * initializeKernelBinary()
 	return getStackBase();
 }
 
+static void blockTheCurrentReader(void) {
+	scheduler_block(scheduler_getCurrentPid());
+	forceContextSwitch();
+}
+
+static void wakeTheReader(int64_t reader) {
+	scheduler_unblock(reader);
+}
+
+static void interruptTheForeground(void) {
+	processManager_killForeground();
+}
+
 int main()
 {	
 	uint64_t ramEnd = *totalRamMiBAddress * BytesPerMiB;
@@ -71,6 +86,12 @@ int main()
 	initializeSyscalls(kernelMemoryManager);
 	processManager_init(kernelMemoryManager);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
+	keyboardInput_init((KeyboardBlocker){
+		.currentReader = scheduler_getCurrentPid,
+		.blockCurrentReader = blockTheCurrentReader,
+		.wakeReader = wakeTheReader,
+		.isBlocked = scheduler_isBlocked}, createQueue(kernelMemoryManager));
+	keyboard_setInterruptHandler(interruptTheForeground);
 	load_idt();
 
 	pic_unmask_keyboard();

@@ -1,4 +1,4 @@
-#include "drivers/keyboardDriver.h"
+#include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
 #include "interrupts/exceptions.h"
 #include <stdbool.h>
@@ -54,10 +54,8 @@ static void waitForEnter(void) {
     vdPrint("\nPress ENTER to return to shell...\n");
     vdChangeFontColor(NORMAL_COLOR);
     char c=0;
-    do {
-        c = keyboard_getchar();
-    } while (c != ENTER_KEY);
-    kb_cleanBuffer();
+    while (keyboardInput_getchar(&c) && c != ENTER_KEY);
+    keyboardInput_clear();
 }
 
 static bool shellFailed(void) {

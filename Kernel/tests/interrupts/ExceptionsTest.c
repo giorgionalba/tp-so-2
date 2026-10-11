@@ -10,6 +10,7 @@
 #include "support/ContextSwitchFake.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
+#include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
 
@@ -20,21 +21,27 @@
 #define FOREGROUND true
 #define BACKGROUND false
 #define NO_TYPED_INPUT ""
+#define TYPED_INPUT "z"
+#define TYPED_BEFORE_ENTER "ab"
+#define ENTER_THEN_TYPED "\nz"
+#define NEXT_TYPED_CHARACTER 'z'
+#define CHARACTER_FROM_AN_EMPTY_KEYBOARD '\n'
 #define UNKNOWN_EXCEPTION 99
 #define SUCCESS 0
 
 void testFailingChildBecomesAZombieWithTheExceptionExitCode(CuTest *const cuTest);
 void testParentWaitingForTheFailingChildGetsTheExceptionExitCode(CuTest *const cuTest);
 void testFailingChildForcesAContextSwitch(CuTest *const cuTest);
-void testFailingChildDoesNotWaitForTheKeyboard(CuTest *const cuTest);
+void testFailingChildDoesNotConsumeTheKeyboard(CuTest *const cuTest);
 void testInvalidOpcodeInAChildAlsoTerminatesIt(CuTest *const cuTest);
 void testUnknownExceptionInAChildAlsoTerminatesIt(CuTest *const cuTest);
 void testFailingForegroundChildGivesTheForegroundBackToTheShell(CuTest *const cuTest);
 void testFailingBackgroundChildDoesNotTouchTheForeground(CuTest *const cuTest);
 void testFailingChildDoesNotTerminateItsSiblings(CuTest *const cuTest);
 void testFailingShellIsNotTerminated(CuTest *const cuTest);
-void testFailingShellWaitsForEnter(CuTest *const cuTest);
+void testFailingShellReadsUntilEnterAndDiscardsTheRest(CuTest *const cuTest);
 void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest);
+void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -42,15 +49,16 @@ static const Test ExceptionsTests[] = {
 	testFailingChildBecomesAZombieWithTheExceptionExitCode,
 	testParentWaitingForTheFailingChildGetsTheExceptionExitCode,
 	testFailingChildForcesAContextSwitch,
-	testFailingChildDoesNotWaitForTheKeyboard,
+	testFailingChildDoesNotConsumeTheKeyboard,
 	testInvalidOpcodeInAChildAlsoTerminatesIt,
 	testUnknownExceptionInAChildAlsoTerminatesIt,
 	testFailingForegroundChildGivesTheForegroundBackToTheShell,
 	testFailingBackgroundChildDoesNotTouchTheForeground,
 	testFailingChildDoesNotTerminateItsSiblings,
 	testFailingShellIsNotTerminated,
-	testFailingShellWaitsForEnter,
-	testFailingShellDoesNotForceAContextSwitch};
+	testFailingShellReadsUntilEnterAndDiscardsTheRest,
+	testFailingShellDoesNotForceAContextSwitch,
+	testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead};
 static const size_t TestQuantity = sizeof(ExceptionsTests) / sizeof(ExceptionsTests[0]);
 
 static Pid failingPid;
@@ -113,13 +121,14 @@ void testFailingChildForcesAContextSwitch(CuTest *const cuTest) {
 	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
 }
 
-void testFailingChildDoesNotWaitForTheKeyboard(CuTest *const cuTest) {
+void testFailingChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAChildRunning(FOREGROUND);
+	keyboardFakeReset(TYPED_INPUT);
 
 	whenTheRunningProcessDividesByZero();
 
-	CuAssertIntEquals(cuTest, 0, keyboardFakeReads());
+	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == NEXT_TYPED_CHARACTER);
 }
 
 void testInvalidOpcodeInAChildAlsoTerminatesIt(CuTest *const cuTest) {
@@ -177,12 +186,13 @@ void testFailingShellIsNotTerminated(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
 }
 
-void testFailingShellWaitsForEnter(CuTest *const cuTest) {
+void testFailingShellReadsUntilEnterAndDiscardsTheRest(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	keyboardFakeReset(TYPED_BEFORE_ENTER ENTER_THEN_TYPED);
 
 	whenTheRunningProcessDividesByZero();
 
-	CuAssertTrue(cuTest, keyboardFakeReads() > 0);
+	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == CHARACTER_FROM_AN_EMPTY_KEYBOARD);
 }
 
 void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest) {
@@ -191,6 +201,15 @@ void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest) {
 	whenTheRunningProcessDividesByZero();
 
 	CuAssertIntEquals(cuTest, 0, contextSwitchFakeForcedSwitches());
+}
+
+void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	keyboardFakeExhaustTheMemoryForWaitingReaders();
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
 }
 
 inline void givenAStartedSystem(CuTest *const cuTest) {
