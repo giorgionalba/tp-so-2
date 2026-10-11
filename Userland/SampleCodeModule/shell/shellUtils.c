@@ -42,6 +42,7 @@ void shell_printHelp(void) {
                 "kill        - Kill a process: kill <pid>.\n"
                 "nice        - Change a process priority: nice <pid> <priority>.\n"
                 "block       - Block or unblock a process: block <pid>.\n"
+                "loop        - Print its pid with a greeting every few seconds.\n"
                 "test_mm     - Run the memory manager test: test_mm <max bytes>.\n"
                 "test_proc   - Run the processes test: test_proc <max processes>.\n"
                 "test_prio   - Run the priorities test: test_prio <max value>.\n"

@@ -31,6 +31,7 @@ static void describe(ProcessControlBlock *process, const char *name, Pid parentP
 	process->parentPid = parentPid;
 	process->priority = PRIORITY_DEFAULT;
 	process->waitingFor = INVALID_PID;
+	fileDescriptorTable_init(&process->fileDescriptors);
 }
 
 static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {
@@ -326,6 +327,14 @@ static int isForegroundWithInterruptsDisabled(Pid pid) {
 
 bool processManager_isForeground(Pid pid) {
 	return runWithInterruptsDisabled(isForegroundWithInterruptsDisabled, pid);
+}
+
+IoTarget processManager_ioTargetOf(Pid pid, uint64_t fd) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	const ProcessControlBlock *process = processTable_find(pid);
+	IoTarget target = process == NULL ? IO_CLOSED : fileDescriptorTable_targetOf(&process->fileDescriptors, fd);
+	restoreInterruptState(previousState);
+	return target;
 }
 
 static uint64_t basePointerOf(const ProcessControlBlock *process) {

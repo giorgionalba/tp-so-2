@@ -30,4 +30,6 @@ size_t processManager_list(ProcessInfo *buffer, size_t capacity);
 
 bool processManager_isForeground(Pid pid);
 
+IoTarget processManager_ioTargetOf(Pid pid, uint64_t fd);
+
 #endif
