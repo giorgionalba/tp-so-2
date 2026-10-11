@@ -1,6 +1,18 @@
 #include "drivers/videoDriver.h"
+#include "support/VideoFake.h"
+
+static uint64_t putCharacterCalls;
+
+void videoFakeReset(void) {
+	putCharacterCalls = 0;
+}
+
+uint64_t videoFakePutCharacterCalls(void) {
+	return putCharacterCalls;
+}
 
 int vdPutChar(unsigned char c) {
+	putCharacterCalls++;
 	return 0;
 }
 

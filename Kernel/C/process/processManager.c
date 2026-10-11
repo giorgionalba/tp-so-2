@@ -329,6 +329,14 @@ bool processManager_isForeground(Pid pid) {
 	return runWithInterruptsDisabled(isForegroundWithInterruptsDisabled, pid);
 }
 
+IoTarget processManager_ioTargetOf(Pid pid, uint64_t fd) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	const ProcessControlBlock *process = processTable_find(pid);
+	IoTarget target = process == NULL ? IO_CLOSED : fileDescriptorTable_targetOf(&process->fileDescriptors, fd);
+	restoreInterruptState(previousState);
+	return target;
+}
+
 static uint64_t basePointerOf(const ProcessControlBlock *process) {
 	return process->stack == NULL ? 0 : (uint64_t) process->stack + PROCESS_STACK_SIZE;
 }

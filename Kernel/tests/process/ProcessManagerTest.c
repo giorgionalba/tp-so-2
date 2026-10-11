@@ -125,6 +125,10 @@ void testIsForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 void testTheShellStartsWithTheStandardDescriptors(CuTest *const cuTest);
 void testACreatedProcessStartsWithTheStandardDescriptors(CuTest *const cuTest);
 void testEachProcessHasItsOwnDescriptors(CuTest *const cuTest);
+void testIoTargetOfAProcessIsTheOneInItsTable(CuTest *const cuTest);
+void testIoTargetOfAClosedDescriptorIsClosed(CuTest *const cuTest);
+void testIoTargetOfADescriptorOutsideTheTableIsClosed(CuTest *const cuTest);
+void testIoTargetOfAnUnknownProcessIsClosed(CuTest *const cuTest);
 void testKillingTheForegroundKillsTheForegroundChild(CuTest *const cuTest);
 void testKillingTheForegroundGivesItBackToTheShell(CuTest *const cuTest);
 void testKillingTheForegroundLeavesBackgroundChildrenAlive(CuTest *const cuTest);
@@ -217,6 +221,10 @@ static const Test ProcessManagerTests[] = {
 	testTheShellStartsWithTheStandardDescriptors,
 	testACreatedProcessStartsWithTheStandardDescriptors,
 	testEachProcessHasItsOwnDescriptors,
+	testIoTargetOfAProcessIsTheOneInItsTable,
+	testIoTargetOfAClosedDescriptorIsClosed,
+	testIoTargetOfADescriptorOutsideTheTableIsClosed,
+	testIoTargetOfAnUnknownProcessIsClosed,
 	testKillingTheForegroundKillsTheForegroundChild,
 	testKillingTheForegroundGivesItBackToTheShell,
 	testKillingTheForegroundLeavesBackgroundChildrenAlive,
@@ -1053,6 +1061,35 @@ void testEachProcessHasItsOwnDescriptors(CuTest *const cuTest) {
 	processTable_find(createdPid)->fileDescriptors.targets[STDIN] = IO_CLOSED;
 
 	thenItHasTheStandardDescriptors(cuTest, SHELL_PID);
+}
+
+void testIoTargetOfAProcessIsTheOneInItsTable(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processTable_find(createdPid)->fileDescriptors.targets[STDOUT] = IO_KEYBOARD;
+
+	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDOUT) == IO_KEYBOARD);
+	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, STDOUT) == IO_SCREEN);
+}
+
+void testIoTargetOfAClosedDescriptorIsClosed(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processTable_find(createdPid)->fileDescriptors.targets[STDIN] = IO_CLOSED;
+
+	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDIN) == IO_CLOSED);
+}
+
+void testIoTargetOfADescriptorOutsideTheTableIsClosed(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, MAX_FILE_DESCRIPTORS) == IO_CLOSED);
+}
+
+void testIoTargetOfAnUnknownProcessIsClosed(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertTrue(cuTest, processManager_ioTargetOf(UNKNOWN_PID, STDIN) == IO_CLOSED);
 }
 
 inline void thenItHasTheStandardDescriptors(CuTest *const cuTest, Pid pid) {

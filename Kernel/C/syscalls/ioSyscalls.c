@@ -21,14 +21,11 @@ void registerIoSyscalls(void) {
 	registerSyscall(SYS_SET_FONT_COLOR, sysSetFontColor);
 }
 
-static uint64_t sysRead(const SyscallArgs *args) {
-	uint64_t fd = args->first;
-	char *buffer = (char *) args->second;
-	uint64_t count = args->third;
+static IoTarget currentProcessTargetOf(uint64_t fd) {
+	return processManager_ioTargetOf(scheduler_getCurrentPid(), fd);
+}
 
-	if (fd != STDIN || buffer == 0)
-		return SYSCALL_ERROR;
-
+static uint64_t readFromKeyboard(char *buffer, uint64_t count) {
 	if (!processManager_isForeground(scheduler_getCurrentPid()))
 		return END_OF_FILE;
 
@@ -49,18 +46,29 @@ static uint64_t sysRead(const SyscallArgs *args) {
 	return count;
 }
 
-static uint64_t sysWrite(const SyscallArgs *args) {
-	uint64_t fd = args->first;
-	const char *buffer = (const char *) args->second;
-	uint64_t count = args->third;
-
-	if ((fd != STDOUT && fd != STDERR) || buffer == 0)
-		return SYSCALL_ERROR;
-
+static uint64_t writeToScreen(const char *buffer, uint64_t count) {
 	for (uint64_t i = 0; i < count; i++)
 		vdPutChar(buffer[i]);
 
 	return count;
+}
+
+static uint64_t sysRead(const SyscallArgs *args) {
+	char *buffer = (char *) args->second;
+
+	if (buffer == 0 || currentProcessTargetOf(args->first) != IO_KEYBOARD)
+		return SYSCALL_ERROR;
+
+	return readFromKeyboard(buffer, args->third);
+}
+
+static uint64_t sysWrite(const SyscallArgs *args) {
+	const char *buffer = (const char *) args->second;
+
+	if (buffer == 0 || currentProcessTargetOf(args->first) != IO_SCREEN)
+		return SYSCALL_ERROR;
+
+	return writeToScreen(buffer, args->third);
 }
 
 static uint64_t sysClear(const SyscallArgs *args) {
