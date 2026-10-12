@@ -1,6 +1,7 @@
 #ifndef PIPE_H
 #define PIPE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "memory/memoryManager.h"
@@ -23,6 +24,8 @@ void pipe_addWriter(PipeADT pipe);
 void pipe_closeReader(PipeADT pipe);
 
 void pipe_closeWriter(PipeADT pipe);
+
+bool pipe_isUnused(PipeADT pipe);
 
 int64_t pipe_read(PipeADT pipe, char *buffer, uint64_t count);
 

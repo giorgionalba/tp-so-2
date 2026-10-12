@@ -142,6 +142,10 @@ void pipe_closeWriter(PipeADT pipe) {
 	restoreInterruptState(previousState);
 }
 
+bool pipe_isUnused(PipeADT pipe) {
+	return pipe->readers == 0 && pipe->writers == 0;
+}
+
 int64_t pipe_read(PipeADT pipe, char *buffer, uint64_t count) {
 	InterruptState previousState = saveInterruptStateAndDisable();
 	int64_t result = readWithInterruptsDisabled(pipe, buffer, count);

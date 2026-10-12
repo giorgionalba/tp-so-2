@@ -4,6 +4,7 @@
 #include "drivers/KeyboardInputTest.h"
 #include "drivers/ScancodeDecoderTest.h"
 #include "interrupts/ExceptionsTest.h"
+#include "ipc/PipeRegistryTest.h"
 #include "ipc/PipeTest.h"
 #include "lib/QueueTest.h"
 #include "lib/StringUtilsTest.h"
@@ -48,6 +49,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 	CuSuiteAddSuite(suite, getWaitQueueTestSuite());
 	CuSuiteAddSuite(suite, getPipeTestSuite());
+	CuSuiteAddSuite(suite, getPipeRegistryTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
 	CuSuiteAddSuite(suite, getStringUtilsTestSuite());

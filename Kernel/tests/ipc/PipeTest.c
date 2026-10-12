@@ -54,6 +54,9 @@ void testCreatePipeFailsWhenMemoryIsExhausted(CuTest *const cuTest);
 void testAFailedCreationReturnsTheMemoryItReserved(CuTest *const cuTest);
 void testDestroyPipeReturnsAllItsMemory(CuTest *const cuTest);
 void testDestroyNullPipeChangesNothing(CuTest *const cuTest);
+void testANewPipeIsUnused(CuTest *const cuTest);
+void testAPipeWithAnOpenEndIsInUse(CuTest *const cuTest);
+void testAPipeWhoseEndsWereAllClosedIsUnused(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -96,7 +99,10 @@ static const Test PipeTests[] = {
 	testCreatePipeFailsWhenMemoryIsExhausted,
 	testAFailedCreationReturnsTheMemoryItReserved,
 	testDestroyPipeReturnsAllItsMemory,
-	testDestroyNullPipeChangesNothing};
+	testDestroyNullPipeChangesNothing,
+	testANewPipeIsUnused,
+	testAPipeWithAnOpenEndIsInUse,
+	testAPipeWhoseEndsWereAllClosedIsUnused};
 static const size_t TestQuantity = sizeof(PipeTests) / sizeof(PipeTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -569,4 +575,25 @@ void testDestroyNullPipeChangesNothing(CuTest *const cuTest) {
 	destroyPipe(NULL);
 
 	CuAssertTrue(cuTest, true);
+}
+
+void testANewPipeIsUnused(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+
+	CuAssertTrue(cuTest, pipe_isUnused(pipe));
+}
+
+void testAPipeWithAnOpenEndIsInUse(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addWriter(pipe);
+
+	CuAssertTrue(cuTest, !pipe_isUnused(pipe));
+}
+
+void testAPipeWhoseEndsWereAllClosedIsUnused(CuTest *const cuTest) {
+	givenAPipeWithAReaderAndAWriter(cuTest);
+	pipe_closeReader(pipe);
+	pipe_closeWriter(pipe);
+
+	CuAssertTrue(cuTest, pipe_isUnused(pipe));
 }
