@@ -1,0 +1,19 @@
+#ifndef WAIT_QUEUE_H
+#define WAIT_QUEUE_H
+
+#include <stdbool.h>
+
+#include "memory/memoryManager.h"
+#include "sync/blocker.h"
+
+typedef struct WaitQueueCDT *WaitQueueADT;
+
+WaitQueueADT createWaitQueue(MemoryManagerADT memoryManager, Blocker blocker);
+
+void destroyWaitQueue(WaitQueueADT waitQueue);
+
+bool waitQueue_blockCurrent(WaitQueueADT waitQueue);
+
+void waitQueue_wakeAll(WaitQueueADT waitQueue);
+
+#endif

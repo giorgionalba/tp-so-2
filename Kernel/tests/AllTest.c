@@ -4,6 +4,7 @@
 #include "drivers/KeyboardInputTest.h"
 #include "drivers/ScancodeDecoderTest.h"
 #include "interrupts/ExceptionsTest.h"
+#include "ipc/PipeTest.h"
 #include "lib/QueueTest.h"
 #include "lib/StringUtilsTest.h"
 #include "memory/BuddyMemoryManagerTest.h"
@@ -16,6 +17,7 @@
 #include "process/SchedulerTest.h"
 #include "support/CuTest.h"
 #include "sync/SpinlockTest.h"
+#include "sync/WaitQueueTest.h"
 #include "syscalls/IoSyscallsTest.h"
 #include "syscalls/MemorySyscallsTest.h"
 #include "syscalls/ProcessSyscallsTest.h"
@@ -44,6 +46,8 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getProcessSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getIoSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
+	CuSuiteAddSuite(suite, getWaitQueueTestSuite());
+	CuSuiteAddSuite(suite, getPipeTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
 	CuSuiteAddSuite(suite, getStringUtilsTestSuite());
