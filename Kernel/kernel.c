@@ -86,10 +86,10 @@ int main()
 	initializeSyscalls(kernelMemoryManager);
 	processManager_init(kernelMemoryManager);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
-	keyboardInput_init((KeyboardBlocker){
-		.currentReader = scheduler_getCurrentPid,
-		.blockCurrentReader = blockTheCurrentReader,
-		.wakeReader = wakeTheReader,
+	keyboardInput_init((Blocker){
+		.currentProcess = scheduler_getCurrentPid,
+		.blockCurrentProcess = blockTheCurrentReader,
+		.wakeProcess = wakeTheReader,
 		.isBlocked = scheduler_isBlocked}, createQueue(kernelMemoryManager));
 	keyboard_setInterruptHandler(interruptTheForeground);
 	load_idt();

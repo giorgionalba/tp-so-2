@@ -5,17 +5,11 @@
 #include <stdint.h>
 
 #include "lib/queue.h"
+#include "sync/blocker.h"
 
 #define KEYBOARD_BUFFER_CAPACITY 128
 
-typedef struct {
-	int64_t (*currentReader)(void);
-	void (*blockCurrentReader)(void);
-	void (*wakeReader)(int64_t reader);
-	bool (*isBlocked)(int64_t reader);
-} KeyboardBlocker;
-
-void keyboardInput_init(KeyboardBlocker blocker, QueueADT waitingReaders);
+void keyboardInput_init(Blocker blocker, QueueADT waitingReaders);
 
 void keyboardInput_push(char character);
 

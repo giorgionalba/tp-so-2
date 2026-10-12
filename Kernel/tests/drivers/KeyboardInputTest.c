@@ -105,10 +105,10 @@ static bool fakeIsBlocked(int64_t reader) {
 	return reader != readerThatIsNotBlocked;
 }
 
-static const KeyboardBlocker fakeBlocker = {
-	.currentReader = fakeCurrentReader,
-	.blockCurrentReader = fakeBlockCurrentReader,
-	.wakeReader = fakeWakeReader,
+static const Blocker fakeBlocker = {
+	.currentProcess = fakeCurrentReader,
+	.blockCurrentProcess = fakeBlockCurrentReader,
+	.wakeProcess = fakeWakeReader,
 	.isBlocked = fakeIsBlocked};
 
 static char nextCharacter(void) {
