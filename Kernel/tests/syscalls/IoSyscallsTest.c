@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "process/processManager.h"
 #include "process/processTable.h"
@@ -11,6 +12,8 @@
 #include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/BlockerFake.h"
+#include "support/PipeRegistryTestSupport.h"
 #include "support/VideoFake.h"
 #include "syscalls/IoSyscallsTest.h"
 #include "syscalls/ioSyscalls.h"
@@ -25,6 +28,8 @@
 #define TYPED_INPUT "a"
 #define TYPED_CHARACTER 'a'
 #define ONE_CHARACTER 1
+#define PIPED_INPUT "p"
+#define PIPED_CHARACTER 'p'
 #define END_OF_FILE 0
 #define UNTOUCHED_CHARACTER '-'
 #define END_OF_TRANSMISSION_KEY "\x04"
@@ -58,6 +63,16 @@ void testAnyDescriptorPointingToTheKeyboardIsRead(CuTest *const cuTest);
 void testAnyDescriptorPointingToTheScreenIsWritten(CuTest *const cuTest);
 void testWritingToADescriptorPointingToTheKeyboardWritesNothing(CuTest *const cuTest);
 void testAChildWritesThroughItsOwnTable(CuTest *const cuTest);
+void testReadingFromAPipeDescriptorReadsWhatWasWritten(CuTest *const cuTest);
+void testReadingFromAPipeDescriptorDoesNotConsumeTheKeyboard(CuTest *const cuTest);
+void testWritingToAPipeDescriptorStoresTheTextInThePipe(CuTest *const cuTest);
+void testWritingToAPipeDescriptorWritesNothingToTheScreen(CuTest *const cuTest);
+void testReadingFromAPipeWithoutWritersReadsEndOfFile(CuTest *const cuTest);
+void testWritingToAPipeWithoutReadersReturnsError(CuTest *const cuTest);
+void testReadingFromTheWriteEndOfAPipeReturnsError(CuTest *const cuTest);
+void testWritingToTheReadEndOfAPipeReturnsError(CuTest *const cuTest);
+void testABackgroundChildReadsFromAnInheritedPipe(CuTest *const cuTest);
+void testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -83,9 +98,21 @@ static const Test IoSyscallsTests[] = {
 	testAnyDescriptorPointingToTheKeyboardIsRead,
 	testAnyDescriptorPointingToTheScreenIsWritten,
 	testWritingToADescriptorPointingToTheKeyboardWritesNothing,
-	testAChildWritesThroughItsOwnTable};
+	testAChildWritesThroughItsOwnTable,
+	testReadingFromAPipeDescriptorReadsWhatWasWritten,
+	testReadingFromAPipeDescriptorDoesNotConsumeTheKeyboard,
+	testWritingToAPipeDescriptorStoresTheTextInThePipe,
+	testWritingToAPipeDescriptorWritesNothingToTheScreen,
+	testReadingFromAPipeWithoutWritersReadsEndOfFile,
+	testWritingToAPipeWithoutReadersReturnsError,
+	testReadingFromTheWriteEndOfAPipeReturnsError,
+	testWritingToTheReadEndOfAPipeReturnsError,
+	testABackgroundChildReadsFromAnInheritedPipe,
+	testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen};
 static const size_t TestQuantity = sizeof(IoSyscallsTests) / sizeof(IoSyscallsTests[0]);
 
+static PipeRegistryADT pipeRegistry;
+static PipeADT pipe;
 static uint64_t result;
 static char readCharacter;
 static char readLine[LINE_CAPACITY];
@@ -105,6 +132,12 @@ static inline void whenTheRunningProcessReads(FileDescriptor fd);
 static inline void whenTheRunningProcessReadsALine(void);
 static inline void whenTheRunningProcessWrites(uint64_t fd);
 static inline void givenTheRunningProcessHasDescriptor(uint64_t fd, IoTarget target);
+static inline void givenTheRunningProcessHasAPipeOn(uint64_t fd, PipeEnd end);
+static inline void givenTheRunningProcessHasBothEndsOfAPipe(void);
+static inline void givenThePipeHoldsACharacter(void);
+static void someoneWritesACharacterToThePipe(void);
+
+static inline void thenItReadThePipedCharacter(CuTest *const cuTest);
 
 static inline void thenItReadTheTypedCharacter(CuTest *const cuTest);
 static inline void thenItReadEndOfFile(CuTest *const cuTest);
@@ -309,12 +342,140 @@ void testWritingToADescriptorPointingToTheKeyboardWritesNothing(CuTest *const cu
 
 void testAChildWritesThroughItsOwnTable(CuTest *const cuTest) {
 	givenAStartedSystemWithTypedInput(cuTest);
-	givenTheRunningProcessHasDescriptor(STDOUT, IO_CLOSED);
 	givenAChildRunning(FOREGROUND);
+	processTable_find(SHELL_PID)->fileDescriptors.targets[STDOUT] = IO_CLOSED;
 
 	whenTheRunningProcessWrites(STDOUT);
 
 	CuAssertTrue(cuTest, result == WRITTEN_TEXT_LENGTH);
+}
+
+void testReadingFromAPipeDescriptorReadsWhatWasWritten(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasBothEndsOfAPipe();
+	givenThePipeHoldsACharacter();
+
+	whenTheRunningProcessReads(STDIN);
+
+	thenItReadThePipedCharacter(cuTest);
+}
+
+void testReadingFromAPipeDescriptorDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasBothEndsOfAPipe();
+	givenThePipeHoldsACharacter();
+
+	whenTheRunningProcessReads(STDIN);
+
+	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == TYPED_CHARACTER);
+}
+
+void testWritingToAPipeDescriptorStoresTheTextInThePipe(CuTest *const cuTest) {
+	char stored[WRITTEN_TEXT_LENGTH];
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasBothEndsOfAPipe();
+
+	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, result == WRITTEN_TEXT_LENGTH);
+	CuAssertTrue(cuTest, pipe_read(pipe, stored, WRITTEN_TEXT_LENGTH) == WRITTEN_TEXT_LENGTH);
+	CuAssertTrue(cuTest, memcmp(stored, WRITTEN_TEXT, WRITTEN_TEXT_LENGTH) == 0);
+}
+
+void testWritingToAPipeDescriptorWritesNothingToTheScreen(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasBothEndsOfAPipe();
+
+	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, videoFakePutCharacterCalls() == NOTHING_WRITTEN);
+}
+
+void testReadingFromAPipeWithoutWritersReadsEndOfFile(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasAPipeOn(STDIN, PIPE_READ_END);
+
+	whenTheRunningProcessReads(STDIN);
+
+	thenItReadEndOfFile(cuTest);
+}
+
+void testWritingToAPipeWithoutReadersReturnsError(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasAPipeOn(STDOUT, PIPE_WRITE_END);
+
+	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, result == SYSCALL_ERROR);
+}
+
+void testReadingFromTheWriteEndOfAPipeReturnsError(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasBothEndsOfAPipe();
+	givenThePipeHoldsACharacter();
+
+	whenTheRunningProcessReads(STDOUT);
+
+	CuAssertTrue(cuTest, result == SYSCALL_ERROR);
+	CuAssertTrue(cuTest, readCharacter == UNTOUCHED_CHARACTER);
+}
+
+void testWritingToTheReadEndOfAPipeReturnsError(CuTest *const cuTest) {
+	char stored;
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasAPipeOn(STDIN, PIPE_READ_END);
+
+	whenTheRunningProcessWrites(STDIN);
+
+	CuAssertTrue(cuTest, result == SYSCALL_ERROR);
+	CuAssertTrue(cuTest, pipe_read(pipe, &stored, sizeof(stored)) == PIPE_END_OF_FILE);
+}
+
+void testABackgroundChildReadsFromAnInheritedPipe(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasBothEndsOfAPipe();
+	givenThePipeHoldsACharacter();
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessReads(STDIN);
+
+	thenItReadThePipedCharacter(cuTest);
+}
+
+void testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	givenTheRunningProcessHasAPipeOn(STDOUT, PIPE_WRITE_END);
+	Pid reader = givenAChildRunning(BACKGROUND);
+	processManager_attachPipe(reader, STDIN, pipe, PIPE_READ_END);
+	blockerFakeOnBlock(someoneWritesACharacterToThePipe);
+
+	whenTheRunningProcessReads(STDIN);
+
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
+	thenItReadThePipedCharacter(cuTest);
+}
+
+inline void givenTheRunningProcessHasAPipeOn(uint64_t fd, PipeEnd end) {
+	pipe = pipeRegistry_createAnonymous(pipeRegistry);
+	processManager_attachPipe(scheduler_getCurrentPid(), fd, pipe, end);
+}
+
+inline void givenTheRunningProcessHasBothEndsOfAPipe(void) {
+	givenTheRunningProcessHasAPipeOn(STDIN, PIPE_READ_END);
+	processManager_attachPipe(scheduler_getCurrentPid(), STDOUT, pipe, PIPE_WRITE_END);
+}
+
+inline void givenThePipeHoldsACharacter(void) {
+	someoneWritesACharacterToThePipe();
+}
+
+void someoneWritesACharacterToThePipe(void) {
+	pipe_write(pipe, PIPED_INPUT, ONE_CHARACTER);
+}
+
+inline void thenItReadThePipedCharacter(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, result == ONE_CHARACTER);
+	CuAssertTrue(cuTest, readCharacter == PIPED_CHARACTER);
 }
 
 inline void givenAStartedSystemWithTypedInput(CuTest *const cuTest) {
@@ -326,7 +487,9 @@ inline void givenAStartedSystemWithInput(CuTest *const cuTest, const char *typed
 	contextSwitchFakeReset();
 	keyboardFakeReset(typedInput);
 	videoFakeReset();
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE));
+	blockerFakeReset(SHELL_PID);
+	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), pipeRegistry);
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerIoSyscalls();
 	readCharacter = UNTOUCHED_CHARACTER;

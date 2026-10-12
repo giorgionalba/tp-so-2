@@ -20,6 +20,7 @@
 #define KILLED_EXIT_CODE -1
 
 static MemoryManagerADT memoryManager;
+static PipeRegistryADT pipeRegistry;
 static Pid nextPid;
 
 static void startProcess(ProcessMain main, uint64_t argc, char **argv) {
@@ -31,7 +32,42 @@ static void describe(ProcessControlBlock *process, const char *name, Pid parentP
 	process->parentPid = parentPid;
 	process->priority = PRIORITY_DEFAULT;
 	process->waitingFor = INVALID_PID;
-	fileDescriptorTable_init(&process->fileDescriptors);
+}
+
+static PipeEnd pipeEndOf(const FileDescriptorTable *descriptors, uint64_t fd) {
+	return fileDescriptorTable_targetOf(descriptors, fd) == IO_PIPE_READ_END ? PIPE_READ_END : PIPE_WRITE_END;
+}
+
+static void attachTheInheritedPipes(const FileDescriptorTable *descriptors) {
+	for (uint64_t fd = 0; fd < MAX_FILE_DESCRIPTORS; fd++) {
+		PipeADT pipe = fileDescriptorTable_pipeOf(descriptors, fd);
+		if (pipe != NULL)
+			pipeRegistry_attach(pipeRegistry, pipe, pipeEndOf(descriptors, fd));
+	}
+}
+
+static void inheritDescriptors(ProcessControlBlock *process, const ProcessControlBlock *parent) {
+	if (parent == NULL) {
+		fileDescriptorTable_init(&process->fileDescriptors);
+		return;
+	}
+
+	process->fileDescriptors = parent->fileDescriptors;
+	attachTheInheritedPipes(&process->fileDescriptors);
+}
+
+static void closeDescriptor(FileDescriptorTable *descriptors, uint64_t fd) {
+	PipeADT pipe = fileDescriptorTable_pipeOf(descriptors, fd);
+	PipeEnd end = pipeEndOf(descriptors, fd);
+
+	fileDescriptorTable_close(descriptors, fd);
+	if (pipe != NULL)
+		pipeRegistry_close(pipeRegistry, pipe, end);
+}
+
+static void closeDescriptors(ProcessControlBlock *process) {
+	for (uint64_t fd = 0; fd < MAX_FILE_DESCRIPTORS; fd++)
+		closeDescriptor(&process->fileDescriptors, fd);
 }
 
 static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {
@@ -154,6 +190,7 @@ static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint
 		return INVALID_PID;
 	}
 
+	inheritDescriptors(process, processTable_find(process->parentPid));
 	assignForeground(process, foreground);
 	return nextPid++;
 }
@@ -181,17 +218,20 @@ static int waitWithInterruptsDisabled(Pid childPid, int64_t *exitCode) {
 
 static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
+	closeDescriptors(process);
 	releaseForeground(process);
 	orphanChildrenOf(process->pid);
 	wakeParentWaitingFor(process);
 }
 
-void processManager_init(MemoryManagerADT manager) {
+void processManager_init(MemoryManagerADT manager, PipeRegistryADT registry) {
 	memoryManager = manager;
+	pipeRegistry = registry;
 	nextPid = FIRST_CREATED_PID;
 	processTable_init();
 	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
 	describe(shell, SHELL_NAME, INVALID_PID);
+	fileDescriptorTable_init(&shell->fileDescriptors);
 	shell->foreground = true;
 }
 
@@ -335,6 +375,42 @@ IoTarget processManager_ioTargetOf(Pid pid, uint64_t fd) {
 	IoTarget target = process == NULL ? IO_CLOSED : fileDescriptorTable_targetOf(&process->fileDescriptors, fd);
 	restoreInterruptState(previousState);
 	return target;
+}
+
+PipeADT processManager_pipeOf(Pid pid, uint64_t fd) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	const ProcessControlBlock *process = processTable_find(pid);
+	PipeADT pipe = process == NULL ? NULL : fileDescriptorTable_pipeOf(&process->fileDescriptors, fd);
+	restoreInterruptState(previousState);
+	return pipe;
+}
+
+static void replaceDescriptorWithPipe(FileDescriptorTable *descriptors, uint64_t fd, PipeADT pipe, PipeEnd end) {
+	PipeADT previousPipe = fileDescriptorTable_pipeOf(descriptors, fd);
+	PipeEnd previousEnd = pipeEndOf(descriptors, fd);
+
+	fileDescriptorTable_setPipe(descriptors, fd, pipe, end);
+	if (previousPipe != NULL)
+		pipeRegistry_close(pipeRegistry, previousPipe, previousEnd);
+}
+
+static int attachPipeWithInterruptsDisabled(Pid pid, uint64_t fd, PipeADT pipe, PipeEnd end) {
+	ProcessControlBlock *process = processTable_find(pid);
+	if (process == NULL || !isAlive(process) || fd >= MAX_FILE_DESCRIPTORS)
+		return CONTROL_ERROR;
+
+	if (!pipeRegistry_attach(pipeRegistry, pipe, end))
+		return CONTROL_ERROR;
+
+	replaceDescriptorWithPipe(&process->fileDescriptors, fd, pipe, end);
+	return CONTROL_SUCCESS;
+}
+
+int processManager_attachPipe(Pid pid, uint64_t fd, PipeADT pipe, PipeEnd end) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = attachPipeWithInterruptsDisabled(pid, fd, pipe, end);
+	restoreInterruptState(previousState);
+	return result;
 }
 
 static uint64_t basePointerOf(const ProcessControlBlock *process) {

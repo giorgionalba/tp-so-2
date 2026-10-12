@@ -11,7 +11,9 @@
 #include "support/ContextSwitchFake.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
+#include "support/BlockerFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/PipeRegistryTestSupport.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define MEMORY_SMALLER_THAN_A_STACK 0x1000
@@ -129,6 +131,31 @@ void testIoTargetOfAProcessIsTheOneInItsTable(CuTest *const cuTest);
 void testIoTargetOfAClosedDescriptorIsClosed(CuTest *const cuTest);
 void testIoTargetOfADescriptorOutsideTheTableIsClosed(CuTest *const cuTest);
 void testIoTargetOfAnUnknownProcessIsClosed(CuTest *const cuTest);
+void testAChildInheritsADescriptorPointingToAPipe(CuTest *const cuTest);
+void testAChildInheritsAClosedDescriptor(CuTest *const cuTest);
+void testAChildKeepsItsDescriptorsWhenTheParentChangesItsOwn(CuTest *const cuTest);
+void testAnInheritedPipeEndSurvivesTheParent(CuTest *const cuTest);
+void testAnInheritedPipeIsReleasedWhenTheLastInheritorExits(CuTest *const cuTest);
+void testAFailedCreationDoesNotKeepAPipeEnd(CuTest *const cuTest);
+void testAttachingAPipePointsTheDescriptorToIt(CuTest *const cuTest);
+void testAttachingAPipeOpensOneOfItsEnds(CuTest *const cuTest);
+void testAttachingAPipeToAnUnknownProcessFails(CuTest *const cuTest);
+void testAttachingAPipeToATerminatedProcessFails(CuTest *const cuTest);
+void testAttachingAPipeToADescriptorOutsideTheTableFails(CuTest *const cuTest);
+void testAttachingAPipeFromAnotherRegistryFails(CuTest *const cuTest);
+void testAttachingNoPipeFails(CuTest *const cuTest);
+void testAFailedAttachLeavesTheDescriptorAsItWas(CuTest *const cuTest);
+void testAttachingTheSamePipeAgainKeepsItAlive(CuTest *const cuTest);
+void testAttachingTheSamePipeAgainKeepsOnlyOneEndOpen(CuTest *const cuTest);
+void testAttachingAnotherPipeClosesThePreviousOne(CuTest *const cuTest);
+void testPipeOfAProcessIsTheOneInItsTable(CuTest *const cuTest);
+void testPipeOfADescriptorWithoutPipeIsNull(CuTest *const cuTest);
+void testPipeOfAnUnknownProcessIsNull(CuTest *const cuTest);
+void testExitingClosesThePipeEndsOfTheProcess(CuTest *const cuTest);
+void testKillingAProcessClosesItsPipeEnds(CuTest *const cuTest);
+void testATerminatedProcessKeepsNoPipe(CuTest *const cuTest);
+void testTheReaderGetsEndOfFileAfterTheOnlyWriterExits(CuTest *const cuTest);
+void testKillingTheOnlyWriterWakesTheBlockedReader(CuTest *const cuTest);
 void testKillingTheForegroundKillsTheForegroundChild(CuTest *const cuTest);
 void testKillingTheForegroundGivesItBackToTheShell(CuTest *const cuTest);
 void testKillingTheForegroundLeavesBackgroundChildrenAlive(CuTest *const cuTest);
@@ -225,6 +252,31 @@ static const Test ProcessManagerTests[] = {
 	testIoTargetOfAClosedDescriptorIsClosed,
 	testIoTargetOfADescriptorOutsideTheTableIsClosed,
 	testIoTargetOfAnUnknownProcessIsClosed,
+	testAChildInheritsADescriptorPointingToAPipe,
+	testAChildInheritsAClosedDescriptor,
+	testAChildKeepsItsDescriptorsWhenTheParentChangesItsOwn,
+	testAnInheritedPipeEndSurvivesTheParent,
+	testAnInheritedPipeIsReleasedWhenTheLastInheritorExits,
+	testAFailedCreationDoesNotKeepAPipeEnd,
+	testAttachingAPipePointsTheDescriptorToIt,
+	testAttachingAPipeOpensOneOfItsEnds,
+	testAttachingAPipeToAnUnknownProcessFails,
+	testAttachingAPipeToATerminatedProcessFails,
+	testAttachingAPipeToADescriptorOutsideTheTableFails,
+	testAttachingAPipeFromAnotherRegistryFails,
+	testAttachingNoPipeFails,
+	testAFailedAttachLeavesTheDescriptorAsItWas,
+	testAttachingTheSamePipeAgainKeepsItAlive,
+	testAttachingTheSamePipeAgainKeepsOnlyOneEndOpen,
+	testAttachingAnotherPipeClosesThePreviousOne,
+	testPipeOfAProcessIsTheOneInItsTable,
+	testPipeOfADescriptorWithoutPipeIsNull,
+	testPipeOfAnUnknownProcessIsNull,
+	testExitingClosesThePipeEndsOfTheProcess,
+	testKillingAProcessClosesItsPipeEnds,
+	testATerminatedProcessKeepsNoPipe,
+	testTheReaderGetsEndOfFileAfterTheOnlyWriterExits,
+	testKillingTheOnlyWriterWakesTheBlockedReader,
 	testKillingTheForegroundKillsTheForegroundChild,
 	testKillingTheForegroundGivesItBackToTheShell,
 	testKillingTheForegroundLeavesBackgroundChildrenAlive,
@@ -238,6 +290,9 @@ static const Test ProcessManagerTests[] = {
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
+static PipeRegistryADT pipeRegistry;
+static PipeADT pipe;
+static int attachResult;
 static char firstArgument[] = FIRST_ARGUMENT;
 static char secondArgument[] = SECOND_ARGUMENT;
 static char *arguments[] = {firstArgument, secondArgument, NULL};
@@ -258,6 +313,13 @@ static inline void givenAStartedSystem(CuTest *const cuTest);
 static inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySize);
 static inline void givenAFullProcessTable(void);
 static inline void givenTheCreatedProcessRunning(void);
+static inline void givenAPipe(void);
+static inline void givenAPipeAttachedTo(Pid pid, uint64_t fd, PipeEnd end);
+
+static inline void whenThePipeIsAttachedTo(Pid pid, uint64_t fd);
+
+static inline void thenTheAttachFailedWithoutOpeningThePipe(CuTest *const cuTest);
+static bool wasReleased(PipeADT releasedPipe);
 
 static inline void whenAProcessIsCreated(void);
 static inline void whenAForegroundProcessIsCreated(void);
@@ -1092,6 +1154,289 @@ void testIoTargetOfAnUnknownProcessIsClosed(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, processManager_ioTargetOf(UNKNOWN_PID, STDIN) == IO_CLOSED);
 }
 
+void testAChildInheritsADescriptorPointingToAPipe(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipeAttachedTo(SHELL_PID, STDOUT, PIPE_WRITE_END);
+
+	whenAProcessIsCreated();
+
+	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDOUT) == IO_PIPE_WRITE_END);
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(createdPid, STDOUT));
+}
+
+void testAChildInheritsAClosedDescriptor(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	processTable_find(SHELL_PID)->fileDescriptors.targets[STDIN] = IO_CLOSED;
+
+	whenAProcessIsCreated();
+
+	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDIN) == IO_CLOSED);
+}
+
+void testAChildKeepsItsDescriptorsWhenTheParentChangesItsOwn(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	givenAPipeAttachedTo(SHELL_PID, STDOUT, PIPE_WRITE_END);
+
+	thenItHasTheStandardDescriptors(cuTest, createdPid);
+	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(createdPid, STDOUT));
+}
+
+void testAnInheritedPipeEndSurvivesTheParent(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	Pid parent = createdPid;
+	givenAPipeAttachedTo(parent, STDOUT, PIPE_WRITE_END);
+	Pid child = createFrom(parent);
+
+	runAndExit(parent);
+
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(child, STDOUT));
+	CuAssertTrue(cuTest, !wasReleased(pipe));
+}
+
+void testAnInheritedPipeIsReleasedWhenTheLastInheritorExits(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	Pid parent = createdPid;
+	givenAPipeAttachedTo(parent, STDOUT, PIPE_WRITE_END);
+	Pid child = createFrom(parent);
+	runAndExit(parent);
+
+	runAndExit(child);
+
+	CuAssertTrue(cuTest, wasReleased(pipe));
+}
+
+void testAFailedCreationDoesNotKeepAPipeEnd(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	Pid parent = createdPid;
+	givenAPipeAttachedTo(parent, STDOUT, PIPE_WRITE_END);
+	givenAFullProcessTable();
+	Pid child = createFrom(parent);
+
+	runAndExit(parent);
+
+	CuAssertTrue(cuTest, child == INVALID_PID);
+	CuAssertTrue(cuTest, wasReleased(pipe));
+}
+
+void testAttachingAPipePointsTheDescriptorToIt(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipe();
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, attachResult);
+	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, STDIN) == IO_PIPE_READ_END);
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(SHELL_PID, STDIN));
+}
+
+void testAttachingAPipeOpensOneOfItsEnds(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipe();
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	CuAssertTrue(cuTest, !pipe_isUnused(pipe));
+}
+
+void testAttachingAPipeToAnUnknownProcessFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipe();
+
+	whenThePipeIsAttachedTo(UNKNOWN_PID, STDIN);
+
+	thenTheAttachFailedWithoutOpeningThePipe(cuTest);
+}
+
+void testAttachingAPipeToATerminatedProcessFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+	givenAPipe();
+
+	whenThePipeIsAttachedTo(createdPid, STDIN);
+
+	thenTheAttachFailedWithoutOpeningThePipe(cuTest);
+}
+
+void testAttachingAPipeToADescriptorOutsideTheTableFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipe();
+
+	whenThePipeIsAttachedTo(SHELL_PID, MAX_FILE_DESCRIPTORS);
+
+	thenTheAttachFailedWithoutOpeningThePipe(cuTest);
+}
+
+void testAttachingAPipeFromAnotherRegistryFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	pipe = pipeRegistry_createAnonymous(createPipeRegistryOverFreshMemory(cuTest));
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	thenTheAttachFailedWithoutOpeningThePipe(cuTest);
+}
+
+void testAttachingNoPipeFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	pipe = NULL;
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, attachResult);
+}
+
+void testAFailedAttachLeavesTheDescriptorAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	pipe = NULL;
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	thenItHasTheStandardDescriptors(cuTest, SHELL_PID);
+}
+
+void testAttachingTheSamePipeAgainKeepsItAlive(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipeAttachedTo(SHELL_PID, STDIN, PIPE_READ_END);
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, attachResult);
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(SHELL_PID, STDIN));
+	CuAssertTrue(cuTest, !wasReleased(pipe));
+}
+
+void testAttachingTheSamePipeAgainKeepsOnlyOneEndOpen(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenAPipeAttachedTo(createdPid, STDIN, PIPE_READ_END);
+	whenThePipeIsAttachedTo(createdPid, STDIN);
+
+	runAndExit(createdPid);
+
+	CuAssertTrue(cuTest, wasReleased(pipe));
+}
+
+void testAttachingAnotherPipeClosesThePreviousOne(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAPipeAttachedTo(SHELL_PID, STDIN, PIPE_READ_END);
+	PipeADT previousPipe = pipe;
+	givenAPipe();
+
+	whenThePipeIsAttachedTo(SHELL_PID, STDIN);
+
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(SHELL_PID, STDIN));
+	CuAssertTrue(cuTest, wasReleased(previousPipe));
+}
+
+void testPipeOfAProcessIsTheOneInItsTable(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	givenAPipeAttachedTo(createdPid, STDOUT, PIPE_WRITE_END);
+
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(createdPid, STDOUT));
+	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, STDOUT));
+}
+
+void testPipeOfADescriptorWithoutPipeIsNull(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, STDIN));
+	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, MAX_FILE_DESCRIPTORS));
+}
+
+void testPipeOfAnUnknownProcessIsNull(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(UNKNOWN_PID, STDIN));
+}
+
+void testExitingClosesThePipeEndsOfTheProcess(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenAPipeAttachedTo(createdPid, STDOUT, PIPE_WRITE_END);
+
+	runAndExit(createdPid);
+
+	CuAssertTrue(cuTest, wasReleased(pipe));
+}
+
+void testKillingAProcessClosesItsPipeEnds(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenAPipeAttachedTo(createdPid, STDIN, PIPE_READ_END);
+
+	processManager_kill(createdPid);
+
+	CuAssertTrue(cuTest, wasReleased(pipe));
+}
+
+void testATerminatedProcessKeepsNoPipe(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenAPipeAttachedTo(createdPid, STDOUT, PIPE_WRITE_END);
+
+	processManager_kill(createdPid);
+
+	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(createdPid, STDOUT));
+	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDOUT) == IO_CLOSED);
+}
+
+void testTheReaderGetsEndOfFileAfterTheOnlyWriterExits(CuTest *const cuTest) {
+	char received;
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenAPipeAttachedTo(SHELL_PID, STDIN, PIPE_READ_END);
+	processManager_attachPipe(createdPid, STDOUT, pipe, PIPE_WRITE_END);
+
+	runAndExit(createdPid);
+
+	CuAssertTrue(cuTest, pipe_read(pipe, &received, sizeof(received)) == PIPE_END_OF_FILE);
+	CuAssertIntEquals(cuTest, 0, blockerFakeBlockCalls());
+}
+
+void testKillingTheOnlyWriterWakesTheBlockedReader(CuTest *const cuTest) {
+	char received;
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenAPipeAttachedTo(SHELL_PID, STDIN, PIPE_READ_END);
+	processManager_attachPipe(createdPid, STDOUT, pipe, PIPE_WRITE_END);
+	blockerFakeOnBlock(firstChildIsKilled);
+
+	int64_t readResult = pipe_read(pipe, &received, sizeof(received));
+
+	CuAssertTrue(cuTest, readResult == PIPE_END_OF_FILE);
+	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
+	CuAssertTrue(cuTest, blockerFakeWokenProcess(0) == SHELL_PID);
+}
+
+inline void givenAPipe(void) {
+	pipe = pipeRegistry_createAnonymous(pipeRegistry);
+}
+
+inline void givenAPipeAttachedTo(Pid pid, uint64_t fd, PipeEnd end) {
+	givenAPipe();
+	processManager_attachPipe(pid, fd, pipe, end);
+}
+
+inline void whenThePipeIsAttachedTo(Pid pid, uint64_t fd) {
+	attachResult = processManager_attachPipe(pid, fd, pipe, PIPE_READ_END);
+}
+
+inline void thenTheAttachFailedWithoutOpeningThePipe(CuTest *const cuTest) {
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, attachResult);
+	CuAssertTrue(cuTest, pipe_isUnused(pipe));
+}
+
+bool wasReleased(PipeADT releasedPipe) {
+	return !pipeRegistry_attach(pipeRegistry, releasedPipe, PIPE_READ_END);
+}
+
 inline void thenItHasTheStandardDescriptors(CuTest *const cuTest, Pid pid) {
 	const FileDescriptorTable *descriptors = &processTable_find(pid)->fileDescriptors;
 	CuAssertTrue(cuTest, fileDescriptorTable_targetOf(descriptors, STDIN) == IO_KEYBOARD);
@@ -1106,8 +1451,10 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySize) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
+	blockerFakeReset(SHELL_PID);
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, memorySize);
-	processManager_init(memoryManager);
+	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
+	processManager_init(memoryManager, pipeRegistry);
 	scheduler_init(fakeIdle, SHELL_PID);
 	createdPid = INVALID_PID;
 	createdContext = NULL;

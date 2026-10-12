@@ -13,6 +13,7 @@
 #include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/PipeRegistryTestSupport.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define ANY_RSP 0x3000
@@ -216,7 +217,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
 	keyboardFakeReset(NO_TYPED_INPUT);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE));
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createPipeRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 }
 
