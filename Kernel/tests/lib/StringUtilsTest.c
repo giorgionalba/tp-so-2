@@ -12,6 +12,8 @@
 #define LONG_STRING "endless_loop_process"
 #define TRUNCATED_LONG_STRING "endless_loop_pr"
 #define EMPTY_STRING ""
+#define SAME_LENGTH_AS_SHORT_STRING "shall"
+#define PREFIX_OF_SHORT_STRING "she"
 #define ONLY_THE_TERMINATOR 1
 
 void testLengthOfAnEmptyStringIsZero(CuTest *const cuTest);
@@ -20,6 +22,10 @@ void testCopyOfAStringThatFits(CuTest *const cuTest);
 void testCopyOfALongStringIsTruncatedAndTerminated(CuTest *const cuTest);
 void testCopyWithRoomOnlyForTheTerminatorGivesAnEmptyString(CuTest *const cuTest);
 void testCopyWithNoCapacityWritesNothing(CuTest *const cuTest);
+void testEqualStringsAreEqual(CuTest *const cuTest);
+void testTwoEmptyStringsAreEqual(CuTest *const cuTest);
+void testStringsThatDifferInACharacterAreNotEqual(CuTest *const cuTest);
+void testAStringIsNotEqualToItsPrefix(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -29,7 +35,11 @@ static const Test StringUtilsTests[] = {
 	testCopyOfAStringThatFits,
 	testCopyOfALongStringIsTruncatedAndTerminated,
 	testCopyWithRoomOnlyForTheTerminatorGivesAnEmptyString,
-	testCopyWithNoCapacityWritesNothing};
+	testCopyWithNoCapacityWritesNothing,
+	testEqualStringsAreEqual,
+	testTwoEmptyStringsAreEqual,
+	testStringsThatDifferInACharacterAreNotEqual,
+	testAStringIsNotEqualToItsPrefix};
 static const size_t TestQuantity = sizeof(StringUtilsTests) / sizeof(StringUtilsTests[0]);
 
 static char destination[DESTINATION_CAPACITY];
@@ -100,4 +110,21 @@ inline void whenCopiedWithCapacity(const char *source, size_t capacity) {
 
 inline void thenTheDestinationIs(CuTest *const cuTest, const char *expected) {
 	CuAssertStrEquals(cuTest, expected, destination);
+}
+
+void testEqualStringsAreEqual(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, stringsAreEqual(SHORT_STRING, SHORT_STRING));
+}
+
+void testTwoEmptyStringsAreEqual(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, stringsAreEqual(EMPTY_STRING, EMPTY_STRING));
+}
+
+void testStringsThatDifferInACharacterAreNotEqual(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, !stringsAreEqual(SHORT_STRING, SAME_LENGTH_AS_SHORT_STRING));
+}
+
+void testAStringIsNotEqualToItsPrefix(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, !stringsAreEqual(SHORT_STRING, PREFIX_OF_SHORT_STRING));
+	CuAssertTrue(cuTest, !stringsAreEqual(PREFIX_OF_SHORT_STRING, SHORT_STRING));
 }

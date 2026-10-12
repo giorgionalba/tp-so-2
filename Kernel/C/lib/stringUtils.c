@@ -9,6 +9,13 @@ size_t stringLength(const char *string) {
 	return length;
 }
 
+bool stringsAreEqual(const char *first, const char *second) {
+	size_t index = 0;
+	while (first[index] != STRING_TERMINATOR && first[index] == second[index])
+		index++;
+	return first[index] == second[index];
+}
+
 void copyString(char *destination, const char *source, size_t capacity) {
 	if (capacity == 0)
 		return;
