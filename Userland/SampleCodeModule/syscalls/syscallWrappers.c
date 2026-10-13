@@ -76,6 +76,18 @@ uint64_t listProcesses(ProcessInfo *buffer, size_t capacity) {
     return int80(SYS_PROCESS_LIST, (uint64_t)buffer, capacity, 0, 0, 0);
 }
 
+int64_t createAnonymousPipe(int64_t descriptors[2]) {
+    return (int64_t)int80(SYS_PIPE, (uint64_t)descriptors, 0, 0, 0, 0);
+}
+
+int64_t openPipe(const char *name, PipeMode mode) {
+    return (int64_t)int80(SYS_PIPE_OPEN, (uint64_t)name, (uint64_t)mode, 0, 0, 0);
+}
+
+int64_t closeDescriptor(int64_t descriptor) {
+    return (int64_t)int80(SYS_CLOSE, (uint64_t)descriptor, 0, 0, 0, 0);
+}
+
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);

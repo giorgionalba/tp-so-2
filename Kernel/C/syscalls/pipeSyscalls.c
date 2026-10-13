@@ -1,0 +1,72 @@
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "process/processManager.h"
+#include "process/scheduler.h"
+#include "syscalls/pipeSyscalls.h"
+#include "syscalls/syscallDispatcher.h"
+
+#define SYSCALL_SUCCESS 0
+
+static uint64_t sysPipe(const SyscallArgs *args);
+static uint64_t sysPipeOpen(const SyscallArgs *args);
+static uint64_t sysClose(const SyscallArgs *args);
+
+static PipeRegistryADT registry;
+
+void registerPipeSyscalls(PipeRegistryADT pipeRegistry) {
+	registry = pipeRegistry;
+	registerSyscall(SYS_PIPE, sysPipe);
+	registerSyscall(SYS_PIPE_OPEN, sysPipeOpen);
+	registerSyscall(SYS_CLOSE, sysClose);
+}
+
+static bool isAValidMode(uint64_t mode) {
+	return mode == PIPE_MODE_READ || mode == PIPE_MODE_WRITE;
+}
+
+static PipeEnd pipeEndOf(uint64_t mode) {
+	return mode == PIPE_MODE_READ ? PIPE_READ_END : PIPE_WRITE_END;
+}
+
+static uint64_t sysPipe(const SyscallArgs *args) {
+	int64_t *descriptors = (int64_t *) args->first;
+	if (descriptors == 0)
+		return SYSCALL_ERROR;
+
+	Pid pid = scheduler_getCurrentPid();
+	PipeADT pipe = pipeRegistry_createAnonymous(registry);
+	int64_t readDescriptor = processManager_openPipe(pid, pipe, PIPE_READ_END, true);
+	if (readDescriptor < 0) {
+		pipeRegistry_releaseIfUnused(registry, pipe);
+		return SYSCALL_ERROR;
+	}
+
+	int64_t writeDescriptor = processManager_openPipe(pid, pipe, PIPE_WRITE_END, true);
+	if (writeDescriptor < 0) {
+		processManager_closeDescriptor(pid, (uint64_t) readDescriptor);
+		return SYSCALL_ERROR;
+	}
+
+	descriptors[0] = readDescriptor;
+	descriptors[1] = writeDescriptor;
+	return SYSCALL_SUCCESS;
+}
+
+static uint64_t sysPipeOpen(const SyscallArgs *args) {
+	const char *name = (const char *) args->first;
+	if (name == 0 || !isAValidMode(args->second))
+		return SYSCALL_ERROR;
+
+	PipeADT pipe = pipeRegistry_lookup(registry, name);
+	int64_t descriptor = processManager_openPipe(scheduler_getCurrentPid(), pipe, pipeEndOf(args->second), false);
+	if (descriptor < 0) {
+		pipeRegistry_releaseIfUnused(registry, pipe);
+		return SYSCALL_ERROR;
+	}
+	return (uint64_t) descriptor;
+}
+
+static uint64_t sysClose(const SyscallArgs *args) {
+	return processManager_closeDescriptor(scheduler_getCurrentPid(), args->first) == 0 ? SYSCALL_SUCCESS : SYSCALL_ERROR;
+}
