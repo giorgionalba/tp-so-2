@@ -64,13 +64,21 @@ void * initializeKernelBinary()
 	return getStackBase();
 }
 
-static void blockTheCurrentReader(void) {
+static void blockTheCurrentProcess(void) {
 	scheduler_block(scheduler_getCurrentPid());
 	forceContextSwitch();
 }
 
-static void wakeTheReader(int64_t reader) {
-	scheduler_unblock(reader);
+static void wakeTheProcess(int64_t process) {
+	scheduler_unblock(process);
+}
+
+static Blocker schedulerBlocker(void) {
+	return (Blocker){
+		.currentProcess = scheduler_getCurrentPid,
+		.blockCurrentProcess = blockTheCurrentProcess,
+		.wakeProcess = wakeTheProcess,
+		.isBlocked = scheduler_isBlocked};
 }
 
 static void interruptTheForeground(void) {
@@ -83,14 +91,11 @@ int main()
 	uint8_t *managedMemory = (uint8_t *)heapStartAddress + MEMORY_MANAGER_STATE_SIZE;
 	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
 
-	initializeSyscalls(kernelMemoryManager);
-	processManager_init(kernelMemoryManager);
+	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
+	initializeSyscalls(kernelMemoryManager, pipeRegistry);
+	processManager_init(kernelMemoryManager, pipeRegistry);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
-	keyboardInput_init((KeyboardBlocker){
-		.currentReader = scheduler_getCurrentPid,
-		.blockCurrentReader = blockTheCurrentReader,
-		.wakeReader = wakeTheReader,
-		.isBlocked = scheduler_isBlocked}, createQueue(kernelMemoryManager));
+	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));
 	keyboard_setInterruptHandler(interruptTheForeground);
 	load_idt();
 

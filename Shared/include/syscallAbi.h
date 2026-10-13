@@ -20,6 +20,9 @@ typedef enum {
 	SYS_YIELD,
 	SYS_WAIT,
 	SYS_PROCESS_LIST,
+	SYS_PIPE,
+	SYS_PIPE_OPEN,
+	SYS_CLOSE,
 	SYS_COUNT
 } Syscall;
 
@@ -28,5 +31,10 @@ typedef enum {
 	STDOUT,
 	STDERR
 } FileDescriptor;
+
+typedef enum {
+	PIPE_MODE_READ,
+	PIPE_MODE_WRITE
+} PipeMode;
 
 #endif

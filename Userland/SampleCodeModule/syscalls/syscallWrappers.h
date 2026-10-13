@@ -28,6 +28,9 @@ int64_t  unblockProcess(int64_t pid);
 void     yieldCpu(void);
 int64_t  waitForProcess(int64_t pid, int64_t *exitCode);
 uint64_t listProcesses(ProcessInfo *buffer, size_t capacity);
+int64_t  createAnonymousPipe(int64_t descriptors[2]);
+int64_t  openPipe(const char *name, PipeMode mode);
+int64_t  closeDescriptor(int64_t descriptor);
 
 void printString(const char *str);
 void printUint64(uint64_t n);

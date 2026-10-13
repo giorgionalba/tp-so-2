@@ -8,7 +8,7 @@ static volatile char buffer[KEYBOARD_BUFFER_CAPACITY];
 static volatile uint64_t readIndex;
 static volatile uint64_t writeIndex;
 static QueueADT waitingReaders;
-static KeyboardBlocker blocker;
+static Blocker blocker;
 
 static bool isEmpty(void) {
 	return readIndex == writeIndex;
@@ -40,17 +40,17 @@ static void wakeTheFirstBlockedReader(void) {
 	while (!isQueueEmpty(waitingReaders)) {
 		int64_t reader = asReader(dequeue(waitingReaders));
 		if (blocker.isBlocked(reader)) {
-			blocker.wakeReader(reader);
+			blocker.wakeProcess(reader);
 			return;
 		}
 	}
 }
 
 static bool blockUntilAKeyArrives(void) {
-	void *reader = asQueueElement(blocker.currentReader());
+	void *reader = asQueueElement(blocker.currentProcess());
 	if (!enqueue(waitingReaders, reader))
 		return false;
-	blocker.blockCurrentReader();
+	blocker.blockCurrentProcess();
 	removeFromQueue(waitingReaders, reader);
 	return true;
 }
@@ -63,7 +63,7 @@ static bool waitForAKey(void) {
 	return true;
 }
 
-void keyboardInput_init(KeyboardBlocker newBlocker, QueueADT newWaitingReaders) {
+void keyboardInput_init(Blocker newBlocker, QueueADT newWaitingReaders) {
 	blocker = newBlocker;
 	waitingReaders = newWaitingReaders;
 	readIndex = 0;

@@ -13,6 +13,7 @@
 #include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/PipeRegistryTestSupport.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define ANY_RSP 0x3000
@@ -216,16 +217,16 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
 	keyboardFakeReset(NO_TYPED_INPUT);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE));
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createPipeRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 }
 
 inline void givenASiblingCreated(void) {
-	siblingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
+	siblingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenAChildRunning(bool foreground) {
-	failingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground);
+	failingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != failingPid)
 		scheduler_yield(ANY_RSP);
 	contextSwitchFakeReset();

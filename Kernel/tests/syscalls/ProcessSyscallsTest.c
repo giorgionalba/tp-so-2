@@ -9,6 +9,7 @@
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/PipeRegistryTestSupport.h"
 #include "syscalls/ProcessSyscallsTest.h"
 #include "syscalls/processSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
@@ -404,13 +405,13 @@ void testProcessListSyscallDoesNotExceedTheCapacity(CuTest *const cuTest) {
 inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE));
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createPipeRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerProcessSyscalls();
 }
 
 inline Pid givenACreatedProcess(void) {
-	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND);
+	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenTheRunningProcessIs(Pid pid) {

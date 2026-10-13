@@ -43,10 +43,10 @@ static QueueADT createWaitingReadersOverFreshMemory(void) {
 }
 
 void keyboardFakeReset(const char *typedInput) {
-	keyboardInput_init((KeyboardBlocker){
-		.currentReader = fakeCurrentReader,
-		.blockCurrentReader = fakeBlockCurrentReader,
-		.wakeReader = fakeWakeReader,
+	keyboardInput_init((Blocker){
+		.currentProcess = fakeCurrentReader,
+		.blockCurrentProcess = fakeBlockCurrentReader,
+		.wakeProcess = fakeWakeReader,
 		.isBlocked = fakeIsBlocked}, createWaitingReadersOverFreshMemory());
 
 	for (; *typedInput != '\0'; typedInput++)

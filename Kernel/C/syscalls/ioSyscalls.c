@@ -53,22 +53,42 @@ static uint64_t writeToScreen(const char *buffer, uint64_t count) {
 	return count;
 }
 
+static PipeADT currentProcessPipeOf(uint64_t fd) {
+	return processManager_pipeOf(scheduler_getCurrentPid(), fd);
+}
+
+static uint64_t asSyscallResult(int64_t pipeResult) {
+	return pipeResult == PIPE_ERROR ? SYSCALL_ERROR : (uint64_t) pipeResult;
+}
+
 static uint64_t sysRead(const SyscallArgs *args) {
 	char *buffer = (char *) args->second;
-
-	if (buffer == 0 || currentProcessTargetOf(args->first) != IO_KEYBOARD)
+	if (buffer == 0)
 		return SYSCALL_ERROR;
 
-	return readFromKeyboard(buffer, args->third);
+	switch (currentProcessTargetOf(args->first)) {
+		case IO_KEYBOARD:
+			return readFromKeyboard(buffer, args->third);
+		case IO_PIPE_READ_END:
+			return asSyscallResult(pipe_read(currentProcessPipeOf(args->first), buffer, args->third));
+		default:
+			return SYSCALL_ERROR;
+	}
 }
 
 static uint64_t sysWrite(const SyscallArgs *args) {
 	const char *buffer = (const char *) args->second;
-
-	if (buffer == 0 || currentProcessTargetOf(args->first) != IO_SCREEN)
+	if (buffer == 0)
 		return SYSCALL_ERROR;
 
-	return writeToScreen(buffer, args->third);
+	switch (currentProcessTargetOf(args->first)) {
+		case IO_SCREEN:
+			return writeToScreen(buffer, args->third);
+		case IO_PIPE_WRITE_END:
+			return asSyscallResult(pipe_write(currentProcessPipeOf(args->first), buffer, args->third));
+		default:
+			return SYSCALL_ERROR;
+	}
 }
 
 static uint64_t sysClear(const SyscallArgs *args) {
