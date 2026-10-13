@@ -21,12 +21,14 @@ PipeRegistryADT createPipeRegistry(MemoryManagerADT memoryManager, Blocker block
 
 void destroyPipeRegistry(PipeRegistryADT registry);
 
-PipeADT pipeRegistry_open(PipeRegistryADT registry, const char *name, PipeEnd end);
+PipeADT pipeRegistry_lookup(PipeRegistryADT registry, const char *name);
 
 PipeADT pipeRegistry_createAnonymous(PipeRegistryADT registry);
 
 bool pipeRegistry_attach(PipeRegistryADT registry, PipeADT pipe, PipeEnd end);
 
 void pipeRegistry_close(PipeRegistryADT registry, PipeADT pipe, PipeEnd end);
+
+void pipeRegistry_releaseIfUnused(PipeRegistryADT registry, PipeADT pipe);
 
 #endif

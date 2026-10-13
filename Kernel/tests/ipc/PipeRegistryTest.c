@@ -47,6 +47,12 @@ void testAttachingToANullPipeFails(CuTest *const cuTest);
 void testCreateRegistryFailsWhenMemoryIsExhausted(CuTest *const cuTest);
 void testDestroyRegistryReturnsAllItsMemory(CuTest *const cuTest);
 void testDestroyNullRegistryChangesNothing(CuTest *const cuTest);
+void testLookingUpANameDoesNotOpenAnyEnd(CuTest *const cuTest);
+void testLookingUpANameTwiceGivesTheSamePipe(CuTest *const cuTest);
+void testReleasingAPipeWithoutEndsFreesItsEntry(CuTest *const cuTest);
+void testReleasingAPipeWithAnOpenEndKeepsIt(CuTest *const cuTest);
+void testReleasingAPipeTheRegistryDoesNotKnowChangesNothing(CuTest *const cuTest);
+void testReleasingNoPipeChangesNothing(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -81,7 +87,13 @@ static const Test PipeRegistryTests[] = {
 	testAttachingToANullPipeFails,
 	testCreateRegistryFailsWhenMemoryIsExhausted,
 	testDestroyRegistryReturnsAllItsMemory,
-	testDestroyNullRegistryChangesNothing};
+	testDestroyNullRegistryChangesNothing,
+	testLookingUpANameDoesNotOpenAnyEnd,
+	testLookingUpANameTwiceGivesTheSamePipe,
+	testReleasingAPipeWithoutEndsFreesItsEntry,
+	testReleasingAPipeWithAnOpenEndKeepsIt,
+	testReleasingAPipeTheRegistryDoesNotKnowChangesNothing,
+	testReleasingNoPipeChangesNothing};
 static const size_t TestQuantity = sizeof(PipeRegistryTests) / sizeof(PipeRegistryTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -101,12 +113,18 @@ static void givenThereIsNoMemory(void) {
 		;
 }
 
+static PipeADT openEnd(const char *name, PipeEnd end) {
+	PipeADT pipe = pipeRegistry_lookup(registry, name);
+	pipeRegistry_attach(registry, pipe, end);
+	return pipe;
+}
+
 static void givenTheRegistryIsFullOfNamedPipes(void) {
 	char name[PIPE_NAME_CAPACITY];
 	for (int i = 0; i < MAX_PIPES; i++) {
 		name[0] = (char) ('a' + i);
 		name[1] = '\0';
-		pipeRegistry_open(registry, name, PIPE_WRITE_END);
+		openEnd(name, PIPE_WRITE_END);
 	}
 }
 
@@ -116,11 +134,11 @@ static void givenTheRegistryIsFullOfAnonymousPipes(void) {
 }
 
 static PipeADT openForWriting(const char *name) {
-	return pipeRegistry_open(registry, name, PIPE_WRITE_END);
+	return openEnd(name, PIPE_WRITE_END);
 }
 
 static PipeADT openForReading(const char *name) {
-	return pipeRegistry_open(registry, name, PIPE_READ_END);
+	return openEnd(name, PIPE_READ_END);
 }
 
 CuSuite *getPipeRegistryTestSuite(void) {
@@ -418,4 +436,57 @@ void testDestroyNullRegistryChangesNothing(CuTest *const cuTest) {
 	destroyPipeRegistry(NULL);
 
 	CuAssertTrue(cuTest, true);
+}
+
+void testLookingUpANameDoesNotOpenAnyEnd(CuTest *const cuTest) {
+	givenARegistry(cuTest);
+
+	PipeADT pipe = pipeRegistry_lookup(registry, PIPE_NAME);
+
+	CuAssertPtrNotNull(cuTest, pipe);
+	CuAssertTrue(cuTest, pipe_isUnused(pipe));
+}
+
+void testLookingUpANameTwiceGivesTheSamePipe(CuTest *const cuTest) {
+	givenARegistry(cuTest);
+
+	PipeADT first = pipeRegistry_lookup(registry, PIPE_NAME);
+	PipeADT second = pipeRegistry_lookup(registry, PIPE_NAME);
+
+	CuAssertPtrEquals(cuTest, first, second);
+}
+
+void testReleasingAPipeWithoutEndsFreesItsEntry(CuTest *const cuTest) {
+	givenARegistry(cuTest);
+	PipeADT pipe = pipeRegistry_lookup(registry, PIPE_NAME);
+
+	pipeRegistry_releaseIfUnused(registry, pipe);
+
+	CuAssertTrue(cuTest, !pipeRegistry_attach(registry, pipe, PIPE_READ_END));
+}
+
+void testReleasingAPipeWithAnOpenEndKeepsIt(CuTest *const cuTest) {
+	givenARegistry(cuTest);
+	PipeADT pipe = openForWriting(PIPE_NAME);
+
+	pipeRegistry_releaseIfUnused(registry, pipe);
+
+	CuAssertTrue(cuTest, pipeRegistry_attach(registry, pipe, PIPE_READ_END));
+}
+
+void testReleasingAPipeTheRegistryDoesNotKnowChangesNothing(CuTest *const cuTest) {
+	givenARegistry(cuTest);
+	PipeADT foreign = createPipe(memoryManager, blockerFake());
+
+	pipeRegistry_releaseIfUnused(registry, foreign);
+
+	CuAssertTrue(cuTest, pipe_isUnused(foreign));
+}
+
+void testReleasingNoPipeChangesNothing(CuTest *const cuTest) {
+	givenARegistry(cuTest);
+
+	pipeRegistry_releaseIfUnused(registry, NULL);
+
+	CuAssertPtrNotNull(cuTest, openForWriting(PIPE_NAME));
 }

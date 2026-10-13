@@ -104,18 +104,14 @@ void destroyPipeRegistry(PipeRegistryADT registry) {
 	freeMemory(registry->memoryManager, registry);
 }
 
-PipeADT pipeRegistry_open(PipeRegistryADT registry, const char *name, PipeEnd end) {
+PipeADT pipeRegistry_lookup(PipeRegistryADT registry, const char *name) {
 	if (!isValidName(name))
 		return NULL;
 
 	Entry *entry = findByName(registry, name);
 	if (entry == NULL)
 		entry = createEntry(registry, name);
-	if (entry == NULL)
-		return NULL;
-
-	attachEnd(entry->pipe, end);
-	return entry->pipe;
+	return entry == NULL ? NULL : entry->pipe;
 }
 
 PipeADT pipeRegistry_createAnonymous(PipeRegistryADT registry) {
@@ -138,5 +134,11 @@ void pipeRegistry_close(PipeRegistryADT registry, PipeADT pipe, PipeEnd end) {
 
 	detachEnd(pipe, end);
 	if (pipe_isUnused(pipe))
+		releaseEntry(entry);
+}
+
+void pipeRegistry_releaseIfUnused(PipeRegistryADT registry, PipeADT pipe) {
+	Entry *entry = pipe == NULL ? NULL : findByPipe(registry, pipe);
+	if (entry != NULL && pipe_isUnused(pipe))
 		releaseEntry(entry);
 }
