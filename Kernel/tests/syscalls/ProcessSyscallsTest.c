@@ -411,7 +411,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 }
 
 inline Pid givenACreatedProcess(void) {
-	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND);
+	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenTheRunningProcessIs(Pid pid) {

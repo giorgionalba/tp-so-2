@@ -222,11 +222,11 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 }
 
 inline void givenASiblingCreated(void) {
-	siblingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND);
+	siblingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenAChildRunning(bool foreground) {
-	failingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground);
+	failingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != failingPid)
 		scheduler_yield(ANY_RSP);
 	contextSwitchFakeReset();

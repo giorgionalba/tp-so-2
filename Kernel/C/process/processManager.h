@@ -13,7 +13,7 @@
 
 void processManager_init(MemoryManagerADT memoryManager, PipeRegistryADT pipeRegistry);
 
-Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground);
+Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground, uint64_t stdinFd, uint64_t stdoutFd);
 
 int processManager_wait(Pid childPid, int64_t *exitCode);
 
@@ -35,6 +35,8 @@ IoTarget processManager_ioTargetOf(Pid pid, uint64_t fd);
 
 PipeADT processManager_pipeOf(Pid pid, uint64_t fd);
 
-int processManager_attachPipe(Pid pid, uint64_t fd, PipeADT pipe, PipeEnd end);
+int64_t processManager_openPipe(Pid pid, PipeADT pipe, PipeEnd end, bool closeOnSpawn);
+
+int processManager_closeDescriptor(Pid pid, uint64_t fd);
 
 #endif

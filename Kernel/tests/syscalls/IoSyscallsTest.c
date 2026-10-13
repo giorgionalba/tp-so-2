@@ -9,6 +9,7 @@
 #include "support/ContextSwitchFake.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
+#include "support/DescriptorTestSupport.h"
 #include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
@@ -188,7 +189,7 @@ void testBackgroundChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 
 void testShellReadsEndOfFileWhileAChildHoldsTheForeground(CuTest *const cuTest) {
 	givenAStartedSystemWithTypedInput(cuTest);
-	processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND);
+	processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND, STDIN, STDOUT);
 
 	whenTheRunningProcessReads(STDIN);
 
@@ -446,7 +447,7 @@ void testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen(CuTest *const cuTes
 	givenAStartedSystemWithTypedInput(cuTest);
 	givenTheRunningProcessHasAPipeOn(STDOUT, PIPE_WRITE_END);
 	Pid reader = givenAChildRunning(BACKGROUND);
-	processManager_attachPipe(reader, STDIN, pipe, PIPE_READ_END);
+	attachPipeToDescriptor(pipeRegistry, reader, STDIN, pipe, PIPE_READ_END);
 	blockerFakeOnBlock(someoneWritesACharacterToThePipe);
 
 	whenTheRunningProcessReads(STDIN);
@@ -457,12 +458,12 @@ void testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen(CuTest *const cuTes
 
 inline void givenTheRunningProcessHasAPipeOn(uint64_t fd, PipeEnd end) {
 	pipe = pipeRegistry_createAnonymous(pipeRegistry);
-	processManager_attachPipe(scheduler_getCurrentPid(), fd, pipe, end);
+	attachPipeToDescriptor(pipeRegistry, scheduler_getCurrentPid(), fd, pipe, end);
 }
 
 inline void givenTheRunningProcessHasBothEndsOfAPipe(void) {
 	givenTheRunningProcessHasAPipeOn(STDIN, PIPE_READ_END);
-	processManager_attachPipe(scheduler_getCurrentPid(), STDOUT, pipe, PIPE_WRITE_END);
+	attachPipeToDescriptor(pipeRegistry, scheduler_getCurrentPid(), STDOUT, pipe, PIPE_WRITE_END);
 }
 
 inline void givenThePipeHoldsACharacter(void) {
@@ -498,7 +499,7 @@ inline void givenAStartedSystemWithInput(CuTest *const cuTest, const char *typed
 }
 
 inline Pid givenAChildRunning(bool foreground) {
-	Pid pid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground);
+	Pid pid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != pid)
 		scheduler_yield(ANY_RSP);
 	return pid;
