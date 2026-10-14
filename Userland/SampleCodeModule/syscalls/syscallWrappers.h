@@ -21,6 +21,7 @@ void     setFontColor(uint32_t color);
 uint64_t getMemoryInfo(MemoryInfo *info);
 int64_t  getPid(void);
 int64_t  createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground);
+int64_t  createProcessFrom(const ProcessRequest *request);
 int64_t  killProcess(int64_t pid);
 int64_t  setProcessPriority(int64_t pid, uint64_t priority);
 int64_t  blockProcess(int64_t pid);

@@ -8,6 +8,7 @@
 #include "support/ContextSwitchFake.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
+#include "support/DescriptorTestSupport.h"
 #include "support/MemoryManagerTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
 #include "syscalls/ProcessSyscallsTest.h"
@@ -29,6 +30,8 @@
 #define LISTING_CAPACITY 4
 #define FOREGROUND true
 #define BACKGROUND false
+#define PIPE_FD 3
+#define OUT_OF_RANGE_FD MAX_FILE_DESCRIPTORS
 
 void testGetPidReturnsTheShellPidForTheShell(CuTest *const cuTest);
 void testGetPidReturnsThePidOfTheRunningProcess(CuTest *const cuTest);
@@ -37,6 +40,10 @@ void testCreateProcessSyscallKeepsTheNameAndArguments(CuTest *const cuTest);
 void testCreateProcessSyscallWithoutMainReturnsError(CuTest *const cuTest);
 void testCreateProcessSyscallInForegroundTakesTheForeground(CuTest *const cuTest);
 void testCreateProcessSyscallInBackgroundLeavesTheShellInTheForeground(CuTest *const cuTest);
+void testCreateProcessSyscallRedirectsTheStandardInput(CuTest *const cuTest);
+void testCreateProcessSyscallRedirectsTheStandardOutput(CuTest *const cuTest);
+void testCreateProcessSyscallWithoutRequestReturnsError(CuTest *const cuTest);
+void testCreateProcessSyscallWithAnOutOfRangeDescriptorReturnsError(CuTest *const cuTest);
 void testExitSyscallTerminatesTheCaller(CuTest *const cuTest);
 void testKillSyscallTerminatesTheTarget(CuTest *const cuTest);
 void testKillSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
@@ -70,6 +77,10 @@ static const Test ProcessSyscallsTests[] = {
 	testCreateProcessSyscallWithoutMainReturnsError,
 	testCreateProcessSyscallInForegroundTakesTheForeground,
 	testCreateProcessSyscallInBackgroundLeavesTheShellInTheForeground,
+	testCreateProcessSyscallRedirectsTheStandardInput,
+	testCreateProcessSyscallRedirectsTheStandardOutput,
+	testCreateProcessSyscallWithoutRequestReturnsError,
+	testCreateProcessSyscallWithAnOutOfRangeDescriptorReturnsError,
 	testExitSyscallTerminatesTheCaller,
 	testKillSyscallTerminatesTheTarget,
 	testKillSyscallOfAnUnknownPidReturnsError,
@@ -100,6 +111,7 @@ static char *arguments[] = {firstArgument, secondArgument, NULL};
 static uint64_t result;
 static int64_t exitCode;
 static ProcessInfo listing[LISTING_CAPACITY];
+static PipeRegistryADT pipeRegistry;
 
 static void fakeIdle(void) {
 }
@@ -111,8 +123,11 @@ static int64_t fakeMain(uint64_t argc, char *argv[]) {
 static inline void givenAStartedSystem(CuTest *const cuTest);
 static inline Pid givenACreatedProcess(void);
 static inline void givenTheRunningProcessIs(Pid pid);
+static inline ProcessRequest givenARequest(bool foreground);
+static inline PipeADT givenAPipeInTheShellAt(uint64_t fd, PipeEnd end);
 
 static inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first, uint64_t second);
+static inline void whenTheProcessIsRequested(const ProcessRequest *request);
 
 static inline void thenTheResultIsAnError(CuTest *const cuTest);
 static inline void thenTheResultIsSuccess(CuTest *const cuTest);
@@ -146,8 +161,9 @@ void testGetPidReturnsThePidOfTheRunningProcess(CuTest *const cuTest) {
 
 void testCreateProcessSyscallReturnsTheNewPid(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	ProcessRequest request = givenARequest(BACKGROUND);
 
-	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, (uint64_t) fakeMain, TWO_ARGUMENTS, (uint64_t) arguments, 0);
+	whenTheProcessIsRequested(&request);
 
 	CuAssertTrue(cuTest, result == FIRST_CREATED_PID);
 	CuAssertPtrNotNull(cuTest, processTable_find(FIRST_CREATED_PID));
@@ -155,8 +171,9 @@ void testCreateProcessSyscallReturnsTheNewPid(CuTest *const cuTest) {
 
 void testCreateProcessSyscallKeepsTheNameAndArguments(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	ProcessRequest request = givenARequest(BACKGROUND);
 
-	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, (uint64_t) fakeMain, TWO_ARGUMENTS, (uint64_t) arguments, 0);
+	whenTheProcessIsRequested(&request);
 
 	ProcessControlBlock *process = processTable_find((Pid) result);
 	CuAssertStrEquals(cuTest, PROCESS_NAME, process->name);
@@ -167,16 +184,19 @@ void testCreateProcessSyscallKeepsTheNameAndArguments(CuTest *const cuTest) {
 
 void testCreateProcessSyscallWithoutMainReturnsError(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	ProcessRequest request = givenARequest(BACKGROUND);
+	request.main = NULL;
 
-	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, 0, TWO_ARGUMENTS, (uint64_t) arguments, 0);
+	whenTheProcessIsRequested(&request);
 
 	thenTheResultIsAnError(cuTest);
 }
 
 void testCreateProcessSyscallInForegroundTakesTheForeground(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	ProcessRequest request = givenARequest(FOREGROUND);
 
-	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, (uint64_t) fakeMain, TWO_ARGUMENTS, (uint64_t) arguments, FOREGROUND);
+	whenTheProcessIsRequested(&request);
 
 	CuAssertTrue(cuTest, processManager_isForeground((Pid) result));
 	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
@@ -184,11 +204,58 @@ void testCreateProcessSyscallInForegroundTakesTheForeground(CuTest *const cuTest
 
 void testCreateProcessSyscallInBackgroundLeavesTheShellInTheForeground(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	ProcessRequest request = givenARequest(BACKGROUND);
 
-	result = syscallDispatcher(SYS_CREATE_PROCESS, (uint64_t) PROCESS_NAME, (uint64_t) fakeMain, TWO_ARGUMENTS, (uint64_t) arguments, BACKGROUND);
+	whenTheProcessIsRequested(&request);
 
 	CuAssertTrue(cuTest, !processManager_isForeground((Pid) result));
 	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testCreateProcessSyscallRedirectsTheStandardInput(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	PipeADT pipe = givenAPipeInTheShellAt(PIPE_FD, PIPE_READ_END);
+	ProcessRequest request = givenARequest(BACKGROUND);
+	request.stdinFd = PIPE_FD;
+
+	whenTheProcessIsRequested(&request);
+
+	CuAssertIntEquals(cuTest, IO_PIPE_READ_END, processManager_ioTargetOf((Pid) result, STDIN));
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf((Pid) result, STDIN));
+	CuAssertIntEquals(cuTest, IO_SCREEN, processManager_ioTargetOf((Pid) result, STDOUT));
+}
+
+void testCreateProcessSyscallRedirectsTheStandardOutput(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	PipeADT pipe = givenAPipeInTheShellAt(PIPE_FD, PIPE_WRITE_END);
+	ProcessRequest request = givenARequest(BACKGROUND);
+	request.stdoutFd = PIPE_FD;
+
+	whenTheProcessIsRequested(&request);
+
+	CuAssertIntEquals(cuTest, IO_PIPE_WRITE_END, processManager_ioTargetOf((Pid) result, STDOUT));
+	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf((Pid) result, STDOUT));
+	CuAssertIntEquals(cuTest, IO_KEYBOARD, processManager_ioTargetOf((Pid) result, STDIN));
+}
+
+void testCreateProcessSyscallWithoutRequestReturnsError(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenTheProcessIsRequested(NULL);
+
+	thenTheResultIsAnError(cuTest);
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(FIRST_CREATED_PID));
+}
+
+void testCreateProcessSyscallWithAnOutOfRangeDescriptorReturnsError(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	ProcessRequest request = givenARequest(BACKGROUND);
+	request.stdinFd = OUT_OF_RANGE_FD;
+
+	whenTheProcessIsRequested(&request);
+
+	thenTheResultIsAnError(cuTest);
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(FIRST_CREATED_PID));
 }
 
 void testExitSyscallTerminatesTheCaller(CuTest *const cuTest) {
@@ -405,7 +472,8 @@ void testProcessListSyscallDoesNotExceedTheCapacity(CuTest *const cuTest) {
 inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createPipeRegistryOverFreshMemory(cuTest));
+	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), pipeRegistry);
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerProcessSyscalls();
 }
@@ -419,8 +487,30 @@ inline void givenTheRunningProcessIs(Pid pid) {
 		scheduler_yield(ANY_RSP);
 }
 
+inline ProcessRequest givenARequest(bool foreground) {
+	return (ProcessRequest){
+		.name = PROCESS_NAME,
+		.main = fakeMain,
+		.argc = TWO_ARGUMENTS,
+		.argv = arguments,
+		.foreground = foreground,
+		.stdinFd = STDIN,
+		.stdoutFd = STDOUT,
+	};
+}
+
+inline PipeADT givenAPipeInTheShellAt(uint64_t fd, PipeEnd end) {
+	PipeADT pipe = pipeRegistry_createAnonymous(pipeRegistry);
+	attachPipeToDescriptor(pipeRegistry, SHELL_PID, fd, pipe, end);
+	return pipe;
+}
+
 inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first, uint64_t second) {
 	result = syscallDispatcher(number, first, second, 0, 0, 0);
+}
+
+inline void whenTheProcessIsRequested(const ProcessRequest *request) {
+	whenTheSyscallIsDispatched(SYS_CREATE_PROCESS, (uint64_t) request, NO_ARGUMENT);
 }
 
 inline void thenTheResultIsAnError(CuTest *const cuTest) {

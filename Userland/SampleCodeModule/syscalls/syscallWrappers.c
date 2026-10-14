@@ -45,7 +45,20 @@ int64_t getPid(void) {
 }
 
 int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground) {
-    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)name, (uint64_t)main, argc, (uint64_t)argv, (uint64_t)foreground);
+    ProcessRequest request = {
+        .name = name,
+        .main = main,
+        .argc = argc,
+        .argv = argv,
+        .foreground = foreground,
+        .stdinFd = STDIN,
+        .stdoutFd = STDOUT,
+    };
+    return createProcessFrom(&request);
+}
+
+int64_t createProcessFrom(const ProcessRequest *request) {
+    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)request, 0, 0, 0, 0);
 }
 
 int64_t killProcess(int64_t pid) {
