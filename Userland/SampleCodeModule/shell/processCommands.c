@@ -7,7 +7,9 @@
 #include "syscalls/syscallWrappers.h"
 
 #define MAX_LISTED_PROCESSES 64
-#define MAX_ARGUMENTS 8
+#define KILL_ARGUMENTS 1
+#define NICE_ARGUMENTS 2
+#define BLOCK_ARGUMENTS 1
 #define NO_PARENT_MARK "-"
 #define HEX_PREFIX "0x"
 #define HEX64_DIGITS 16
@@ -23,22 +25,8 @@ static const char *const stateNames[] = {"FREE", "NEW", "READY", "RUNNING", "BLO
 
 static ProcessInfo listing[MAX_LISTED_PROCESSES];
 
-static int splitArguments(char *line, char *argv[], int capacity) {
-    int count = 0;
-
-    while (count < capacity) {
-        while (*line == ' ' || *line == '\t')
-            line++;
-        if (*line == '\0')
-            break;
-
-        argv[count++] = line;
-        while (*line != '\0' && *line != ' ' && *line != '\t')
-            line++;
-        if (*line != '\0')
-            *line++ = '\0';
-    }
-    return count;
+static bool hasArguments(const Command *command, int required) {
+    return command->argc >= required;
 }
 
 static size_t decimalDigits(uint64_t number) {
@@ -126,47 +114,38 @@ void shell_printProcesses(void) {
         printProcess(&listing[i]);
 }
 
-void shell_killProcess(char *args) {
-    char *argv[1];
-
-    if (splitArguments(args, argv, 1) != 1)
+void shell_killProcess(const Command *command) {
+    if (!hasArguments(command, KILL_ARGUMENTS))
         printString("kill: usage: kill <pid>\n");
-    else if (killProcess(strToUint64(argv[0])) < 0)
+    else if (killProcess(strToUint64(command->argv[0])) < 0)
         printString("kill: could not kill that process\n");
 }
 
-void shell_changePriority(char *args) {
-    char *argv[2];
-
-    if (splitArguments(args, argv, 2) != 2)
+void shell_changePriority(const Command *command) {
+    if (!hasArguments(command, NICE_ARGUMENTS))
         printString("nice: usage: nice <pid> <priority>\n");
-    else if (setProcessPriority(strToUint64(argv[0]), strToUint64(argv[1])) < 0)
+    else if (setProcessPriority(strToUint64(command->argv[0]), strToUint64(command->argv[1])) < 0)
         printString("nice: could not change the priority\n");
 }
 
-void shell_toggleBlockedProcess(char *args) {
-    char *argv[1];
-
-    if (splitArguments(args, argv, 1) != 1) {
+void shell_toggleBlockedProcess(const Command *command) {
+    if (!hasArguments(command, BLOCK_ARGUMENTS)) {
         printString("block: usage: block <pid>\n");
         return;
     }
 
-    int64_t pid = strToUint64(argv[0]);
+    int64_t pid = strToUint64(command->argv[0]);
     int64_t result = isBlocked(pid) ? unblockProcess(pid) : blockProcess(pid);
     if (result < 0)
         printString("block: could not change that process\n");
 }
 
-bool shell_launchProgram(const char *command, char *args, bool inBackground) {
-    ProcessMain main = findProgram(command);
+bool shell_launchProgram(Command *command, bool inBackground) {
+    ProcessMain main = findProgram(command->name);
     if (main == NULL)
         return false;
 
-    char *argv[MAX_ARGUMENTS];
-    int argc = splitArguments(args, argv, MAX_ARGUMENTS);
-
-    int64_t pid = createProcess(command, main, (uint64_t)argc, argv, !inBackground);
+    int64_t pid = createProcess(command->name, main, (uint64_t)command->argc, command->argv, !inBackground);
     if (pid < 0)
         printString("could not create the process\n");
     else if (inBackground)

@@ -3,7 +3,6 @@
 #include "shell/shell.h"
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
-#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -43,38 +42,28 @@ static CommandCode getCommandCode(const char *command) {
 }
 
 void executeCommand(char *line) {
-    if (line == NULL || line[0] == '\0')
+    if (line == NULL)
         return;
 
-    bool inBackground = takeBackgroundMark(line);
-    char command[MAX_COMMAND_LEN];
-    int i = 0, j = 0;
+    CommandLine parsed;
+    parseCommandLine(line, &parsed);
+    if (parsed.commandCount == 0)
+        return;
 
-    while (line[i] == ' ' || line[i] == '\t') i++;
-
-  
-    while (line[i] != '\0' && line[i] != ' ' && line[i] != '\t' && j < MAX_COMMAND_LEN - 1)
-        command[j++] = line[i++];
-    command[j] = '\0';
-
-    if (j == 0) return;
-
-    while (line[i] == ' ' || line[i] == '\t') i++;
-    char *args = &line[i];
-
-    switch (getCommandCode(command)) {
+    Command *command = &parsed.commands[0];
+    switch (getCommandCode(command->name)) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
-        case CMD_ECHO:    shell_printEcho(args);                 break;
+        case CMD_ECHO:    shell_printEcho(command);              break;
         case CMD_MEM:     shell_printMemoryStatus();             break;
         case CMD_PS:      shell_printProcesses();                break;
-        case CMD_KILL:    shell_killProcess(args);               break;
-        case CMD_NICE:    shell_changePriority(args);            break;
-        case CMD_BLOCK:   shell_toggleBlockedProcess(args);      break;
+        case CMD_KILL:    shell_killProcess(command);            break;
+        case CMD_NICE:    shell_changePriority(command);         break;
+        case CMD_BLOCK:   shell_toggleBlockedProcess(command);   break;
 
         default:
-            if (!shell_launchProgram(command, args, inBackground))
-                shell_printUnknownCommand(line);
+            if (!shell_launchProgram(command, parsed.inBackground))
+                shell_printUnknownCommand(command->name);
             break;
     }
 }

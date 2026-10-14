@@ -49,9 +49,9 @@ void shell_printHelp(void) {
                 "Add & after a command to run it in background.\n");
 }
 
-void shell_printUnknownCommand(const char *line) {
+void shell_printUnknownCommand(const char *name) {
     printString("Unknown command: ");
-    printString(line);
+    printString(name);
     printString("\n");
 }
 
@@ -59,8 +59,12 @@ void shell_clear(void) {
     clearShell();
 }
 
-void shell_printEcho(const char *args) {
-    printString(args);
+void shell_printEcho(const Command *command) {
+    for (int i = 0; i < command->argc; i++) {
+        if (i > 0)
+            putChar(' ');
+        printString(command->argv[i]);
+    }
     putChar('\n');
 }
 

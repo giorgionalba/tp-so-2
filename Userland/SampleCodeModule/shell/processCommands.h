@@ -3,11 +3,13 @@
 
 #include <stdbool.h>
 
+#include "shell/commandLine.h"
+
 void shell_printProcesses(void);
-void shell_killProcess(char *args);
-void shell_changePriority(char *args);
-void shell_toggleBlockedProcess(char *args);
-bool shell_launchProgram(const char *command, char *args, bool inBackground);
+void shell_killProcess(const Command *command);
+void shell_changePriority(const Command *command);
+void shell_toggleBlockedProcess(const Command *command);
+bool shell_launchProgram(Command *command, bool inBackground);
 void shell_reapFinishedChildren(void);
 
 #endif
