@@ -116,28 +116,28 @@ void shell_printProcesses(void) {
 
 void shell_killProcess(const Command *command) {
     if (!hasArguments(command, KILL_ARGUMENTS))
-        printString("kill: usage: kill <pid>\n");
+        printError("kill: usage: kill <pid>\n");
     else if (killProcess(strToUint64(command->argv[0])) < 0)
-        printString("kill: could not kill that process\n");
+        printError("kill: could not kill that process\n");
 }
 
 void shell_changePriority(const Command *command) {
     if (!hasArguments(command, NICE_ARGUMENTS))
-        printString("nice: usage: nice <pid> <priority>\n");
+        printError("nice: usage: nice <pid> <priority>\n");
     else if (setProcessPriority(strToUint64(command->argv[0]), strToUint64(command->argv[1])) < 0)
-        printString("nice: could not change the priority\n");
+        printError("nice: could not change the priority\n");
 }
 
 void shell_toggleBlockedProcess(const Command *command) {
     if (!hasArguments(command, BLOCK_ARGUMENTS)) {
-        printString("block: usage: block <pid>\n");
+        printError("block: usage: block <pid>\n");
         return;
     }
 
     int64_t pid = strToUint64(command->argv[0]);
     int64_t result = isBlocked(pid) ? unblockProcess(pid) : blockProcess(pid);
     if (result < 0)
-        printString("block: could not change that process\n");
+        printError("block: could not change that process\n");
 }
 
 bool shell_launchProgram(Command *command, bool inBackground) {
@@ -147,7 +147,7 @@ bool shell_launchProgram(Command *command, bool inBackground) {
 
     int64_t pid = createProcess(command->name, main, (uint64_t)command->argc, command->argv, !inBackground);
     if (pid < 0)
-        printString("could not create the process\n");
+        printError("could not create the process\n");
     else if (inBackground)
         printString("process running in background\n");
     else

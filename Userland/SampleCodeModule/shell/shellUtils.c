@@ -50,16 +50,16 @@ void shell_printHelp(void) {
 }
 
 void shell_printUnknownCommand(const char *name) {
-    printString("Unknown command: ");
-    printString(name);
-    printString("\n");
+    printError("Unknown command: ");
+    printError(name);
+    printError("\n");
 }
 
 void shell_printCommandLineError(CommandLineStatus status) {
     if (status == COMMAND_LINE_TOO_MANY_COMMANDS)
-        printString("Syntax error: only two commands can be connected with |\n");
+        printError("Syntax error: only two commands can be connected with |\n");
     else
-        printString("Syntax error: missing command next to |\n");
+        printError("Syntax error: missing command next to |\n");
 }
 
 void shell_clear(void) {
@@ -85,7 +85,7 @@ void shell_printMemoryStatus(void) {
     MemoryInfo info;
 
     if (getMemoryInfo(&info) != 0) {
-        printString("mem: could not read the memory status\n");
+        printError("mem: could not read the memory status\n");
         return;
     }
 

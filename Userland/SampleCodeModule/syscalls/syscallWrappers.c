@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <string.h>
 #include "syscalls/syscallWrappers.h"
 
 extern uint64_t int80(uint64_t rdi, ...);
@@ -10,6 +11,10 @@ uint64_t putChar(unsigned char character) {
 
 uint64_t writeToStdout(const char *buffer, size_t length) {
     return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, length, 0, 0);
+}
+
+uint64_t writeToStderr(const char *buffer, size_t length) {
+    return int80(SYS_WRITE, STDERR, (uint64_t)buffer, length, 0, 0);
 }
 
 uint64_t readChar(unsigned char * character) {
@@ -105,6 +110,10 @@ int64_t closeDescriptor(int64_t descriptor) {
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);
+}
+
+void printError(const char *text) {
+    writeToStderr(text, strlen(text));
 }
 
 void printUint64(uint64_t n) {
