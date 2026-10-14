@@ -55,6 +55,13 @@ void shell_printUnknownCommand(const char *name) {
     printString("\n");
 }
 
+void shell_printCommandLineError(CommandLineStatus status) {
+    if (status == COMMAND_LINE_TOO_MANY_COMMANDS)
+        printString("Syntax error: only two commands can be connected with |\n");
+    else
+        printString("Syntax error: missing command next to |\n");
+}
+
 void shell_clear(void) {
     clearShell();
 }

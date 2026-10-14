@@ -4,6 +4,7 @@
 #include "shell/commandLine.h"
 
 #define BACKGROUND_MARK '&'
+#define PIPE_MARK '|'
 #define MAX_WORDS (MAX_ARGUMENTS + 1)
 
 static bool isBlank(char character) {
@@ -61,15 +62,54 @@ static void fillCommand(Command *command, char *words[], int wordCount) {
         command->argv[i] = words[i + 1];
 }
 
-void parseCommandLine(char *line, CommandLine *parsed) {
+static CommandLineStatus parseCommand(char *segment, Command *command) {
     char *words[MAX_WORDS];
 
-    parsed->inBackground = takeBackgroundMark(line);
-    int wordCount = splitWords(line, words, MAX_WORDS);
-    parsed->commandCount = 0;
+    int wordCount = splitWords(segment, words, MAX_WORDS);
     if (wordCount == 0)
-        return;
+        return COMMAND_LINE_EMPTY_COMMAND;
 
-    fillCommand(&parsed->commands[0], words, wordCount);
-    parsed->commandCount = 1;
+    fillCommand(command, words, wordCount);
+    return COMMAND_LINE_OK;
+}
+
+static char *cutAtPipeMark(char *segment) {
+    while (*segment != '\0' && *segment != PIPE_MARK)
+        segment++;
+    if (*segment == '\0')
+        return NULL;
+
+    *segment = '\0';
+    return segment + 1;
+}
+
+static bool isBlankLine(char *line) {
+    return *skipBlanks(line) == '\0';
+}
+
+static CommandLineStatus parsePipeline(char *line, CommandLine *parsed) {
+    char *segment = line;
+
+    while (segment != NULL) {
+        if (parsed->commandCount == MAX_PIPELINE_COMMANDS)
+            return COMMAND_LINE_TOO_MANY_COMMANDS;
+
+        char *nextSegment = cutAtPipeMark(segment);
+        CommandLineStatus status = parseCommand(segment, &parsed->commands[parsed->commandCount]);
+        if (status != COMMAND_LINE_OK)
+            return status;
+
+        parsed->commandCount++;
+        segment = nextSegment;
+    }
+    return COMMAND_LINE_OK;
+}
+
+CommandLineStatus parseCommandLine(char *line, CommandLine *parsed) {
+    parsed->inBackground = takeBackgroundMark(line);
+    parsed->commandCount = 0;
+    if (isBlankLine(line))
+        return COMMAND_LINE_OK;
+
+    return parsePipeline(line, parsed);
 }

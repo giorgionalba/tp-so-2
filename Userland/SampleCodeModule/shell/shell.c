@@ -46,7 +46,11 @@ void executeCommand(char *line) {
         return;
 
     CommandLine parsed;
-    parseCommandLine(line, &parsed);
+    CommandLineStatus status = parseCommandLine(line, &parsed);
+    if (status != COMMAND_LINE_OK) {
+        shell_printCommandLineError(status);
+        return;
+    }
     if (parsed.commandCount == 0)
         return;
 

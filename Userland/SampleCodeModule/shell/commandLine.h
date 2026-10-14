@@ -18,6 +18,12 @@ typedef struct {
     bool inBackground;
 } CommandLine;
 
-void parseCommandLine(char *line, CommandLine *parsed);
+typedef enum {
+    COMMAND_LINE_OK,
+    COMMAND_LINE_EMPTY_COMMAND,
+    COMMAND_LINE_TOO_MANY_COMMANDS
+} CommandLineStatus;
+
+CommandLineStatus parseCommandLine(char *line, CommandLine *parsed);
 
 #endif
