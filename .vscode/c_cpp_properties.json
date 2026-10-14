@@ -7,8 +7,10 @@
                 "${workspaceFolder}/Userland/SampleCodeModule/libc",
                 "${workspaceFolder}/Kernel/C",
                 "${workspaceFolder}/Kernel",
-                "${workspaceFolder}/Shared/include"
+                "${workspaceFolder}/Shared/include",
+                "${workspaceFolder}/Kernel/tests"
             ],
+            "compilerPath": "/usr/bin/clang",
             "cStandard": "c99"
         }
     ],

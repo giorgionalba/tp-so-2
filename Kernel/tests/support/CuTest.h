@@ -25,7 +25,6 @@ typedef struct {
 
 void CuStringInit(CuString *str);
 CuString *CuStringNew(void);
-void CuStringRead(CuString *str, const char *path);
 void CuStringAppend(CuString *str, const char *text);
 void CuStringAppendChar(CuString *str, char ch);
 void CuStringAppendFormat(CuString *str, const char *format, ...);
