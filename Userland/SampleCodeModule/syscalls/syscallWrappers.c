@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <string.h>
 #include "syscalls/syscallWrappers.h"
 
 extern uint64_t int80(uint64_t rdi, ...);
@@ -10,6 +11,10 @@ uint64_t putChar(unsigned char character) {
 
 uint64_t writeToStdout(const char *buffer, size_t length) {
     return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, length, 0, 0);
+}
+
+uint64_t writeToStderr(const char *buffer, size_t length) {
+    return int80(SYS_WRITE, STDERR, (uint64_t)buffer, length, 0, 0);
 }
 
 uint64_t readChar(unsigned char * character) {
@@ -45,7 +50,21 @@ int64_t getPid(void) {
 }
 
 int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground) {
-    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)name, (uint64_t)main, argc, (uint64_t)argv, (uint64_t)foreground);
+    ProcessRequest request = {
+        .name = name,
+        .main = main,
+        .argc = argc,
+        .argv = argv,
+        .foreground = foreground,
+        .stdinFd = STDIN,
+        .stdoutFd = STDOUT,
+        .sharesJobWith = OWN_JOB,
+    };
+    return createProcessFrom(&request);
+}
+
+int64_t createProcessFrom(const ProcessRequest *request) {
+    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)request, 0, 0, 0, 0);
 }
 
 int64_t killProcess(int64_t pid) {
@@ -91,6 +110,10 @@ int64_t closeDescriptor(int64_t descriptor) {
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);
+}
+
+void printError(const char *text) {
+    writeToStderr(text, strlen(text));
 }
 
 void printUint64(uint64_t n) {

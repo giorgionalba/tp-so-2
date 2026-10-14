@@ -10,6 +10,7 @@
 #include "support/CuTest.h"
 #include "support/DescriptorTestSupport.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
 #include "syscalls/PipeSyscallsTest.h"
 #include "syscalls/pipeSyscalls.h"
@@ -427,7 +428,7 @@ inline void whenThePipeIsOpened(const char *name, uint64_t mode) {
 
 inline Pid aChildOfTheShell(void) {
 	givenTheRunningProcessIs(SHELL_PID);
-	return processManager_create(PROCESS_NAME, fakeMain, 0, NULL, false, STDIN, STDOUT);
+	return createProcessWithOwnJob(PROCESS_NAME, fakeMain, 0, NULL, false, STDIN, STDOUT);
 }
 
 inline PipeADT pipeOf(Pid pid, uint64_t descriptor) {

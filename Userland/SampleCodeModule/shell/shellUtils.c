@@ -46,21 +46,33 @@ void shell_printHelp(void) {
                 "test_mm     - Run the memory manager test: test_mm <max bytes>.\n"
                 "test_proc   - Run the processes test: test_proc <max processes>.\n"
                 "test_prio   - Run the priorities test: test_prio <max value>.\n"
-                "Add & after a command to run it in background.\n");
+                "&           - Run a program in background: <program> &.\n"
+                "|           - Connect the output of a program to the input of another: <p1> | <p2>.\n");
 }
 
-void shell_printUnknownCommand(const char *line) {
-    printString("Unknown command: ");
-    printString(line);
-    printString("\n");
+void shell_printUnknownCommand(const char *name) {
+    printError("Unknown command: ");
+    printError(name);
+    printError("\n");
+}
+
+void shell_printCommandLineError(CommandLineStatus status) {
+    if (status == COMMAND_LINE_TOO_MANY_COMMANDS)
+        printError("Syntax error: only two commands can be connected with |\n");
+    else
+        printError("Syntax error: missing command next to |\n");
 }
 
 void shell_clear(void) {
     clearShell();
 }
 
-void shell_printEcho(const char *args) {
-    printString(args);
+void shell_printEcho(const Command *command) {
+    for (int i = 0; i < command->argc; i++) {
+        if (i > 0)
+            putChar(' ');
+        printString(command->argv[i]);
+    }
     putChar('\n');
 }
 
@@ -74,7 +86,7 @@ void shell_printMemoryStatus(void) {
     MemoryInfo info;
 
     if (getMemoryInfo(&info) != 0) {
-        printString("mem: could not read the memory status\n");
+        printError("mem: could not read the memory status\n");
         return;
     }
 

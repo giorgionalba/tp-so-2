@@ -22,6 +22,7 @@
 static MemoryManagerADT memoryManager;
 static PipeRegistryADT pipeRegistry;
 static Pid nextPid;
+static Pid foregroundJob;
 
 static void startProcess(ProcessMain main, uint64_t argc, char **argv) {
 	processManager_exitCurrent(main(argc, argv));
@@ -122,44 +123,73 @@ static void wakeParentWaitingFor(const ProcessControlBlock *child) {
 	scheduler_unblock(parent->pid);
 }
 
-static void assignForeground(ProcessControlBlock *process, bool requested) {
-	ProcessControlBlock *creator = processTable_find(process->parentPid);
-	process->foreground = requested && creator != NULL && creator->foreground;
-	if (process->foreground && creator->pid == SHELL_PID)
-		creator->foreground = false;
+static bool isAlive(const ProcessControlBlock *process) {
+	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
+}
+
+static bool isInTheForeground(const ProcessControlBlock *process) {
+	return isAlive(process) && process->jobId == foregroundJob;
 }
 
 static bool isForegroundChild(const ProcessControlBlock *process) {
-	return process->state != FREE && process->pid != SHELL_PID && process->foreground;
+	return process->pid != SHELL_PID && isInTheForeground(process);
 }
 
-static bool someoneHoldsTheForeground(void) {
+static bool isMemberOf(const ProcessControlBlock *process, Pid jobId) {
+	return isAlive(process) && process->jobId == jobId && process->parentPid == SHELL_PID;
+}
+
+static bool wantsOwnJob(const ProcessRequest *request) {
+	return request->sharesJobWith == OWN_JOB;
+}
+
+static bool canShareTheJobOf(Pid partnerPid, Pid creatorPid) {
+	const ProcessControlBlock *partner = processTable_find(partnerPid);
+	return partner != NULL && isAlive(partner) && partner->parentPid == creatorPid;
+}
+
+static bool isAValidJobRequest(const ProcessRequest *request, Pid creatorPid) {
+	return wantsOwnJob(request) || canShareTheJobOf(request->sharesJobWith, creatorPid);
+}
+
+static void startOwnJob(ProcessControlBlock *process, const ProcessControlBlock *creator, bool foreground) {
+	bool takesTheForeground = foreground && isInTheForeground(creator);
+
+	process->jobId = takesTheForeground && creator->pid != SHELL_PID ? creator->jobId : process->pid;
+	if (takesTheForeground && creator->pid == SHELL_PID)
+		foregroundJob = process->jobId;
+}
+
+static void assignJob(ProcessControlBlock *process, const ProcessRequest *request) {
+	if (wantsOwnJob(request))
+		startOwnJob(process, processTable_find(process->parentPid), request->foreground);
+	else
+		process->jobId = processTable_find(request->sharesJobWith)->jobId;
+}
+
+static bool hasAnotherMember(Pid jobId, const ProcessControlBlock *leaving) {
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		if (isForegroundChild(processTable_at(i)))
+		const ProcessControlBlock *process = processTable_at(i);
+		if (process != leaving && isMemberOf(process, jobId))
 			return true;
 	}
 	return false;
 }
 
-static void sendTheForegroundToTheBackground(void) {
+static void sendTheJobToTheBackground(Pid jobId) {
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
 		ProcessControlBlock *process = processTable_at(i);
-		if (isForegroundChild(process))
-			process->foreground = false;
+		if (process->state != FREE && process->jobId == jobId)
+			process->jobId = process->pid;
 	}
 }
 
-static bool receivedTheForegroundFromTheShell(const ProcessControlBlock *process) {
-	return process->foreground && process->parentPid == SHELL_PID;
-}
+static void giveTheForegroundBackIfTheJobEnded(const ProcessControlBlock *leaving) {
+	if (!isMemberOf(leaving, foregroundJob) || hasAnotherMember(foregroundJob, leaving))
+		return;
 
-static void releaseForeground(ProcessControlBlock *process) {
-	if (receivedTheForegroundFromTheShell(process))
-		sendTheForegroundToTheBackground();
-	process->foreground = false;
-	ProcessControlBlock *shell = processTable_find(SHELL_PID);
-	if (shell != NULL && !someoneHoldsTheForeground())
-		shell->foreground = true;
+	sendTheJobToTheBackground(foregroundJob);
+	foregroundJob = SHELL_PID;
 }
 
 static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
@@ -172,32 +202,34 @@ static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main
 	return buildInitialContext(process->stack, PROCESS_STACK_SIZE, &call);
 }
 
-static Pid createWithInterruptsDisabled(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground, uint64_t stdinFd, uint64_t stdoutFd) {
+static Pid createWithInterruptsDisabled(const ProcessRequest *request) {
 	releaseOrphanZombies();
+	if (!isAValidJobRequest(request, scheduler_getCurrentPid()))
+		return INVALID_PID;
 
 	ProcessControlBlock *process = processTable_reserve(nextPid);
 	if (process == NULL)
 		return INVALID_PID;
 
-	describe(process, name, scheduler_getCurrentPid());
-	if (!reserveResources(process, argc, argv)) {
+	describe(process, request->name, scheduler_getCurrentPid());
+	if (!reserveResources(process, request->argc, request->argv)) {
 		processTable_release(process);
 		return INVALID_PID;
 	}
 
-	if (!inheritDescriptors(process, processTable_find(process->parentPid), stdinFd, stdoutFd)) {
+	if (!inheritDescriptors(process, processTable_find(process->parentPid), request->stdinFd, request->stdoutFd)) {
 		releaseProcess(process);
 		return INVALID_PID;
 	}
 
-	process->rsp = buildStartContext(process, main);
+	process->rsp = buildStartContext(process, request->main);
 	if (scheduler_admit(process->pid) != 0) {
 		closeDescriptors(process);
 		releaseProcess(process);
 		return INVALID_PID;
 	}
 
-	assignForeground(process, foreground);
+	assignJob(process, request);
 	return nextPid++;
 }
 
@@ -225,7 +257,7 @@ static int waitWithInterruptsDisabled(Pid childPid, int64_t *exitCode) {
 static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
 	closeDescriptors(process);
-	releaseForeground(process);
+	giveTheForegroundBackIfTheJobEnded(process);
 	orphanChildrenOf(process->pid);
 	wakeParentWaitingFor(process);
 }
@@ -234,19 +266,20 @@ void processManager_init(MemoryManagerADT manager, PipeRegistryADT registry) {
 	memoryManager = manager;
 	pipeRegistry = registry;
 	nextPid = FIRST_CREATED_PID;
+	foregroundJob = SHELL_PID;
 	processTable_init();
 	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
 	describe(shell, SHELL_NAME, INVALID_PID);
 	fileDescriptorTable_init(&shell->fileDescriptors);
-	shell->foreground = true;
+	shell->jobId = SHELL_PID;
 }
 
-Pid processManager_create(const char *name, ProcessMain main, uint64_t argc, char *const argv[], bool foreground, uint64_t stdinFd, uint64_t stdoutFd) {
-	if (name == NULL || main == NULL)
+Pid processManager_create(const ProcessRequest *request) {
+	if (request == NULL || request->name == NULL || request->main == NULL)
 		return INVALID_PID;
 
 	InterruptState previousState = saveInterruptStateAndDisable();
-	Pid pid = createWithInterruptsDisabled(name, main, argc, argv, foreground, stdinFd, stdoutFd);
+	Pid pid = createWithInterruptsDisabled(request);
 	restoreInterruptState(previousState);
 	return pid;
 }
@@ -269,10 +302,6 @@ void processManager_exitCurrent(int64_t exitCode) {
 	releaseOrphanZombies();
 
 	forceContextSwitch();
-}
-
-static bool isAlive(const ProcessControlBlock *process) {
-	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
 }
 
 static bool canBeControlled(const ProcessControlBlock *process) {
@@ -368,7 +397,7 @@ int processManager_unblock(Pid pid) {
 
 static int isForegroundWithInterruptsDisabled(Pid pid) {
 	const ProcessControlBlock *process = processTable_find(pid);
-	return process != NULL && process->foreground;
+	return process != NULL && isInTheForeground(process);
 }
 
 bool processManager_isForeground(Pid pid) {
@@ -444,7 +473,7 @@ static ProcessInfo describeForListing(const ProcessControlBlock *process) {
 		.priority = process->priority,
 		.stackPointer = process->rsp,
 		.basePointer = basePointerOf(process),
-		.foreground = process->foreground,
+		.foreground = isInTheForeground(process),
 	};
 	copyString(info.name, process->name, PROCESS_NAME_CAPACITY);
 	return info;

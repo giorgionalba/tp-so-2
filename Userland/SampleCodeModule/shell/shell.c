@@ -42,41 +42,53 @@ static CommandCode getCommandCode(const char *command) {
     return CMD_UNKNOWN;
 }
 
-void executeCommand(char *line) {
-    if (line == NULL || line[0] == '\0')
-        return;
+static bool isBuiltIn(const Command *command) {
+    return getCommandCode(command->name) != CMD_UNKNOWN;
+}
 
-    bool inBackground = takeBackgroundMark(line);
-    char command[MAX_COMMAND_LEN];
-    int i = 0, j = 0;
-
-    while (line[i] == ' ' || line[i] == '\t') i++;
-
-  
-    while (line[i] != '\0' && line[i] != ' ' && line[i] != '\t' && j < MAX_COMMAND_LEN - 1)
-        command[j++] = line[i++];
-    command[j] = '\0';
-
-    if (j == 0) return;
-
-    while (line[i] == ' ' || line[i] == '\t') i++;
-    char *args = &line[i];
-
-    switch (getCommandCode(command)) {
+static void runCommand(const Command *command, bool inBackground) {
+    switch (getCommandCode(command->name)) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
-        case CMD_ECHO:    shell_printEcho(args);                 break;
+        case CMD_ECHO:    shell_printEcho(command);              break;
         case CMD_MEM:     shell_printMemoryStatus();             break;
         case CMD_PS:      shell_printProcesses();                break;
-        case CMD_KILL:    shell_killProcess(args);               break;
-        case CMD_NICE:    shell_changePriority(args);            break;
-        case CMD_BLOCK:   shell_toggleBlockedProcess(args);      break;
+        case CMD_KILL:    shell_killProcess(command);            break;
+        case CMD_NICE:    shell_changePriority(command);         break;
+        case CMD_BLOCK:   shell_toggleBlockedProcess(command);   break;
 
         default:
-            if (!shell_launchProgram(command, args, inBackground))
-                shell_printUnknownCommand(line);
+            if (!shell_launchProgram(command, inBackground))
+                shell_printUnknownCommand(command->name);
             break;
     }
+}
+
+static void runPipeline(const CommandLine *line) {
+    for (int i = 0; i < line->commandCount; i++) {
+        if (isBuiltIn(&line->commands[i])) {
+            printError("Pipes can only connect programs\n");
+            return;
+        }
+    }
+    shell_launchPipeline(line);
+}
+
+void executeCommand(char *line) {
+    if (line == NULL)
+        return;
+
+    CommandLine parsed;
+    CommandLineStatus status = parseCommandLine(line, &parsed);
+    if (status != COMMAND_LINE_OK) {
+        shell_printCommandLineError(status);
+        return;
+    }
+
+    if (parsed.commandCount == MAX_PIPELINE_COMMANDS)
+        runPipeline(&parsed);
+    else if (parsed.commandCount > 0)
+        runCommand(&parsed.commands[0], parsed.inBackground);
 }
 
 void shellLoop(void) {

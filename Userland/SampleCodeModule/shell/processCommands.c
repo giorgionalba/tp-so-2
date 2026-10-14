@@ -4,10 +4,18 @@
 
 #include "programs/programTable.h"
 #include "shell/processCommands.h"
+#include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
 
 #define MAX_LISTED_PROCESSES 64
-#define MAX_ARGUMENTS 8
+#define PIPE_ENDS 2
+#define PIPE_READ_INDEX 0
+#define PIPE_WRITE_INDEX 1
+#define WRITER_INDEX 0
+#define READER_INDEX 1
+#define KILL_ARGUMENTS 1
+#define NICE_ARGUMENTS 2
+#define BLOCK_ARGUMENTS 1
 #define NO_PARENT_MARK "-"
 #define HEX_PREFIX "0x"
 #define HEX64_DIGITS 16
@@ -23,22 +31,8 @@ static const char *const stateNames[] = {"FREE", "NEW", "READY", "RUNNING", "BLO
 
 static ProcessInfo listing[MAX_LISTED_PROCESSES];
 
-static int splitArguments(char *line, char *argv[], int capacity) {
-    int count = 0;
-
-    while (count < capacity) {
-        while (*line == ' ' || *line == '\t')
-            line++;
-        if (*line == '\0')
-            break;
-
-        argv[count++] = line;
-        while (*line != '\0' && *line != ' ' && *line != '\t')
-            line++;
-        if (*line != '\0')
-            *line++ = '\0';
-    }
-    return count;
+static bool hasArguments(const Command *command, int required) {
+    return command->argc >= required;
 }
 
 static size_t decimalDigits(uint64_t number) {
@@ -126,52 +120,119 @@ void shell_printProcesses(void) {
         printProcess(&listing[i]);
 }
 
-void shell_killProcess(char *args) {
-    char *argv[1];
-
-    if (splitArguments(args, argv, 1) != 1)
-        printString("kill: usage: kill <pid>\n");
-    else if (killProcess(strToUint64(argv[0])) < 0)
-        printString("kill: could not kill that process\n");
+void shell_killProcess(const Command *command) {
+    if (!hasArguments(command, KILL_ARGUMENTS))
+        printError("kill: usage: kill <pid>\n");
+    else if (killProcess(strToUint64(command->argv[0])) < 0)
+        printError("kill: could not kill that process\n");
 }
 
-void shell_changePriority(char *args) {
-    char *argv[2];
-
-    if (splitArguments(args, argv, 2) != 2)
-        printString("nice: usage: nice <pid> <priority>\n");
-    else if (setProcessPriority(strToUint64(argv[0]), strToUint64(argv[1])) < 0)
-        printString("nice: could not change the priority\n");
+void shell_changePriority(const Command *command) {
+    if (!hasArguments(command, NICE_ARGUMENTS))
+        printError("nice: usage: nice <pid> <priority>\n");
+    else if (setProcessPriority(strToUint64(command->argv[0]), strToUint64(command->argv[1])) < 0)
+        printError("nice: could not change the priority\n");
 }
 
-void shell_toggleBlockedProcess(char *args) {
-    char *argv[1];
-
-    if (splitArguments(args, argv, 1) != 1) {
-        printString("block: usage: block <pid>\n");
+void shell_toggleBlockedProcess(const Command *command) {
+    if (!hasArguments(command, BLOCK_ARGUMENTS)) {
+        printError("block: usage: block <pid>\n");
         return;
     }
 
-    int64_t pid = strToUint64(argv[0]);
+    int64_t pid = strToUint64(command->argv[0]);
     int64_t result = isBlocked(pid) ? unblockProcess(pid) : blockProcess(pid);
     if (result < 0)
-        printString("block: could not change that process\n");
+        printError("block: could not change that process\n");
 }
 
-bool shell_launchProgram(const char *command, char *args, bool inBackground) {
-    ProcessMain main = findProgram(command);
-    if (main == NULL)
+static int64_t spawn(const Command *command, bool foreground, uint64_t stdinFd, uint64_t stdoutFd, int64_t sharesJobWith) {
+    ProcessRequest request = {
+        .name = command->name,
+        .main = findProgram(command->name),
+        .argc = (uint64_t)command->argc,
+        .argv = command->argv,
+        .foreground = foreground,
+        .stdinFd = stdinFd,
+        .stdoutFd = stdoutFd,
+        .sharesJobWith = sharesJobWith,
+    };
+    return createProcessFrom(&request);
+}
+
+bool shell_launchProgram(const Command *command, bool inBackground) {
+    if (findProgram(command->name) == NULL)
         return false;
 
-    char *argv[MAX_ARGUMENTS];
-    int argc = splitArguments(args, argv, MAX_ARGUMENTS);
-
-    int64_t pid = createProcess(command, main, (uint64_t)argc, argv, !inBackground);
+    int64_t pid = spawn(command, !inBackground, STDIN, STDOUT, OWN_JOB);
     if (pid < 0)
-        printString("could not create the process\n");
+        printError("could not create the process\n");
     else if (inBackground)
         printString("process running in background\n");
     else
         waitForProcess(pid, NULL);
     return true;
+}
+
+static const Command *findUnknownProgram(const CommandLine *line) {
+    for (int i = 0; i < line->commandCount; i++) {
+        if (findProgram(line->commands[i].name) == NULL)
+            return &line->commands[i];
+    }
+    return NULL;
+}
+
+static void discardProcess(int64_t pid) {
+    killProcess(pid);
+    waitForProcess(pid, NULL);
+}
+
+static bool startPipeline(const CommandLine *line, const int64_t descriptors[PIPE_ENDS], int64_t pids[MAX_PIPELINE_COMMANDS]) {
+    bool foreground = !line->inBackground;
+
+    pids[READER_INDEX] = spawn(&line->commands[READER_INDEX], foreground, (uint64_t)descriptors[PIPE_READ_INDEX], STDOUT, OWN_JOB);
+    if (pids[READER_INDEX] < 0)
+        return false;
+
+    pids[WRITER_INDEX] = spawn(&line->commands[WRITER_INDEX], foreground, STDIN, (uint64_t)descriptors[PIPE_WRITE_INDEX], pids[READER_INDEX]);
+    if (pids[WRITER_INDEX] >= 0)
+        return true;
+
+    discardProcess(pids[READER_INDEX]);
+    return false;
+}
+
+static void closePipe(const int64_t descriptors[PIPE_ENDS]) {
+    closeDescriptor(descriptors[PIPE_READ_INDEX]);
+    closeDescriptor(descriptors[PIPE_WRITE_INDEX]);
+}
+
+static void waitForPipeline(const int64_t pids[MAX_PIPELINE_COMMANDS]) {
+    waitForProcess(pids[WRITER_INDEX], NULL);
+    waitForProcess(pids[READER_INDEX], NULL);
+}
+
+void shell_launchPipeline(const CommandLine *line) {
+    const Command *unknown = findUnknownProgram(line);
+    if (unknown != NULL) {
+        shell_printUnknownCommand(unknown->name);
+        return;
+    }
+
+    int64_t descriptors[PIPE_ENDS];
+    if (createAnonymousPipe(descriptors) < 0) {
+        printError("could not create the pipe\n");
+        return;
+    }
+
+    int64_t pids[MAX_PIPELINE_COMMANDS];
+    bool started = startPipeline(line, descriptors, pids);
+    closePipe(descriptors);
+
+    if (!started)
+        printError("could not create the pipeline\n");
+    else if (line->inBackground)
+        printString("pipeline running in background\n");
+    else
+        waitForPipeline(pids);
 }

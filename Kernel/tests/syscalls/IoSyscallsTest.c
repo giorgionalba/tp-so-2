@@ -13,6 +13,7 @@
 #include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/ProcessTestSupport.h"
 #include "support/BlockerFake.h"
 #include "support/PipeRegistryTestSupport.h"
 #include "support/VideoFake.h"
@@ -189,7 +190,7 @@ void testBackgroundChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 
 void testShellReadsEndOfFileWhileAChildHoldsTheForeground(CuTest *const cuTest) {
 	givenAStartedSystemWithTypedInput(cuTest);
-	processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND, STDIN, STDOUT);
+	createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND, STDIN, STDOUT);
 
 	whenTheRunningProcessReads(STDIN);
 
@@ -499,7 +500,7 @@ inline void givenAStartedSystemWithInput(CuTest *const cuTest, const char *typed
 }
 
 inline Pid givenAChildRunning(bool foreground) {
-	Pid pid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
+	Pid pid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != pid)
 		scheduler_yield(ANY_RSP);
 	return pid;

@@ -14,6 +14,7 @@
 
 uint64_t putChar(unsigned char character);
 uint64_t writeToStdout(const char *buffer, size_t length);
+uint64_t writeToStderr(const char *buffer, size_t length);
 uint64_t readChar(unsigned char * character);
 void     clearShell(void);
 uint64_t getTicks(void);
@@ -21,6 +22,7 @@ void     setFontColor(uint32_t color);
 uint64_t getMemoryInfo(MemoryInfo *info);
 int64_t  getPid(void);
 int64_t  createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground);
+int64_t  createProcessFrom(const ProcessRequest *request);
 int64_t  killProcess(int64_t pid);
 int64_t  setProcessPriority(int64_t pid, uint64_t priority);
 int64_t  blockProcess(int64_t pid);
@@ -33,6 +35,7 @@ int64_t  openPipe(const char *name, PipeMode mode);
 int64_t  closeDescriptor(int64_t descriptor);
 
 void printString(const char *str);
+void printError(const char *text);
 void printUint64(uint64_t n);
 void printHex64(uint64_t value);
 

@@ -13,6 +13,7 @@
 #include "drivers/keyboardInput.h"
 #include "support/KeyboardFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
@@ -222,11 +223,11 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 }
 
 inline void givenASiblingCreated(void) {
-	siblingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	siblingPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenAChildRunning(bool foreground) {
-	failingPid = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
+	failingPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != failingPid)
 		scheduler_yield(ANY_RSP);
 	contextSwitchFakeReset();

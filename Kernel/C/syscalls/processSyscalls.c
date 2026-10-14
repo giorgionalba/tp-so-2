@@ -33,13 +33,7 @@ static uint64_t sysGetPid(const SyscallArgs *args) {
 }
 
 static uint64_t sysCreateProcess(const SyscallArgs *args) {
-	const char *name = (const char *) args->first;
-	ProcessMain main = (ProcessMain) args->second;
-	uint64_t argc = args->third;
-	char *const *argv = (char *const *) args->fourth;
-	bool foreground = args->fifth;
-
-	return (uint64_t) processManager_create(name, main, argc, argv, foreground, STDIN, STDOUT);
+	return (uint64_t) processManager_create((const ProcessRequest *) args->first);
 }
 
 static uint64_t sysExit(const SyscallArgs *args) {
