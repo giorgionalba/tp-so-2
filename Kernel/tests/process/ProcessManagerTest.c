@@ -14,6 +14,7 @@
 #include "support/DescriptorTestSupport.h"
 #include "support/BlockerFake.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
@@ -162,6 +163,15 @@ void testParentWaitingForTheKilledForegroundGetsTheKilledExitCode(CuTest *const 
 void testKillingTheForegroundKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 void testKillingTheForegroundKillsEveryForegroundProcess(CuTest *const cuTest);
 void testKillingTheForegroundFromTheRunningParentKillsItsForegroundChildToo(CuTest *const cuTest);
+void testAProcessSharingAForegroundJobIsInTheForeground(CuTest *const cuTest);
+void testAProcessSharingABackgroundJobIsInTheBackground(CuTest *const cuTest);
+void testTheJobKeepsTheForegroundWhileAMemberIsAlive(CuTest *const cuTest);
+void testTheShellTakesTheForegroundBackWhenTheLastMemberEnds(CuTest *const cuTest);
+void testKillingTheForegroundKillsEveryMemberOfTheJob(CuTest *const cuTest);
+void testDescendantsOfAJobGoToTheBackgroundWhenTheJobEnds(CuTest *const cuTest);
+void testSharingTheJobOfAnUnknownPidFails(CuTest *const cuTest);
+void testSharingTheJobOfAProcessThatIsNotAChildFails(CuTest *const cuTest);
+void testSharingTheJobOfAZombieFails(CuTest *const cuTest);
 void testOpeningAPipeUsesTheFirstFreeDescriptor(CuTest *const cuTest);
 void testOpeningTwoPipesUsesConsecutiveDescriptors(CuTest *const cuTest);
 void testOpeningAPipeOpensItsEnd(CuTest *const cuTest);
@@ -300,6 +310,15 @@ static const Test ProcessManagerTests[] = {
 	testKillingTheForegroundKeepsTheInterruptStateAsItWas,
 	testKillingTheForegroundKillsEveryForegroundProcess,
 	testKillingTheForegroundFromTheRunningParentKillsItsForegroundChildToo,
+	testAProcessSharingAForegroundJobIsInTheForeground,
+	testAProcessSharingABackgroundJobIsInTheBackground,
+	testTheJobKeepsTheForegroundWhileAMemberIsAlive,
+	testTheShellTakesTheForegroundBackWhenTheLastMemberEnds,
+	testKillingTheForegroundKillsEveryMemberOfTheJob,
+	testDescendantsOfAJobGoToTheBackgroundWhenTheJobEnds,
+	testSharingTheJobOfAnUnknownPidFails,
+	testSharingTheJobOfAProcessThatIsNotAChildFails,
+	testSharingTheJobOfAZombieFails,
 	testOpeningAPipeUsesTheFirstFreeDescriptor,
 	testOpeningTwoPipesUsesConsecutiveDescriptors,
 	testOpeningAPipeOpensItsEnd,
@@ -374,6 +393,7 @@ static void someoneUnblocksTheShellTooEarly(void);
 static Pid createFrom(Pid parentPid);
 static Pid createWithDescriptors(Pid parentPid, uint64_t stdinFd, uint64_t stdoutFd);
 static Pid createInForegroundFrom(Pid parentPid);
+static Pid createSharingTheJobOf(Pid partnerPid);
 static void waitFor(Pid childPid);
 
 CuSuite *getProcessManagerTestSuite(void) {
@@ -396,9 +416,9 @@ void testFirstCreatedProcessGetsPidOne(CuTest *const cuTest) {
 void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	Pid first = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
-	Pid second = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
-	Pid third = processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	Pid first = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	Pid second = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	Pid third = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 
 	CuAssertTrue(cuTest, first == FIRST_CREATED_PID);
 	CuAssertTrue(cuTest, second == SECOND_CREATED_PID);
@@ -407,7 +427,7 @@ void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest) {
 
 void testFailedCreationDoesNotConsumeAPid(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
-	processManager_create(NULL, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	createProcessWithOwnJob(NULL, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 
 	whenAProcessIsCreated();
 
@@ -460,7 +480,7 @@ void testCreatedProcessStackFollowsTheAbi(CuTest *const cuTest) {
 void testCreationWithoutNameFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(NULL, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
+	createdPid = createProcessWithOwnJob(NULL, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
@@ -468,7 +488,7 @@ void testCreationWithoutNameFails(CuTest *const cuTest) {
 void testCreationWithoutMainFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(PROCESS_NAME, NULL, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
+	createdPid = createProcessWithOwnJob(PROCESS_NAME, NULL, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
@@ -476,7 +496,7 @@ void testCreationWithoutMainFails(CuTest *const cuTest) {
 void testCreationWithMissingArgvFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(PROCESS_NAME, fakeMain, ONE_ARGUMENT, NULL, BACKGROUND, STDIN, STDOUT);
+	createdPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, ONE_ARGUMENT, NULL, BACKGROUND, STDIN, STDOUT);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
@@ -531,7 +551,7 @@ void testCreatedProcessKeepsItsNameAndParent(CuTest *const cuTest) {
 void testLongNameIsTruncated(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	createdPid = processManager_create(NAME_LONGER_THAN_THE_CAPACITY, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	createdPid = createProcessWithOwnJob(NAME_LONGER_THAN_THE_CAPACITY, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 
 	ProcessControlBlock *process = processTable_find(createdPid);
 	CuAssertPtrNotNull(cuTest, process);
@@ -1491,17 +1511,118 @@ void testKillingTheForegroundFromTheRunningParentKillsItsForegroundChildToo(CuTe
 	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
 }
 
+void testAProcessSharingAForegroundJobIsInTheForeground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+
+	Pid partner = createSharingTheJobOf(createdPid);
+
+	CuAssertTrue(cuTest, processManager_isForeground(createdPid));
+	CuAssertTrue(cuTest, processManager_isForeground(partner));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+}
+
+void testAProcessSharingABackgroundJobIsInTheBackground(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	Pid partner = createSharingTheJobOf(createdPid);
+
+	CuAssertTrue(cuTest, !processManager_isForeground(partner));
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testTheJobKeepsTheForegroundWhileAMemberIsAlive(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	Pid partner = createSharingTheJobOf(createdPid);
+
+	runAndExit(createdPid);
+
+	CuAssertTrue(cuTest, processManager_isForeground(partner));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
+}
+
+void testTheShellTakesTheForegroundBackWhenTheLastMemberEnds(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	Pid partner = createSharingTheJobOf(createdPid);
+	runAndExit(createdPid);
+
+	runAndExit(partner);
+
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testKillingTheForegroundKillsEveryMemberOfTheJob(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	Pid partner = createSharingTheJobOf(createdPid);
+
+	processManager_killForeground();
+
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+	CuAssertTrue(cuTest, processTable_find(partner)->state == ZOMBIE);
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testDescendantsOfAJobGoToTheBackgroundWhenTheJobEnds(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	Pid partner = createSharingTheJobOf(createdPid);
+	Pid descendant = createInForegroundFrom(createdPid);
+	switchTo(SHELL_PID);
+	runAndExit(createdPid);
+
+	runAndExit(partner);
+
+	CuAssertTrue(cuTest, processTable_find(descendant)->state == READY);
+	CuAssertTrue(cuTest, !processManager_isForeground(descendant));
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+void testSharingTheJobOfAnUnknownPidFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	Pid partner = createSharingTheJobOf(UNKNOWN_PID);
+
+	CuAssertTrue(cuTest, partner == INVALID_PID);
+	CuAssertPtrEquals(cuTest, NULL, processTable_find(FIRST_CREATED_PID));
+}
+
+void testSharingTheJobOfAProcessThatIsNotAChildFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	Pid grandchild = createFrom(createdPid);
+	switchTo(SHELL_PID);
+
+	Pid partner = createSharingTheJobOf(grandchild);
+
+	CuAssertTrue(cuTest, partner == INVALID_PID);
+}
+
+void testSharingTheJobOfAZombieFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAForegroundProcessIsCreated();
+	runAndExit(createdPid);
+
+	Pid partner = createSharingTheJobOf(createdPid);
+
+	CuAssertTrue(cuTest, partner == INVALID_PID);
+	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
 inline void givenTheCreatedProcessRunning(void) {
 	whenAProcessIsCreated();
 	whenTheTimerInterrupts();
 }
 
 inline void whenAProcessIsCreated(void) {
-	createdPid = processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
+	createdPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void whenAForegroundProcessIsCreated(void) {
-	createdPid = processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, FOREGROUND, STDIN, STDOUT);
+	createdPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, FOREGROUND, STDIN, STDOUT);
 }
 
 inline void whenTheTimerInterrupts(void) {
@@ -1538,12 +1659,26 @@ void someoneUnblocksTheShellTooEarly(void) {
 
 Pid createFrom(Pid parentPid) {
 	switchTo(parentPid);
-	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	return createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 }
 
 Pid createInForegroundFrom(Pid parentPid) {
 	switchTo(parentPid);
-	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND, STDIN, STDOUT);
+	return createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND, STDIN, STDOUT);
+}
+
+Pid createSharingTheJobOf(Pid partnerPid) {
+	ProcessRequest request = {
+		.name = PROCESS_NAME,
+		.main = fakeMain,
+		.argc = NO_ARGUMENTS,
+		.argv = NULL,
+		.foreground = FOREGROUND,
+		.stdinFd = STDIN,
+		.stdoutFd = STDOUT,
+		.sharesJobWith = partnerPid,
+	};
+	return processManager_create(&request);
 }
 
 void waitFor(Pid childPid) {
@@ -1836,5 +1971,5 @@ void testAPipelineCreatedFromTheShellReleasesThePipeWhenBothEnd(CuTest *const cu
 
 Pid createWithDescriptors(Pid parentPid, uint64_t stdinFd, uint64_t stdoutFd) {
 	switchTo(parentPid);
-	return processManager_create(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, stdinFd, stdoutFd);
+	return createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, stdinFd, stdoutFd);
 }

@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define OWN_JOB (-1)
+
 typedef int64_t (*ProcessMain)(uint64_t argc, char *argv[]);
 
 typedef struct {
@@ -14,6 +16,7 @@ typedef struct {
 	bool foreground;
 	uint64_t stdinFd;
 	uint64_t stdoutFd;
+	int64_t sharesJobWith;
 } ProcessRequest;
 
 #endif

@@ -33,12 +33,7 @@ static uint64_t sysGetPid(const SyscallArgs *args) {
 }
 
 static uint64_t sysCreateProcess(const SyscallArgs *args) {
-	const ProcessRequest *request = (const ProcessRequest *) args->first;
-	if (request == NULL)
-		return SYSCALL_ERROR;
-
-	return (uint64_t) processManager_create(request->name, request->main, request->argc, request->argv,
-											 request->foreground, request->stdinFd, request->stdoutFd);
+	return (uint64_t) processManager_create((const ProcessRequest *) args->first);
 }
 
 static uint64_t sysExit(const SyscallArgs *args) {

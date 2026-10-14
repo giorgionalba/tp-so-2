@@ -10,6 +10,7 @@
 #include "support/CuTest.h"
 #include "support/DescriptorTestSupport.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
 #include "syscalls/ProcessSyscallsTest.h"
 #include "syscalls/processSyscalls.h"
@@ -44,6 +45,7 @@ void testCreateProcessSyscallRedirectsTheStandardInput(CuTest *const cuTest);
 void testCreateProcessSyscallRedirectsTheStandardOutput(CuTest *const cuTest);
 void testCreateProcessSyscallWithoutRequestReturnsError(CuTest *const cuTest);
 void testCreateProcessSyscallWithAnOutOfRangeDescriptorReturnsError(CuTest *const cuTest);
+void testCreateProcessSyscallSharesTheJobOfAChild(CuTest *const cuTest);
 void testExitSyscallTerminatesTheCaller(CuTest *const cuTest);
 void testKillSyscallTerminatesTheTarget(CuTest *const cuTest);
 void testKillSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
@@ -81,6 +83,7 @@ static const Test ProcessSyscallsTests[] = {
 	testCreateProcessSyscallRedirectsTheStandardOutput,
 	testCreateProcessSyscallWithoutRequestReturnsError,
 	testCreateProcessSyscallWithAnOutOfRangeDescriptorReturnsError,
+	testCreateProcessSyscallSharesTheJobOfAChild,
 	testExitSyscallTerminatesTheCaller,
 	testKillSyscallTerminatesTheTarget,
 	testKillSyscallOfAnUnknownPidReturnsError,
@@ -256,6 +259,21 @@ void testCreateProcessSyscallWithAnOutOfRangeDescriptorReturnsError(CuTest *cons
 
 	thenTheResultIsAnError(cuTest);
 	CuAssertPtrEquals(cuTest, NULL, processTable_find(FIRST_CREATED_PID));
+}
+
+void testCreateProcessSyscallSharesTheJobOfAChild(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	ProcessRequest first = givenARequest(FOREGROUND);
+	whenTheProcessIsRequested(&first);
+	Pid firstPid = (Pid) result;
+	ProcessRequest second = givenARequest(FOREGROUND);
+	second.sharesJobWith = firstPid;
+
+	whenTheProcessIsRequested(&second);
+
+	CuAssertTrue(cuTest, processManager_isForeground(firstPid));
+	CuAssertTrue(cuTest, processManager_isForeground((Pid) result));
+	CuAssertTrue(cuTest, !processManager_isForeground(SHELL_PID));
 }
 
 void testExitSyscallTerminatesTheCaller(CuTest *const cuTest) {
@@ -479,7 +497,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 }
 
 inline Pid givenACreatedProcess(void) {
-	return processManager_create(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
+	return createProcessWithOwnJob(PROCESS_NAME, fakeMain, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenTheRunningProcessIs(Pid pid) {
@@ -496,6 +514,7 @@ inline ProcessRequest givenARequest(bool foreground) {
 		.foreground = foreground,
 		.stdinFd = STDIN,
 		.stdoutFd = STDOUT,
+		.sharesJobWith = OWN_JOB,
 	};
 }
 

@@ -53,6 +53,7 @@ int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *a
         .foreground = foreground,
         .stdinFd = STDIN,
         .stdoutFd = STDOUT,
+        .sharesJobWith = OWN_JOB,
     };
     return createProcessFrom(&request);
 }
