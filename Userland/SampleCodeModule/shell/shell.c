@@ -3,6 +3,7 @@
 #include "shell/shell.h"
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -41,20 +42,11 @@ static CommandCode getCommandCode(const char *command) {
     return CMD_UNKNOWN;
 }
 
-void executeCommand(char *line) {
-    if (line == NULL)
-        return;
+static bool isBuiltIn(const Command *command) {
+    return getCommandCode(command->name) != CMD_UNKNOWN;
+}
 
-    CommandLine parsed;
-    CommandLineStatus status = parseCommandLine(line, &parsed);
-    if (status != COMMAND_LINE_OK) {
-        shell_printCommandLineError(status);
-        return;
-    }
-    if (parsed.commandCount == 0)
-        return;
-
-    Command *command = &parsed.commands[0];
+static void runCommand(const Command *command, bool inBackground) {
     switch (getCommandCode(command->name)) {
         case CMD_HELP:    shell_printHelp();                     break;
         case CMD_CLEAR:   shell_clear();                         break;
@@ -66,10 +58,37 @@ void executeCommand(char *line) {
         case CMD_BLOCK:   shell_toggleBlockedProcess(command);   break;
 
         default:
-            if (!shell_launchProgram(command, parsed.inBackground))
+            if (!shell_launchProgram(command, inBackground))
                 shell_printUnknownCommand(command->name);
             break;
     }
+}
+
+static void runPipeline(const CommandLine *line) {
+    for (int i = 0; i < line->commandCount; i++) {
+        if (isBuiltIn(&line->commands[i])) {
+            printError("Pipes can only connect programs\n");
+            return;
+        }
+    }
+    shell_launchPipeline(line);
+}
+
+void executeCommand(char *line) {
+    if (line == NULL)
+        return;
+
+    CommandLine parsed;
+    CommandLineStatus status = parseCommandLine(line, &parsed);
+    if (status != COMMAND_LINE_OK) {
+        shell_printCommandLineError(status);
+        return;
+    }
+
+    if (parsed.commandCount == MAX_PIPELINE_COMMANDS)
+        runPipeline(&parsed);
+    else if (parsed.commandCount > 0)
+        runCommand(&parsed.commands[0], parsed.inBackground);
 }
 
 void shellLoop(void) {

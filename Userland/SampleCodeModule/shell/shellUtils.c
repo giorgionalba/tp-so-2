@@ -46,7 +46,8 @@ void shell_printHelp(void) {
                 "test_mm     - Run the memory manager test: test_mm <max bytes>.\n"
                 "test_proc   - Run the processes test: test_proc <max processes>.\n"
                 "test_prio   - Run the priorities test: test_prio <max value>.\n"
-                "Add & after a command to run it in background.\n");
+                "&           - Run a program in background: <program> &.\n"
+                "|           - Connect the output of a program to the input of another: <p1> | <p2>.\n");
 }
 
 void shell_printUnknownCommand(const char *name) {
