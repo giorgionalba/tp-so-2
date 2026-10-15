@@ -1,6 +1,7 @@
 #include <stddef.h>
 
 #include "lib/queue.h"
+#include "sync/processElement.h"
 #include "sync/waitQueue.h"
 
 struct WaitQueueCDT {
@@ -8,14 +9,6 @@ struct WaitQueueCDT {
 	QueueADT waiting;
 	Blocker blocker;
 };
-
-static void *asQueueElement(int64_t process) {
-	return (void *) (intptr_t) process;
-}
-
-static int64_t asProcess(void *element) {
-	return (int64_t) (intptr_t) element;
-}
 
 WaitQueueADT createWaitQueue(MemoryManagerADT memoryManager, Blocker blocker) {
 	WaitQueueADT waitQueue = allocMemory(memoryManager, sizeof(struct WaitQueueCDT));
@@ -42,7 +35,7 @@ void destroyWaitQueue(WaitQueueADT waitQueue) {
 }
 
 bool waitQueue_blockCurrent(WaitQueueADT waitQueue) {
-	void *process = asQueueElement(waitQueue->blocker.currentProcess());
+	void *process = processAsQueueElement(waitQueue->blocker.currentProcess());
 	if (!enqueue(waitQueue->waiting, process))
 		return false;
 
@@ -53,7 +46,7 @@ bool waitQueue_blockCurrent(WaitQueueADT waitQueue) {
 
 void waitQueue_wakeAll(WaitQueueADT waitQueue) {
 	while (!isQueueEmpty(waitQueue->waiting)) {
-		int64_t process = asProcess(dequeue(waitQueue->waiting));
+		int64_t process = queueElementAsProcess(dequeue(waitQueue->waiting));
 		if (waitQueue->blocker.isBlocked(process))
 			waitQueue->blocker.wakeProcess(process);
 	}
