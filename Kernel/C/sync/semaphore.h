@@ -17,4 +17,6 @@ bool semaphore_wait(SemaphoreADT semaphore);
 
 void semaphore_post(SemaphoreADT semaphore);
 
+void semaphore_forget(SemaphoreADT semaphore, int64_t process);
+
 #endif

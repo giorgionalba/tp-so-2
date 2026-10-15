@@ -2,6 +2,7 @@
 #define WAIT_QUEUE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "memory/memoryManager.h"
 #include "sync/blocker.h"
@@ -19,5 +20,7 @@ bool waitQueue_blockUntilWoken(WaitQueueADT waitQueue);
 bool waitQueue_wakeOne(WaitQueueADT waitQueue);
 
 void waitQueue_wakeAll(WaitQueueADT waitQueue);
+
+void waitQueue_forget(WaitQueueADT waitQueue, int64_t process);
 
 #endif

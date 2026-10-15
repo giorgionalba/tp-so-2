@@ -76,3 +76,7 @@ void waitQueue_wakeAll(WaitQueueADT waitQueue) {
 	while (!isQueueEmpty(waitQueue->waiting))
 		wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting));
 }
+
+void waitQueue_forget(WaitQueueADT waitQueue, int64_t process) {
+	removeFromQueue(waitQueue->waiting, processAsQueueElement(process));
+}
