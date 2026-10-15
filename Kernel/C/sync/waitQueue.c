@@ -34,8 +34,18 @@ void destroyWaitQueue(WaitQueueADT waitQueue) {
 	freeMemory(waitQueue->memoryManager, waitQueue);
 }
 
+static void *currentProcessElement(WaitQueueADT waitQueue) {
+	return processAsQueueElement(waitQueue->blocker.currentProcess());
+}
+
+static void wakeIfBlocked(WaitQueueADT waitQueue, void *element) {
+	int64_t process = queueElementAsProcess(element);
+	if (waitQueue->blocker.isBlocked(process))
+		waitQueue->blocker.wakeProcess(process);
+}
+
 bool waitQueue_blockCurrent(WaitQueueADT waitQueue) {
-	void *process = processAsQueueElement(waitQueue->blocker.currentProcess());
+	void *process = currentProcessElement(waitQueue);
 	if (!enqueue(waitQueue->waiting, process))
 		return false;
 
@@ -44,10 +54,25 @@ bool waitQueue_blockCurrent(WaitQueueADT waitQueue) {
 	return true;
 }
 
+bool waitQueue_blockUntilWoken(WaitQueueADT waitQueue) {
+	void *process = currentProcessElement(waitQueue);
+	if (!enqueue(waitQueue->waiting, process))
+		return false;
+
+	while (isInQueue(waitQueue->waiting, process))
+		waitQueue->blocker.blockCurrentProcess();
+	return true;
+}
+
+bool waitQueue_wakeOne(WaitQueueADT waitQueue) {
+	if (isQueueEmpty(waitQueue->waiting))
+		return false;
+
+	wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting));
+	return true;
+}
+
 void waitQueue_wakeAll(WaitQueueADT waitQueue) {
-	while (!isQueueEmpty(waitQueue->waiting)) {
-		int64_t process = queueElementAsProcess(dequeue(waitQueue->waiting));
-		if (waitQueue->blocker.isBlocked(process))
-			waitQueue->blocker.wakeProcess(process);
-	}
+	while (!isQueueEmpty(waitQueue->waiting))
+		wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting));
 }

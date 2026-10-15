@@ -14,6 +14,10 @@ void destroyWaitQueue(WaitQueueADT waitQueue);
 
 bool waitQueue_blockCurrent(WaitQueueADT waitQueue);
 
+bool waitQueue_blockUntilWoken(WaitQueueADT waitQueue);
+
+bool waitQueue_wakeOne(WaitQueueADT waitQueue);
+
 void waitQueue_wakeAll(WaitQueueADT waitQueue);
 
 #endif

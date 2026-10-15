@@ -17,6 +17,8 @@ void *dequeue(QueueADT queue);
 
 bool removeFromQueue(QueueADT queue, void *element);
 
+bool isInQueue(QueueADT queue, void *element);
+
 bool isQueueEmpty(QueueADT queue);
 
 #endif
