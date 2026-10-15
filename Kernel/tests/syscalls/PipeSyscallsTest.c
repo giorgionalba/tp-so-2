@@ -12,6 +12,7 @@
 #include "support/MemoryManagerTestSupport.h"
 #include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
+#include "support/SemaphoreRegistryTestSupport.h"
 #include "syscalls/PipeSyscallsTest.h"
 #include "syscalls/pipeSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
@@ -392,7 +393,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), pipeRegistry);
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerPipeSyscalls(pipeRegistry);
 }

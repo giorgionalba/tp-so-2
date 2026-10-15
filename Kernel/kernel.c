@@ -92,8 +92,9 @@ int main()
 	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
 
 	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
+	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
 	initializeSyscalls(kernelMemoryManager, pipeRegistry);
-	processManager_init(kernelMemoryManager, pipeRegistry);
+	processManager_init(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
 	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));
 	keyboard_setInterruptHandler(interruptTheForeground);
