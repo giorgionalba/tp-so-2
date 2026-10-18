@@ -21,6 +21,7 @@
 
 static MemoryManagerADT memoryManager;
 static PipeRegistryADT pipeRegistry;
+static SemaphoreRegistryADT semaphoreRegistry;
 static Pid nextPid;
 static Pid foregroundJob;
 
@@ -257,14 +258,16 @@ static int waitWithInterruptsDisabled(Pid childPid, int64_t *exitCode) {
 static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
 	closeDescriptors(process);
+	semaphoreRegistry_releaseAll(semaphoreRegistry, process->pid);
 	giveTheForegroundBackIfTheJobEnded(process);
 	orphanChildrenOf(process->pid);
 	wakeParentWaitingFor(process);
 }
 
-void processManager_init(MemoryManagerADT manager, PipeRegistryADT registry) {
+void processManager_init(MemoryManagerADT manager, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores) {
 	memoryManager = manager;
-	pipeRegistry = registry;
+	pipeRegistry = pipes;
+	semaphoreRegistry = semaphores;
 	nextPid = FIRST_CREATED_PID;
 	foregroundJob = SHELL_PID;
 	processTable_init();

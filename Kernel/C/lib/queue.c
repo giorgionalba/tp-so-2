@@ -93,6 +93,14 @@ bool removeFromQueue(QueueADT queue, void *element) {
 	return false;
 }
 
+bool isInQueue(QueueADT queue, void *element) {
+	for (Node *node = queue->first; node != NULL; node = node->next) {
+		if (node->element == element)
+			return true;
+	}
+	return false;
+}
+
 bool isQueueEmpty(QueueADT queue) {
 	return queue->first == NULL;
 }

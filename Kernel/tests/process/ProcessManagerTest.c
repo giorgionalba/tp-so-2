@@ -16,6 +16,7 @@
 #include "support/MemoryManagerTestSupport.h"
 #include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
+#include "support/SemaphoreRegistryTestSupport.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define MEMORY_SMALLER_THAN_A_STACK 0x1000
@@ -1393,7 +1394,7 @@ inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySiz
 	blockerFakeReset(SHELL_PID);
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, memorySize);
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
-	processManager_init(memoryManager, pipeRegistry);
+	processManager_init(memoryManager, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	createdPid = INVALID_PID;
 	createdContext = NULL;

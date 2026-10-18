@@ -3,6 +3,7 @@
 
 #include "arch/cpu.h"
 #include "drivers/keyboardInput.h"
+#include "sync/processElement.h"
 
 static volatile char buffer[KEYBOARD_BUFFER_CAPACITY];
 static volatile uint64_t readIndex;
@@ -28,17 +29,9 @@ static char takeKey(void) {
 	return character;
 }
 
-static void *asQueueElement(int64_t reader) {
-	return (void *) (intptr_t) reader;
-}
-
-static int64_t asReader(void *element) {
-	return (int64_t) (intptr_t) element;
-}
-
 static void wakeTheFirstBlockedReader(void) {
 	while (!isQueueEmpty(waitingReaders)) {
-		int64_t reader = asReader(dequeue(waitingReaders));
+		int64_t reader = queueElementAsProcess(dequeue(waitingReaders));
 		if (blocker.isBlocked(reader)) {
 			blocker.wakeProcess(reader);
 			return;
@@ -47,7 +40,7 @@ static void wakeTheFirstBlockedReader(void) {
 }
 
 static bool blockUntilAKeyArrives(void) {
-	void *reader = asQueueElement(blocker.currentProcess());
+	void *reader = processAsQueueElement(blocker.currentProcess());
 	if (!enqueue(waitingReaders, reader))
 		return false;
 	blocker.blockCurrentProcess();

@@ -6,6 +6,7 @@
 #include "syscalls/syscallWrappers.h"
 
 #define INHERITED_FOREGROUND true
+#define SEMAPHORE_SUCCESS 0
 
 int64_t my_getpid() {
   return getPid();
@@ -37,19 +38,19 @@ int64_t my_unblock(uint64_t pid) {
 }
 
 int64_t my_sem_open(char *sem_id, uint64_t initialValue) {
-  return 0;
+  return openSemaphore(sem_id, initialValue) == SEMAPHORE_SUCCESS;
 }
 
 int64_t my_sem_wait(char *sem_id) {
-  return 0;
+  return waitSemaphore(sem_id);
 }
 
 int64_t my_sem_post(char *sem_id) {
-  return 0;
+  return postSemaphore(sem_id);
 }
 
 int64_t my_sem_close(char *sem_id) {
-  return 0;
+  return closeSemaphore(sem_id);
 }
 
 int64_t my_yield() {

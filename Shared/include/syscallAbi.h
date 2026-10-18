@@ -23,6 +23,10 @@ typedef enum {
 	SYS_PIPE,
 	SYS_PIPE_OPEN,
 	SYS_CLOSE,
+	SYS_SEM_OPEN,
+	SYS_SEM_WAIT,
+	SYS_SEM_POST,
+	SYS_SEM_CLOSE,
 	SYS_COUNT
 } Syscall;
 

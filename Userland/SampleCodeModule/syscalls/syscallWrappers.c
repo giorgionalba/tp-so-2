@@ -107,6 +107,22 @@ int64_t closeDescriptor(int64_t descriptor) {
     return (int64_t)int80(SYS_CLOSE, (uint64_t)descriptor, 0, 0, 0, 0);
 }
 
+int64_t openSemaphore(const char *name, uint64_t initialValue) {
+    return (int64_t)int80(SYS_SEM_OPEN, (uint64_t)name, initialValue, 0, 0, 0);
+}
+
+int64_t waitSemaphore(const char *name) {
+    return (int64_t)int80(SYS_SEM_WAIT, (uint64_t)name, 0, 0, 0, 0);
+}
+
+int64_t postSemaphore(const char *name) {
+    return (int64_t)int80(SYS_SEM_POST, (uint64_t)name, 0, 0, 0, 0);
+}
+
+int64_t closeSemaphore(const char *name) {
+    return (int64_t)int80(SYS_SEM_CLOSE, (uint64_t)name, 0, 0, 0, 0);
+}
+
 void printString(const char *str) {
     while (*str)
         putChar((unsigned char)*str++);

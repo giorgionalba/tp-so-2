@@ -33,6 +33,10 @@ uint64_t listProcesses(ProcessInfo *buffer, size_t capacity);
 int64_t  createAnonymousPipe(int64_t descriptors[2]);
 int64_t  openPipe(const char *name, PipeMode mode);
 int64_t  closeDescriptor(int64_t descriptor);
+int64_t  openSemaphore(const char *name, uint64_t initialValue);
+int64_t  waitSemaphore(const char *name);
+int64_t  postSemaphore(const char *name);
+int64_t  closeSemaphore(const char *name);
 
 void printString(const char *str);
 void printError(const char *text);
