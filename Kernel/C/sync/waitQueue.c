@@ -7,6 +7,7 @@
 struct WaitQueueCDT {
 	MemoryManagerADT memoryManager;
 	QueueADT waiting;
+	QueueADT woken;
 	Blocker blocker;
 };
 
@@ -16,7 +17,10 @@ WaitQueueADT createWaitQueue(MemoryManagerADT memoryManager, Blocker blocker) {
 		return NULL;
 
 	waitQueue->waiting = createQueue(memoryManager);
-	if (waitQueue->waiting == NULL) {
+	waitQueue->woken = createQueue(memoryManager);
+	if (waitQueue->waiting == NULL || waitQueue->woken == NULL) {
+		destroyQueue(waitQueue->waiting);
+		destroyQueue(waitQueue->woken);
 		freeMemory(memoryManager, waitQueue);
 		return NULL;
 	}
@@ -31,6 +35,7 @@ void destroyWaitQueue(WaitQueueADT waitQueue) {
 		return;
 
 	destroyQueue(waitQueue->waiting);
+	destroyQueue(waitQueue->woken);
 	freeMemory(waitQueue->memoryManager, waitQueue);
 }
 
@@ -61,14 +66,17 @@ bool waitQueue_blockUntilWoken(WaitQueueADT waitQueue) {
 
 	while (isInQueue(waitQueue->waiting, process))
 		waitQueue->blocker.blockCurrentProcess();
+
+	removeFromQueue(waitQueue->woken, process);
 	return true;
 }
 
 bool waitQueue_wakeOne(WaitQueueADT waitQueue) {
-	if (isQueueEmpty(waitQueue->waiting))
+	void *process;
+	if (!moveFirstToQueue(waitQueue->waiting, waitQueue->woken, &process))
 		return false;
 
-	wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting));
+	wakeIfBlocked(waitQueue, process);
 	return true;
 }
 
@@ -77,6 +85,9 @@ void waitQueue_wakeAll(WaitQueueADT waitQueue) {
 		wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting));
 }
 
-void waitQueue_forget(WaitQueueADT waitQueue, int64_t process) {
-	removeFromQueue(waitQueue->waiting, processAsQueueElement(process));
+bool waitQueue_forget(WaitQueueADT waitQueue, int64_t process) {
+	void *element = processAsQueueElement(process);
+
+	removeFromQueue(waitQueue->waiting, element);
+	return removeFromQueue(waitQueue->woken, element);
 }

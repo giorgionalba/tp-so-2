@@ -17,6 +17,7 @@
 #include "process/ProcessTableTest.h"
 #include "process/SchedulerTest.h"
 #include "support/CuTest.h"
+#include "sync/SemaphoreTest.h"
 #include "sync/SpinlockTest.h"
 #include "sync/WaitQueueTest.h"
 #include "syscalls/IoSyscallsTest.h"
@@ -50,6 +51,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getPipeSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
 	CuSuiteAddSuite(suite, getWaitQueueTestSuite());
+	CuSuiteAddSuite(suite, getSemaphoreTestSuite());
 	CuSuiteAddSuite(suite, getPipeTestSuite());
 	CuSuiteAddSuite(suite, getPipeRegistryTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
