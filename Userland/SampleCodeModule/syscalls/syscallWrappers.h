@@ -15,7 +15,7 @@
 uint64_t putChar(unsigned char character);
 uint64_t writeToStdout(const char *buffer, size_t length);
 uint64_t writeToStderr(const char *buffer, size_t length);
-uint64_t readChar(unsigned char * character);
+int64_t  readFromStdin(char *buffer, size_t length);
 void     clearShell(void);
 uint64_t getTicks(void);
 void     setFontColor(uint32_t color);

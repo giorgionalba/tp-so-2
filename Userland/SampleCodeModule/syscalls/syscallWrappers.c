@@ -17,8 +17,8 @@ uint64_t writeToStderr(const char *buffer, size_t length) {
     return int80(SYS_WRITE, STDERR, (uint64_t)buffer, length, 0, 0);
 }
 
-uint64_t readChar(unsigned char * character) {
-    return int80(SYS_READ, STDIN, (uint64_t)character, 1, 0, 0);
+int64_t readFromStdin(char *buffer, size_t length) {
+    return (int64_t)int80(SYS_READ, STDIN, (uint64_t)buffer, length, 0, 0);
 }
 
 void clearShell(void) {
