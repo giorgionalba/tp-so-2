@@ -149,12 +149,3 @@ void printHex64(uint64_t value) {
     for (int i = 15; i >= 0; i--)
         putChar(digits[(value >> (i * 4)) & 0xF]);
 }
-
-uint64_t strToUint64(const char *s) {
-    while (*s == ' ' || *s == '\t') s++;
-    uint64_t result = 0;
-    while (*s >= '0' && *s <= '9')
-        result = result * 10 + (unsigned char)(*s++ - '0');
-    return result;
-}
-

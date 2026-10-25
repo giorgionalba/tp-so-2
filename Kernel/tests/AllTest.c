@@ -30,6 +30,7 @@
 #include "userland/CommandLineTest.h"
 #include "userland/FormatterTest.h"
 #include "userland/RedTest.h"
+#include "userland/StdlibTest.h"
 #include "userland/StringTest.h"
 
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
@@ -59,6 +60,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getPipeRegistryTestSuite());
 	CuSuiteAddSuite(suite, getQueueTestSuite());
 	CuSuiteAddSuite(suite, getStringTestSuite());
+	CuSuiteAddSuite(suite, getStdlibTestSuite());
 	CuSuiteAddSuite(suite, getStringUtilsTestSuite());
 	CuSuiteAddSuite(suite, getFormatterTestSuite());
 	CuSuiteAddSuite(suite, getCommandLineTestSuite());
