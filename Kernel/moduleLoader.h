@@ -1,7 +1,6 @@
-#ifndef MODULELOADER_H
-#define MODULELOADER_H
+#ifndef MODULE_LOADER_H
+#define MODULE_LOADER_H
 
-void loadModules(void * payloadStart, void ** moduleTargetAddress);
-
+void loadModules(void *payloadStart, void **targetModuleAddress);
 
 #endif
