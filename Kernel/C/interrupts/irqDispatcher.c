@@ -1,26 +1,17 @@
-#include "drivers/time.h"
 #include <stdint.h>
 #include "drivers/keyboardDriver.h"
+#include "drivers/time.h"
 
-static void int_20();
-static void int_21();
+#define TIMER_IRQ 0
+#define KEYBOARD_IRQ 1
 
 void irqDispatcher(uint64_t irq) {
 	switch (irq) {
-		case 0:
-			int_20();
+		case TIMER_IRQ:
+			timer_handler();
 			break;
-		case 1:
-			int_21();
+		case KEYBOARD_IRQ:
+			readKeyboard();
 			break;
 	}
-	return;
-}
-
-void int_20() {
-	timer_handler();
-}
-
-void int_21() {
-	readKeyboard();
 }
