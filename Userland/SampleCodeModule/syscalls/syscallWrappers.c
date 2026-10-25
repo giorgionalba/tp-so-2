@@ -1,11 +1,13 @@
 #include <stdint.h>
 #include "syscalls/syscallWrappers.h"
 
+#define SINGLE_CHARACTER 1
+
 extern uint64_t int80(uint64_t rdi, ...);
 
 uint64_t putChar(unsigned char character) {
     unsigned char buffer[] = {character};
-    return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, 1, 0, 0);
+    return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, SINGLE_CHARACTER, 0, 0);
 }
 
 uint64_t writeToStdout(const char *buffer, size_t length) {
@@ -16,8 +18,8 @@ uint64_t writeToStderr(const char *buffer, size_t length) {
     return int80(SYS_WRITE, STDERR, (uint64_t)buffer, length, 0, 0);
 }
 
-uint64_t readChar(unsigned char * character) {
-    return int80(SYS_READ, STDIN, (uint64_t)character, 1, 0, 0);
+uint64_t readChar(unsigned char *character) {
+    return int80(SYS_READ, STDIN, (uint64_t)character, SINGLE_CHARACTER, 0, 0);
 }
 
 void clearShell(void) {
