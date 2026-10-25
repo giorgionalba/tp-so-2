@@ -17,43 +17,31 @@ extern uint8_t endOfKernelBinary;
 extern uint8_t endOfKernel;
 
 static const uint64_t PageSize = 0x1000;
+static const uint64_t KernelStackPages = 8;
 
 extern void cpu_hlt(void);
 extern void idleProcess(void);
 
 static void *const sampleCodeModuleAddress = (void *)0x400000;
 
-// Heap del kernel: arranca despues de sampleCodeModule (0x400000) y del stack del kernel.
-// La primera pagina guarda el estado del memory manager y el resto es la memoria administrada.
-static void *const heapStartAddress = (void *)0x600000;
+static void *const kernelHeapStartAddress = (void *)0x600000;
 
 static const uint16_t *const totalRamMiBAddress = (uint16_t *)0x5020;
 static const uint64_t BytesPerMiB = 0x100000;
 
-static MemoryManagerADT kernelMemoryManager;
-
 typedef int (*EntryPoint)();
 
-//Limpia la seccion BSS (variables no inicializadas) poniendolas a cero
-void clearBSS(void * bssAddress, uint64_t bssSize)
-{
+static void clearBSS(void *bssAddress, uint64_t bssSize) {
 	memset(bssAddress, 0, bssSize);
 }
 
-//Retorna la direccion base del stack
-void * getStackBase()
-{
-	return (void*)(
-		(uint64_t)&endOfKernel
-		+ PageSize * 8				//The size of the stack itself, 32KiB
-		- sizeof(uint64_t)			//Begin at the top of the stack
-	);
+void *getStackBase(void) {
+	uint64_t stackEnd = (uint64_t)&endOfKernel + PageSize * KernelStackPages;
+	return (void *)(stackEnd - sizeof(uint64_t));
 }
 
-//Incializa el kernel, cargando los modulos en memoria y limpiando la seccion BSS
-void * initializeKernelBinary()
-{
-	void * moduleAddresses[] = {
+void *initializeKernelBinary(void) {
+	void *moduleAddresses[] = {
 		sampleCodeModuleAddress
 	};
 
@@ -85,19 +73,30 @@ static void interruptTheForeground(void) {
 	processManager_killForeground();
 }
 
-int main()
-{	
+static MemoryManagerADT createKernelMemoryManager(void) {
 	uint64_t ramEnd = *totalRamMiBAddress * BytesPerMiB;
-	uint8_t *managedMemory = (uint8_t *)heapStartAddress + MEMORY_MANAGER_STATE_SIZE;
-	kernelMemoryManager = createMemoryManager(heapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
+	uint8_t *managedMemory = (uint8_t *)kernelHeapStartAddress + MEMORY_MANAGER_STATE_SIZE;
+	return createMemoryManager(kernelHeapStartAddress, managedMemory, ramEnd - (uint64_t)managedMemory);
+}
 
+static void initializeKernelServices(void) {
+	MemoryManagerADT kernelMemoryManager = createKernelMemoryManager();
 	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
 	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
 	initializeSyscalls(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
 	processManager_init(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
-	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
+	scheduler_init(idleProcess, SHELL_PID);
 	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));
 	keyboard_setInterruptHandler(interruptTheForeground);
+}
+
+static void haltForever(void) {
+	while (1)
+		cpu_hlt();
+}
+
+int main() {
+	initializeKernelServices();
 	load_idt();
 
 	pic_unmask_keyboard();
@@ -106,9 +105,6 @@ int main()
 	vdClear();
 
 	((EntryPoint)sampleCodeModuleAddress)();
-	
-	while (1) {
-		cpu_hlt();
-	}
 
+	haltForever();
 }
