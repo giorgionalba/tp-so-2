@@ -102,7 +102,7 @@ static void haltForever(void) {
 
 int main() {
 	initializeKernelServices();
-	load_idt();
+	loadIdtAndEnableInterrupts();
 
 	pic_unmask_keyboard();
 	enable_interrupts();
