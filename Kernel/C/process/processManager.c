@@ -4,6 +4,7 @@
 #include "arch/cpu.h"
 #include "lib/stringUtils.h"
 #include "process/contextSwitch.h"
+#include "process/jobControl.h"
 #include "process/processArguments.h"
 #include "process/processContext.h"
 #include "process/processManager.h"
@@ -23,7 +24,6 @@ static MemoryManagerADT memoryManager;
 static PipeRegistryADT pipeRegistry;
 static SemaphoreRegistryADT semaphoreRegistry;
 static Pid nextPid;
-static Pid foregroundJob;
 
 static void startProcess(ProcessMain main, uint64_t argc, char **argv) {
 	processManager_exitCurrent(main(argc, argv));
@@ -124,71 +124,6 @@ static void wakeParentWaitingFor(const ProcessControlBlock *child) {
 	scheduler_unblock(parent->pid);
 }
 
-static bool isInTheForeground(const ProcessControlBlock *process) {
-	return process_isAlive(process) && process->jobId == foregroundJob;
-}
-
-static bool isForegroundChild(const ProcessControlBlock *process) {
-	return process->pid != SHELL_PID && isInTheForeground(process);
-}
-
-static bool isMemberOf(const ProcessControlBlock *process, Pid jobId) {
-	return process_isAlive(process) && process->jobId == jobId && process->parentPid == SHELL_PID;
-}
-
-static bool wantsOwnJob(const ProcessRequest *request) {
-	return request->sharesJobWith == OWN_JOB;
-}
-
-static bool canShareTheJobOf(Pid partnerPid, Pid creatorPid) {
-	const ProcessControlBlock *partner = processTable_findAlive(partnerPid);
-	return partner != NULL && partner->parentPid == creatorPid;
-}
-
-static bool isAValidJobRequest(const ProcessRequest *request, Pid creatorPid) {
-	return wantsOwnJob(request) || canShareTheJobOf(request->sharesJobWith, creatorPid);
-}
-
-static void startOwnJob(ProcessControlBlock *process, const ProcessControlBlock *creator, bool foreground) {
-	bool takesTheForeground = foreground && isInTheForeground(creator);
-
-	process->jobId = takesTheForeground && creator->pid != SHELL_PID ? creator->jobId : process->pid;
-	if (takesTheForeground && creator->pid == SHELL_PID)
-		foregroundJob = process->jobId;
-}
-
-static void assignJob(ProcessControlBlock *process, const ProcessRequest *request) {
-	if (wantsOwnJob(request))
-		startOwnJob(process, processTable_find(process->parentPid), request->foreground);
-	else
-		process->jobId = processTable_find(request->sharesJobWith)->jobId;
-}
-
-static bool hasAnotherMember(Pid jobId, const ProcessControlBlock *leaving) {
-	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		const ProcessControlBlock *process = processTable_at(i);
-		if (process != leaving && isMemberOf(process, jobId))
-			return true;
-	}
-	return false;
-}
-
-static void sendTheJobToTheBackground(Pid jobId) {
-	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		ProcessControlBlock *process = processTable_at(i);
-		if (process->state != FREE && process->jobId == jobId)
-			process->jobId = process->pid;
-	}
-}
-
-static void giveTheForegroundBackIfTheJobEnded(const ProcessControlBlock *leaving) {
-	if (!isMemberOf(leaving, foregroundJob) || hasAnotherMember(foregroundJob, leaving))
-		return;
-
-	sendTheJobToTheBackground(foregroundJob);
-	foregroundJob = SHELL_PID;
-}
-
 static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
 	EntryCall call = {
 		.entryPoint = (uint64_t) startProcess,
@@ -222,7 +157,7 @@ static bool prepareToRun(ProcessControlBlock *process, const ProcessRequest *req
 static Pid createWithInterruptsDisabled(const ProcessRequest *request) {
 	releaseOrphanZombies();
 	Pid creatorPid = scheduler_getCurrentPid();
-	if (!isAValidJobRequest(request, creatorPid))
+	if (!jobControl_acceptsRequest(request, creatorPid))
 		return INVALID_PID;
 
 	ProcessControlBlock *process = processTable_reserve(nextPid);
@@ -233,7 +168,7 @@ static Pid createWithInterruptsDisabled(const ProcessRequest *request) {
 	if (!prepareToRun(process, request))
 		return INVALID_PID;
 
-	assignJob(process, request);
+	jobControl_assign(process, request);
 	return nextPid++;
 }
 
@@ -262,7 +197,7 @@ static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
 	closeDescriptors(process);
 	semaphoreRegistry_releaseAll(semaphoreRegistry, process->pid);
-	giveTheForegroundBackIfTheJobEnded(process);
+	jobControl_leave(process);
 	orphanChildrenOf(process->pid);
 	wakeParentWaitingFor(process);
 }
@@ -277,12 +212,11 @@ void processManager_init(MemoryManagerADT manager, PipeRegistryADT pipes, Semaph
 	pipeRegistry = pipes;
 	semaphoreRegistry = semaphores;
 	nextPid = FIRST_CREATED_PID;
-	foregroundJob = SHELL_PID;
 	processTable_init();
 	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
 	describe(shell, SHELL_NAME, INVALID_PID);
 	fileDescriptorTable_init(&shell->fileDescriptors);
-	shell->jobId = SHELL_PID;
+	jobControl_init(shell);
 }
 
 Pid processManager_create(const ProcessRequest *request) {
@@ -361,20 +295,9 @@ int processManager_kill(Pid pid) {
 	return runWithInterruptsDisabled(killWithInterruptsDisabled, pid);
 }
 
-static size_t collectTheForeground(Pid foreground[]) {
-	size_t count = 0;
-
-	for (size_t i = 0; i < MAX_PROCESSES; i++) {
-		const ProcessControlBlock *process = processTable_at(i);
-		if (isForegroundChild(process))
-			foreground[count++] = process->pid;
-	}
-	return count;
-}
-
 static int killTheForegroundWithInterruptsDisabled(void) {
 	Pid foreground[MAX_PROCESSES];
-	size_t count = collectTheForeground(foreground);
+	size_t count = jobControl_collectTheForeground(foreground);
 	Pid runningPid = scheduler_getCurrentPid();
 	bool runningIsInTheForeground = false;
 
@@ -407,7 +330,7 @@ int processManager_unblock(Pid pid) {
 
 static bool isForegroundWithInterruptsDisabled(Pid pid) {
 	const ProcessControlBlock *process = processTable_find(pid);
-	return process != NULL && isInTheForeground(process);
+	return process != NULL && jobControl_isInTheForeground(process);
 }
 
 bool processManager_isForeground(Pid pid) {
@@ -494,7 +417,7 @@ static ProcessInfo describeForListing(const ProcessControlBlock *process) {
 		.priority = process->priority,
 		.stackPointer = process->rsp,
 		.basePointer = basePointerOf(process),
-		.foreground = isInTheForeground(process),
+		.foreground = jobControl_isInTheForeground(process),
 	};
 	copyString(info.name, process->name, PROCESS_NAME_CAPACITY);
 	return info;
