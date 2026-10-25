@@ -1,6 +1,3 @@
-; ============================================================
-; Globals
-; ============================================================
 GLOBAL _cli
 GLOBAL _sti
 GLOBAL picMasterMask
@@ -18,9 +15,6 @@ GLOBAL exception_getRegs
 
 GLOBAL _syscallHandler
 
-; ============================================================
-; Externals
-; ============================================================
 EXTERN irqDispatcher
 EXTERN exceptionDispatcher
 EXTERN getStackBase
@@ -28,9 +22,6 @@ EXTERN syscallDispatcher
 EXTERN schedule
 EXTERN scheduler_yield
 
-; ============================================================
-; Constantes del PIC
-; ============================================================
 %define PIC_MASTER_COMMAND_PORT 0x20
 %define PIC_MASTER_DATA_PORT    0x21
 %define PIC_SLAVE_DATA_PORT     0xA1
@@ -38,9 +29,19 @@ EXTERN scheduler_yield
 %define IRQ_TIMER               0
 %define IRQ_KEYBOARD            1
 
-; ============================================================
-; Macros
-; ============================================================
+%define EXCEPTION_ZERO_DIVISION    0
+%define EXCEPTION_INVALID_OPCODE   1
+%define EXCEPTION_REGS_COUNT       18
+%define REGISTER_SIZE              8
+%define RSP_SLOT                   15
+%define RIP_SLOT                   16
+%define RFLAGS_SLOT                17
+%define IRET_RIP_OFFSET            0
+%define IRET_RFLAGS_OFFSET         16
+%define IRET_RSP_OFFSET            24
+%define SAMPLE_CODE_MODULE_ADDRESS 0x400000
+%define STACK_ALIGNMENT_PADDING    8
+
 SECTION .text
 
 %macro pushState 0
@@ -82,32 +83,32 @@ SECTION .text
 ; Guarda registros generales al buffer de excepcion.
 ; Debe llamarse antes de pushState (registros aun tienen valores del codigo que fallo).
 %macro saveGeneralRegs 0
-	mov [exceptionRegs + 0*8],  rax
-	mov [exceptionRegs + 1*8],  rbx
-	mov [exceptionRegs + 2*8],  rcx
-	mov [exceptionRegs + 3*8],  rdx
-	mov [exceptionRegs + 4*8],  rsi
-	mov [exceptionRegs + 5*8],  rdi
-	mov [exceptionRegs + 6*8],  rbp
-	mov [exceptionRegs + 7*8],  r8
-	mov [exceptionRegs + 8*8],  r9
-	mov [exceptionRegs + 9*8],  r10
-	mov [exceptionRegs + 10*8], r11
-	mov [exceptionRegs + 11*8], r12
-	mov [exceptionRegs + 12*8], r13
-	mov [exceptionRegs + 13*8], r14
-	mov [exceptionRegs + 14*8], r15
+	mov [exceptionRegs + 0*REGISTER_SIZE], rax
+	mov [exceptionRegs + 1*REGISTER_SIZE], rbx
+	mov [exceptionRegs + 2*REGISTER_SIZE], rcx
+	mov [exceptionRegs + 3*REGISTER_SIZE], rdx
+	mov [exceptionRegs + 4*REGISTER_SIZE], rsi
+	mov [exceptionRegs + 5*REGISTER_SIZE], rdi
+	mov [exceptionRegs + 6*REGISTER_SIZE], rbp
+	mov [exceptionRegs + 7*REGISTER_SIZE], r8
+	mov [exceptionRegs + 8*REGISTER_SIZE], r9
+	mov [exceptionRegs + 9*REGISTER_SIZE], r10
+	mov [exceptionRegs + 10*REGISTER_SIZE], r11
+	mov [exceptionRegs + 11*REGISTER_SIZE], r12
+	mov [exceptionRegs + 12*REGISTER_SIZE], r13
+	mov [exceptionRegs + 13*REGISTER_SIZE], r14
+	mov [exceptionRegs + 14*REGISTER_SIZE], r15
 %endmacro
 
 ; Lee RIP, RFLAGS y RSP aproximado desde el stack frame de la excepcion.
 ; Para excepciones sin cambio de privilegio: [rsp]=RIP, [rsp+8]=CS, [rsp+16]=RFLAGS.
 %macro saveSpecialRegs 0
-	mov rax, [rsp]
-	mov [exceptionRegs + 16*8], rax   ; RIP
-	mov rax, [rsp + 16]
-	mov [exceptionRegs + 17*8], rax   ; RFLAGS
-	lea rax, [rsp + 24]
-	mov [exceptionRegs + 15*8], rax   ; RSP (antes de la excepcion)
+	mov rax, [rsp + IRET_RIP_OFFSET]
+	mov [exceptionRegs + RIP_SLOT*REGISTER_SIZE], rax
+	mov rax, [rsp + IRET_RFLAGS_OFFSET]
+	mov [exceptionRegs + RFLAGS_SLOT*REGISTER_SIZE], rax
+	lea rax, [rsp + IRET_RSP_OFFSET]
+	mov [exceptionRegs + RSP_SLOT*REGISTER_SIZE], rax
 %endmacro
 
 %macro irqHandlerMaster 1
@@ -129,14 +130,10 @@ SECTION .text
 	call exceptionDispatcher
 	popState
 	call getStackBase
-	mov [rsp+24], rax
-	mov rax, 0x400000
-	mov [rsp], rax
+	mov [rsp + IRET_RSP_OFFSET], rax
+	mov rax, SAMPLE_CODE_MODULE_ADDRESS
+	mov [rsp + IRET_RIP_OFFSET], rax
 %endmacro
-
-; ============================================================
-; Utilidades
-; ============================================================
 
 exception_getRegs:
 	mov rax, exceptionRegs
@@ -176,10 +173,6 @@ haltcpu:
 	hlt
 	ret
 
-; ============================================================
-; IRQ handlers
-; ============================================================
-
 _irq00Handler:
 	pushState
 
@@ -207,21 +200,13 @@ _rescheduleHandler:
 	popState
 	iretq
 
-; ============================================================
-; Exception handlers
-; ============================================================
-
 _exception00Handler:
-	exceptionHandler 0
+	exceptionHandler EXCEPTION_ZERO_DIVISION
 	iretq
 
 _exception06Handler:
-	exceptionHandler 1
+	exceptionHandler EXCEPTION_INVALID_OPCODE
 	iretq
-
-; ============================================================
-; Syscall handlers
-; ============================================================
 
 _syscallHandler:
 	push rbx
@@ -230,10 +215,10 @@ _syscallHandler:
 	push r14
 	push r15
 	xor eax, eax
-	sub rsp, 8
+	sub rsp, STACK_ALIGNMENT_PADDING
 
 	call syscallDispatcher
-	add rsp, 8
+	add rsp, STACK_ALIGNMENT_PADDING
 
 	pop r15
 	pop r14
@@ -242,8 +227,5 @@ _syscallHandler:
 	pop rbx
 	iretq
 
-; ============================================================
-; BSS
-; ============================================================
 SECTION .bss
-	exceptionRegs resq 18
+	exceptionRegs resq EXCEPTION_REGS_COUNT
