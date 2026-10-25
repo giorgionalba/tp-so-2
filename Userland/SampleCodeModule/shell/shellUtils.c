@@ -1,35 +1,54 @@
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
+#define END_OF_LINE '\n'
+#define BACKSPACE '\b'
+#define STRING_TERMINATOR '\0'
+#define TERMINATOR_SIZE 1
+#define FIRST_PRINTABLE_CHARACTER ' '
+#define LAST_PRINTABLE_CHARACTER '~'
+
+static bool isPrintable(unsigned char character) {
+    return character >= FIRST_PRINTABLE_CHARACTER && character <= LAST_PRINTABLE_CHARACTER;
+}
+
+static void eraseLastCharacter(char *buffer, int *length) {
+    if (*length == 0)
+        return;
+
+    buffer[--(*length)] = STRING_TERMINATOR;
+    putChar(BACKSPACE);
+}
+
+static void appendCharacter(char *buffer, int *length, int maxLen, unsigned char character) {
+    if (!isPrintable(character) || *length >= maxLen - TERMINATOR_SIZE)
+        return;
+
+    buffer[(*length)++] = (char)character;
+    putChar(character);
+}
+
 int readLine(char *buffer, int maxLen) {
-    int i = 0;
-    unsigned char c = 0;
+    int length = 0;
+    unsigned char character = 0;
 
-    while (1) {
-        if (readChar(&c) <= 0)
+    while (true) {
+        if (readChar(&character) <= 0)
             continue;
 
-        if (c == '\n') {
-            buffer[i] = '\0';
-            putChar('\n');
-            return i;
+        if (character == END_OF_LINE) {
+            buffer[length] = STRING_TERMINATOR;
+            putChar(END_OF_LINE);
+            return length;
         }
 
-        if (c == '\b') {
-            if (i > 0) {
-                i--;
-                buffer[i] = '\0';
-                putChar('\b');
-            }
-            continue;
-        }
-
-        if (c >= 32 && c <= 126 && i < maxLen - 1) {
-            buffer[i++] = (char)c;
-            putChar(c);
-        }
+        if (character == BACKSPACE)
+            eraseLastCharacter(buffer, &length);
+        else
+            appendCharacter(buffer, &length, maxLen, character);
     }
 }
 
