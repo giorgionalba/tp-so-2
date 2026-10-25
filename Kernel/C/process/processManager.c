@@ -414,27 +414,38 @@ int processManager_unblock(Pid pid) {
 	return runWithInterruptsDisabled(unblockWithInterruptsDisabled, pid);
 }
 
-static int isForegroundWithInterruptsDisabled(Pid pid) {
+static bool isForegroundWithInterruptsDisabled(Pid pid) {
 	const ProcessControlBlock *process = processTable_find(pid);
 	return process != NULL && isInTheForeground(process);
 }
 
 bool processManager_isForeground(Pid pid) {
-	return runWithInterruptsDisabled(isForegroundWithInterruptsDisabled, pid);
+	InterruptState previousState = saveInterruptStateAndDisable();
+	bool foreground = isForegroundWithInterruptsDisabled(pid);
+	restoreInterruptState(previousState);
+	return foreground;
+}
+
+static IoTarget ioTargetWithInterruptsDisabled(Pid pid, uint64_t fd) {
+	const ProcessControlBlock *process = processTable_find(pid);
+	return process == NULL ? IO_CLOSED : fileDescriptorTable_targetOf(&process->fileDescriptors, fd);
 }
 
 IoTarget processManager_ioTargetOf(Pid pid, uint64_t fd) {
 	InterruptState previousState = saveInterruptStateAndDisable();
-	const ProcessControlBlock *process = processTable_find(pid);
-	IoTarget target = process == NULL ? IO_CLOSED : fileDescriptorTable_targetOf(&process->fileDescriptors, fd);
+	IoTarget target = ioTargetWithInterruptsDisabled(pid, fd);
 	restoreInterruptState(previousState);
 	return target;
 }
 
+static PipeADT pipeWithInterruptsDisabled(Pid pid, uint64_t fd) {
+	const ProcessControlBlock *process = processTable_find(pid);
+	return process == NULL ? NULL : fileDescriptorTable_pipeOf(&process->fileDescriptors, fd);
+}
+
 PipeADT processManager_pipeOf(Pid pid, uint64_t fd) {
 	InterruptState previousState = saveInterruptStateAndDisable();
-	const ProcessControlBlock *process = processTable_find(pid);
-	PipeADT pipe = process == NULL ? NULL : fileDescriptorTable_pipeOf(&process->fileDescriptors, fd);
+	PipeADT pipe = pipeWithInterruptsDisabled(pid, fd);
 	restoreInterruptState(previousState);
 	return pipe;
 }
