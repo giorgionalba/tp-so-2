@@ -11,4 +11,4 @@ void printError(const char *text);
 void printUint64(uint64_t number);
 void printHex64(uint64_t value);
 
-#endif // STDIO_H
+#endif

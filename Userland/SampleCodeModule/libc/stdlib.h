@@ -9,4 +9,4 @@ void  free(void *allocation);
 
 uint64_t strToUint64(const char *text);
 
-#endif // STDLIB_H
+#endif
