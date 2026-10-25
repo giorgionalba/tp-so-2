@@ -1,6 +1,7 @@
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
 #include <stdint.h>
+#include <stdio.h>
 
 int readLine(char *buffer, int maxLen) {
     int i = 0;
