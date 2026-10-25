@@ -128,6 +128,11 @@ static bool isAlive(const ProcessControlBlock *process) {
 	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
 }
 
+static ProcessControlBlock *findAlive(Pid pid) {
+	ProcessControlBlock *process = processTable_find(pid);
+	return process != NULL && isAlive(process) ? process : NULL;
+}
+
 static bool isInTheForeground(const ProcessControlBlock *process) {
 	return isAlive(process) && process->jobId == foregroundJob;
 }
@@ -145,8 +150,8 @@ static bool wantsOwnJob(const ProcessRequest *request) {
 }
 
 static bool canShareTheJobOf(Pid partnerPid, Pid creatorPid) {
-	const ProcessControlBlock *partner = processTable_find(partnerPid);
-	return partner != NULL && isAlive(partner) && partner->parentPid == creatorPid;
+	const ProcessControlBlock *partner = findAlive(partnerPid);
+	return partner != NULL && partner->parentPid == creatorPid;
 }
 
 static bool isAValidJobRequest(const ProcessRequest *request, Pid creatorPid) {
@@ -424,8 +429,8 @@ PipeADT processManager_pipeOf(Pid pid, uint64_t fd) {
 }
 
 static int64_t openPipeWithInterruptsDisabled(Pid pid, PipeADT pipe, PipeEnd end, bool closeOnSpawn) {
-	ProcessControlBlock *process = processTable_find(pid);
-	if (process == NULL || !isAlive(process))
+	ProcessControlBlock *process = findAlive(pid);
+	if (process == NULL)
 		return CONTROL_ERROR;
 
 	int64_t fd = fileDescriptorTable_firstFree(&process->fileDescriptors);
@@ -446,8 +451,8 @@ int64_t processManager_openPipe(Pid pid, PipeADT pipe, PipeEnd end, bool closeOn
 }
 
 static int closeDescriptorWithInterruptsDisabled(Pid pid, uint64_t fd) {
-	ProcessControlBlock *process = processTable_find(pid);
-	if (process == NULL || !isAlive(process))
+	ProcessControlBlock *process = findAlive(pid);
+	if (process == NULL)
 		return CONTROL_ERROR;
 
 	if (fileDescriptorTable_targetOf(&process->fileDescriptors, fd) == IO_CLOSED)
