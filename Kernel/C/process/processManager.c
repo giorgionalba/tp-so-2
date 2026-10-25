@@ -269,6 +269,11 @@ static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	wakeParentWaitingFor(process);
 }
 
+static void terminate(ProcessControlBlock *process, int64_t exitCode) {
+	finish(process, exitCode);
+	scheduler_terminate(process->pid);
+}
+
 void processManager_init(MemoryManagerADT manager, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores) {
 	memoryManager = manager;
 	pipeRegistry = pipes;
@@ -302,36 +307,35 @@ int processManager_wait(Pid childPid, int64_t *exitCode) {
 void processManager_exitCurrent(int64_t exitCode) {
 	disableInterrupts();
 
-	Pid pid = scheduler_getCurrentPid();
-	ProcessControlBlock *process = processTable_find(pid);
+	ProcessControlBlock *process = processTable_find(scheduler_getCurrentPid());
 	if (process != NULL)
-		finish(process, exitCode);
-	scheduler_terminate(pid);
+		terminate(process, exitCode);
 	releaseOrphanZombies();
 
 	forceContextSwitch();
 }
 
-static bool canBeControlled(const ProcessControlBlock *process) {
-	return process != NULL && process->pid != SHELL_PID && isAlive(process);
+static ProcessControlBlock *findControllable(Pid pid) {
+	ProcessControlBlock *process = findAlive(pid);
+	return process != NULL && process->pid != SHELL_PID ? process : NULL;
 }
 
 static int killWithInterruptsDisabled(Pid pid) {
-	if (!canBeControlled(processTable_find(pid)))
+	ProcessControlBlock *process = findControllable(pid);
+	if (process == NULL)
 		return CONTROL_ERROR;
 
 	if (pid == scheduler_getCurrentPid()) {
 		processManager_exitCurrent(KILLED_EXIT_CODE);
 	} else {
-		finish(processTable_find(pid), KILLED_EXIT_CODE);
-		scheduler_terminate(pid);
+		terminate(process, KILLED_EXIT_CODE);
 		releaseOrphanZombies();
 	}
 	return CONTROL_SUCCESS;
 }
 
 static int blockWithInterruptsDisabled(Pid pid) {
-	if (!canBeControlled(processTable_find(pid)))
+	if (findControllable(pid) == NULL)
 		return CONTROL_ERROR;
 
 	scheduler_block(pid);
@@ -341,7 +345,7 @@ static int blockWithInterruptsDisabled(Pid pid) {
 }
 
 static int unblockWithInterruptsDisabled(Pid pid) {
-	if (!canBeControlled(processTable_find(pid)))
+	if (findControllable(pid) == NULL)
 		return CONTROL_ERROR;
 
 	scheduler_unblock(pid);
