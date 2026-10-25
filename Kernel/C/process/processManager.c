@@ -124,17 +124,8 @@ static void wakeParentWaitingFor(const ProcessControlBlock *child) {
 	scheduler_unblock(parent->pid);
 }
 
-static bool isAlive(const ProcessControlBlock *process) {
-	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
-}
-
-static ProcessControlBlock *findAlive(Pid pid) {
-	ProcessControlBlock *process = processTable_find(pid);
-	return process != NULL && isAlive(process) ? process : NULL;
-}
-
 static bool isInTheForeground(const ProcessControlBlock *process) {
-	return isAlive(process) && process->jobId == foregroundJob;
+	return process_isAlive(process) && process->jobId == foregroundJob;
 }
 
 static bool isForegroundChild(const ProcessControlBlock *process) {
@@ -142,7 +133,7 @@ static bool isForegroundChild(const ProcessControlBlock *process) {
 }
 
 static bool isMemberOf(const ProcessControlBlock *process, Pid jobId) {
-	return isAlive(process) && process->jobId == jobId && process->parentPid == SHELL_PID;
+	return process_isAlive(process) && process->jobId == jobId && process->parentPid == SHELL_PID;
 }
 
 static bool wantsOwnJob(const ProcessRequest *request) {
@@ -150,7 +141,7 @@ static bool wantsOwnJob(const ProcessRequest *request) {
 }
 
 static bool canShareTheJobOf(Pid partnerPid, Pid creatorPid) {
-	const ProcessControlBlock *partner = findAlive(partnerPid);
+	const ProcessControlBlock *partner = processTable_findAlive(partnerPid);
 	return partner != NULL && partner->parentPid == creatorPid;
 }
 
@@ -323,7 +314,7 @@ void processManager_exitCurrent(int64_t exitCode) {
 }
 
 static ProcessControlBlock *findControllable(Pid pid) {
-	ProcessControlBlock *process = findAlive(pid);
+	ProcessControlBlock *process = processTable_findAlive(pid);
 	return process != NULL && process->pid != SHELL_PID ? process : NULL;
 }
 
@@ -451,7 +442,7 @@ PipeADT processManager_pipeOf(Pid pid, uint64_t fd) {
 }
 
 static int64_t openPipeWithInterruptsDisabled(Pid pid, PipeADT pipe, PipeEnd end, bool closeOnSpawn) {
-	ProcessControlBlock *process = findAlive(pid);
+	ProcessControlBlock *process = processTable_findAlive(pid);
 	if (process == NULL)
 		return CONTROL_ERROR;
 
@@ -473,7 +464,7 @@ int64_t processManager_openPipe(Pid pid, PipeADT pipe, PipeEnd end, bool closeOn
 }
 
 static int closeDescriptorWithInterruptsDisabled(Pid pid, uint64_t fd) {
-	ProcessControlBlock *process = findAlive(pid);
+	ProcessControlBlock *process = processTable_findAlive(pid);
 	if (process == NULL)
 		return CONTROL_ERROR;
 
