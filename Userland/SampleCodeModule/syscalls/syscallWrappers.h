@@ -11,7 +11,6 @@
 #include "processInfo.h"
 #include "syscallAbi.h"
 
-
 uint64_t putChar(unsigned char character);
 uint64_t writeToStdout(const char *buffer, size_t length);
 uint64_t writeToStderr(const char *buffer, size_t length);
@@ -38,4 +37,4 @@ int64_t  waitSemaphore(const char *name);
 int64_t  postSemaphore(const char *name);
 int64_t  closeSemaphore(const char *name);
 
-#endif // SYSCALL_WRAPPERS_H
+#endif
