@@ -33,4 +33,8 @@ typedef struct {
 	FileDescriptorTable fileDescriptors;
 } ProcessControlBlock;
 
+static inline bool process_isAlive(const ProcessControlBlock *process) {
+	return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
+}
+
 #endif
