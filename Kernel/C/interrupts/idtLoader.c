@@ -6,49 +6,45 @@
 #include "interrupts/interrupts.h"
 #include "process/contextSwitch.h"
 
+#define IDT_ADDRESS 0
+#define OFFSET_LOW_MASK 0xFFFF
+#define OFFSET_MIDDLE_SHIFT 16
+#define OFFSET_MIDDLE_MASK 0xFFFF
+#define OFFSET_HIGH_SHIFT 32
+#define OFFSET_HIGH_MASK 0xFFFFFFFF
 
-#pragma pack(push)		/* Push de la alineación actual */
-#pragma pack (1) 		/* Alinear las siguiente estructuras a 1 byte */
-
-//
-
-/* Descriptor de interrupcion */
 typedef struct {
-  uint16_t offset_l, selector;
-  uint8_t cero, access;
-  uint16_t offset_m;
-  uint32_t offset_h, other_cero;
-} DESCR_INT;
+	uint16_t offsetLow;
+	uint16_t selector;
+	uint8_t zero;
+	uint8_t access;
+	uint16_t offsetMiddle;
+	uint32_t offsetHigh;
+	uint32_t reserved;
+} __attribute__((packed)) IdtEntry;
 
-#pragma pack(pop)		/* Reestablece la alinceación actual */
+static IdtEntry *idt = (IdtEntry *)IDT_ADDRESS;
 
-extern void _syscallHandler();
+static void setupIdtEntry(int index, uint64_t offset) {
+	idt[index].selector = KERNEL_CODE_SELECTOR;
+	idt[index].offsetLow = offset & OFFSET_LOW_MASK;
+	idt[index].offsetMiddle = (offset >> OFFSET_MIDDLE_SHIFT) & OFFSET_MIDDLE_MASK;
+	idt[index].offsetHigh = (offset >> OFFSET_HIGH_SHIFT) & OFFSET_HIGH_MASK;
+	idt[index].access = ACS_INT;
+	idt[index].zero = 0;
+	idt[index].reserved = 0;
+}
 
-DESCR_INT * idt = (DESCR_INT *) 0;	// IDT de 255 entradas
-
-static void setup_IDT_entry (int index, uint64_t offset);
-
-void load_idt() {
-
-  setup_IDT_entry(VECTOR_TIMER, (uint64_t)&_irq00Handler);
-  setup_IDT_entry(VECTOR_KEYBOARD, (uint64_t)&_irq01Handler);
-  setup_IDT_entry(VECTOR_DIVIDE_ERROR, (uint64_t)&_exception00Handler);
-  setup_IDT_entry(VECTOR_INVALID_OPCODE, (uint64_t)&_exception06Handler);
-  setup_IDT_entry(VECTOR_SYSCALL, (uint64_t)&_syscallHandler);
-  setup_IDT_entry(RESCHEDULE_INTERRUPT_VECTOR, (uint64_t)&_rescheduleHandler);
+void loadIdtAndEnableInterrupts(void) {
+	setupIdtEntry(VECTOR_TIMER, (uint64_t)&_irq00Handler);
+	setupIdtEntry(VECTOR_KEYBOARD, (uint64_t)&_irq01Handler);
+	setupIdtEntry(VECTOR_DIVIDE_ERROR, (uint64_t)&_exception00Handler);
+	setupIdtEntry(VECTOR_INVALID_OPCODE, (uint64_t)&_exception06Handler);
+	setupIdtEntry(VECTOR_SYSCALL, (uint64_t)&_syscallHandler);
+	setupIdtEntry(RESCHEDULE_INTERRUPT_VECTOR, (uint64_t)&_rescheduleHandler);
 
 	picMasterMask(PIC_MASTER_ONLY_TIMER);
 	picSlaveMask(PIC_SLAVE_ALL_MASKED);
 
 	_sti();
-}
-
-static void setup_IDT_entry (int index, uint64_t offset) {
-  idt[index].selector = KERNEL_CODE_SELECTOR;
-  idt[index].offset_l = offset & 0xFFFF;
-  idt[index].offset_m = (offset >> 16) & 0xFFFF;
-  idt[index].offset_h = (offset >> 32) & 0xFFFFFFFF;
-  idt[index].access = ACS_INT;
-  idt[index].cero = 0;
-  idt[index].other_cero = (uint64_t) 0;
 }

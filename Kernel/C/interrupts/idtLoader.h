@@ -1,9 +1,6 @@
+#ifndef IDT_LOADER_H
+#define IDT_LOADER_H
 
-#ifndef _IDTLOADER_H_
-#define _IDTLOADER_H_
-
-
-void load_idt();
-
+void loadIdtAndEnableInterrupts(void);
 
 #endif
