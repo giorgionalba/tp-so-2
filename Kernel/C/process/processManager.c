@@ -208,32 +208,39 @@ static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main
 	return buildInitialContext(process->stack, PROCESS_STACK_SIZE, &call);
 }
 
-static Pid createWithInterruptsDisabled(const ProcessRequest *request) {
-	releaseOrphanZombies();
-	if (!isAValidJobRequest(request, scheduler_getCurrentPid()))
-		return INVALID_PID;
-
-	ProcessControlBlock *process = processTable_reserve(nextPid);
-	if (process == NULL)
-		return INVALID_PID;
-
-	describe(process, request->name, scheduler_getCurrentPid());
+static bool prepareToRun(ProcessControlBlock *process, const ProcessRequest *request) {
 	if (!reserveResources(process, request->argc, request->argv)) {
 		processTable_release(process);
-		return INVALID_PID;
+		return false;
 	}
 
 	if (!inheritDescriptors(process, processTable_find(process->parentPid), request->stdinFd, request->stdoutFd)) {
 		releaseProcess(process);
-		return INVALID_PID;
+		return false;
 	}
 
 	process->rsp = buildStartContext(process, request->main);
 	if (scheduler_admit(process->pid) != 0) {
 		closeDescriptors(process);
 		releaseProcess(process);
-		return INVALID_PID;
+		return false;
 	}
+	return true;
+}
+
+static Pid createWithInterruptsDisabled(const ProcessRequest *request) {
+	releaseOrphanZombies();
+	Pid creatorPid = scheduler_getCurrentPid();
+	if (!isAValidJobRequest(request, creatorPid))
+		return INVALID_PID;
+
+	ProcessControlBlock *process = processTable_reserve(nextPid);
+	if (process == NULL)
+		return INVALID_PID;
+
+	describe(process, request->name, creatorPid);
+	if (!prepareToRun(process, request))
+		return INVALID_PID;
 
 	assignJob(process, request);
 	return nextPid++;
