@@ -41,9 +41,4 @@ int64_t  waitSemaphore(const char *name);
 int64_t  postSemaphore(const char *name);
 int64_t  closeSemaphore(const char *name);
 
-void printString(const char *str);
-void printError(const char *text);
-void printUint64(uint64_t n);
-void printHex64(uint64_t value);
-
 #endif // SYSCALL_WRAPPERS_H

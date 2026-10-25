@@ -1,6 +1,7 @@
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
 #include <stdint.h>
+#include <stdio.h>
 
 #define END_OF_LINE '\n'
 #define END_OF_FILE 0

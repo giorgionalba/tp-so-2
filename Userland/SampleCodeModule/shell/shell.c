@@ -5,6 +5,7 @@
 #include "syscalls/syscallWrappers.h"
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #define MAX_COMMAND_LEN 128

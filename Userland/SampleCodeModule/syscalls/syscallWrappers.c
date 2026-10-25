@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include <string.h>
 #include "syscalls/syscallWrappers.h"
 
 extern uint64_t int80(uint64_t rdi, ...);
@@ -121,31 +120,4 @@ int64_t postSemaphore(const char *name) {
 
 int64_t closeSemaphore(const char *name) {
     return (int64_t)int80(SYS_SEM_CLOSE, (uint64_t)name, 0, 0, 0, 0);
-}
-
-void printString(const char *str) {
-    while (*str)
-        putChar((unsigned char)*str++);
-}
-
-void printError(const char *text) {
-    writeToStderr(text, strlen(text));
-}
-
-void printUint64(uint64_t n) {
-    if (n == 0) { putChar('0'); return; }
-    char buf[20];
-    int len = 0;
-    while (n > 0) {
-        buf[len++] = '0' + (char)(n % 10);
-        n /= 10;
-    }
-    for (int i = len - 1; i >= 0; i--)
-        putChar((unsigned char)buf[i]);
-}
-
-void printHex64(uint64_t value) {
-    const char digits[] = "0123456789ABCDEF";
-    for (int i = 15; i >= 0; i--)
-        putChar(digits[(value >> (i * 4)) & 0xF]);
 }

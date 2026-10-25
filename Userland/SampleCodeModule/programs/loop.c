@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "programs/loop.h"
 #include "syscalls/syscallWrappers.h"
 
