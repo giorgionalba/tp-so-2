@@ -43,8 +43,4 @@ void printError(const char *text);
 void printUint64(uint64_t n);
 void printHex64(uint64_t value);
 
-
-uint64_t strToUint64(const char *s);
-
-
 #endif // SYSCALL_WRAPPERS_H
