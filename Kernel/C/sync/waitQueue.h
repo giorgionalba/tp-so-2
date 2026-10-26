@@ -21,6 +21,6 @@ bool waitQueue_wakeOne(WaitQueueADT waitQueue);
 
 void waitQueue_wakeAll(WaitQueueADT waitQueue);
 
-void waitQueue_forget(WaitQueueADT waitQueue, int64_t process);
+bool waitQueue_forget(WaitQueueADT waitQueue, int64_t process);
 
 #endif

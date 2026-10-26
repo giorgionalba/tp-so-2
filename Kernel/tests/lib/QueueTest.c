@@ -26,10 +26,15 @@ void testDestroyQueueReturnsAllItsMemory(CuTest *const cuTest);
 void testDestroyNullQueueChangesNothing(CuTest *const cuTest);
 void testQueuesAreIndependent(CuTest *const cuTest);
 void testManyElementsKeepFifoOrder(CuTest *const cuTest);
+void testMoveFromAnEmptyQueueReturnsFalse(CuTest *const cuTest);
+void testMoveGivesTheFirstElementOfTheSource(CuTest *const cuTest);
+void testMoveAppendsTheElementToTheDestination(CuTest *const cuTest);
+void testMovingTheOnlyElementLeavesTheSourceReusable(CuTest *const cuTest);
+void testMoveWorksWithoutFreeMemory(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
-static const size_t TestQuantity = 18;
+static const size_t TestQuantity = 23;
 static const Test QueueTests[] = {
 	testNewQueueIsEmpty,
 	testDequeueFromEmptyQueueReturnsNothing,
@@ -48,13 +53,20 @@ static const Test QueueTests[] = {
 	testDestroyQueueReturnsAllItsMemory,
 	testDestroyNullQueueChangesNothing,
 	testQueuesAreIndependent,
-	testManyElementsKeepFifoOrder};
+	testManyElementsKeepFifoOrder,
+	testMoveFromAnEmptyQueueReturnsFalse,
+	testMoveGivesTheFirstElementOfTheSource,
+	testMoveAppendsTheElementToTheDestination,
+	testMovingTheOnlyElementLeavesTheSourceReusable,
+	testMoveWorksWithoutFreeMemory};
 
 static int elements[MANY_ELEMENTS_QUANTITY];
 
 static inline QueueADT givenAnEmptyQueue(CuTest *const cuTest);
 static inline QueueADT givenAQueueWith(CuTest *const cuTest, size_t quantity);
 static inline void givenExhaustedMemory(MemoryManagerADT memoryManager);
+static inline MemoryManagerADT givenMemoryForTwoQueues(CuTest *const cuTest);
+static inline QueueADT givenAQueueOver(MemoryManagerADT memoryManager, size_t first, size_t quantity);
 
 static inline void thenTheQueueIsEmpty(CuTest *const cuTest, QueueADT queue);
 static inline void thenTheQueueIsNotEmpty(CuTest *const cuTest, QueueADT queue);
@@ -232,6 +244,68 @@ void testManyElementsKeepFifoOrder(CuTest *const cuTest) {
 	thenDequeuedElementsAre(cuTest, queue, 0, MANY_ELEMENTS_QUANTITY);
 }
 
+void testMoveFromAnEmptyQueueReturnsFalse(CuTest *const cuTest) {
+	MemoryManagerADT memoryManager = givenMemoryForTwoQueues(cuTest);
+	QueueADT source = givenAQueueOver(memoryManager, 0, 0);
+	QueueADT destination = givenAQueueOver(memoryManager, 0, 0);
+	void *moved = NULL;
+
+	bool wasMoved = moveFirstToQueue(source, destination, &moved);
+
+	CuAssertTrue(cuTest, !wasMoved);
+	thenTheQueueIsEmpty(cuTest, destination);
+}
+
+void testMoveGivesTheFirstElementOfTheSource(CuTest *const cuTest) {
+	MemoryManagerADT memoryManager = givenMemoryForTwoQueues(cuTest);
+	QueueADT source = givenAQueueOver(memoryManager, 0, 3);
+	QueueADT destination = givenAQueueOver(memoryManager, 0, 0);
+	void *moved = NULL;
+
+	bool wasMoved = moveFirstToQueue(source, destination, &moved);
+
+	CuAssertTrue(cuTest, wasMoved);
+	CuAssertPtrEquals(cuTest, &elements[0], moved);
+	thenDequeuedElementsAre(cuTest, source, 1, 2);
+}
+
+void testMoveAppendsTheElementToTheDestination(CuTest *const cuTest) {
+	MemoryManagerADT memoryManager = givenMemoryForTwoQueues(cuTest);
+	QueueADT source = givenAQueueOver(memoryManager, 1, 1);
+	QueueADT destination = givenAQueueOver(memoryManager, 0, 1);
+	void *moved = NULL;
+
+	moveFirstToQueue(source, destination, &moved);
+
+	thenDequeuedElementsAre(cuTest, destination, 0, 2);
+}
+
+void testMovingTheOnlyElementLeavesTheSourceReusable(CuTest *const cuTest) {
+	MemoryManagerADT memoryManager = givenMemoryForTwoQueues(cuTest);
+	QueueADT source = givenAQueueOver(memoryManager, 0, 1);
+	QueueADT destination = givenAQueueOver(memoryManager, 0, 0);
+	void *moved = NULL;
+
+	moveFirstToQueue(source, destination, &moved);
+	thenTheQueueIsEmpty(cuTest, source);
+	enqueue(source, &elements[5]);
+
+	thenDequeuedElementsAre(cuTest, source, 5, 1);
+}
+
+void testMoveWorksWithoutFreeMemory(CuTest *const cuTest) {
+	MemoryManagerADT memoryManager = givenMemoryForTwoQueues(cuTest);
+	QueueADT source = givenAQueueOver(memoryManager, 0, 1);
+	QueueADT destination = givenAQueueOver(memoryManager, 0, 0);
+	void *moved = NULL;
+	givenExhaustedMemory(memoryManager);
+
+	bool wasMoved = moveFirstToQueue(source, destination, &moved);
+
+	CuAssertTrue(cuTest, wasMoved);
+	thenDequeuedElementsAre(cuTest, destination, 0, 1);
+}
+
 static inline QueueADT givenAnEmptyQueue(CuTest *const cuTest) {
 	MemoryManagerADT memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
 	return createQueue(memoryManager);
@@ -243,6 +317,19 @@ static inline QueueADT givenAQueueWith(CuTest *const cuTest, size_t quantity) {
 
 	for (size_t i = 0; i < quantity; i++)
 		enqueue(queue, &elements[i]);
+
+	return queue;
+}
+
+static inline MemoryManagerADT givenMemoryForTwoQueues(CuTest *const cuTest) {
+	return createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE * 2);
+}
+
+static inline QueueADT givenAQueueOver(MemoryManagerADT memoryManager, size_t first, size_t quantity) {
+	QueueADT queue = createQueue(memoryManager);
+
+	for (size_t i = 0; i < quantity; i++)
+		enqueue(queue, &elements[first + i]);
 
 	return queue;
 }

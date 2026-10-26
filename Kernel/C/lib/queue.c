@@ -35,6 +35,16 @@ static void unlinkAfter(QueueADT queue, Node *previous, Node *node) {
 	freeMemory(queue->memoryManager, node);
 }
 
+static void append(QueueADT queue, Node *node) {
+	node->next = NULL;
+	if (queue->last == NULL)
+		queue->first = node;
+	else
+		queue->last->next = node;
+
+	queue->last = node;
+}
+
 QueueADT createQueue(MemoryManagerADT memoryManager) {
 	QueueADT queue = allocMemory(memoryManager, sizeof(struct QueueCDT));
 	if (queue == NULL)
@@ -61,12 +71,7 @@ bool enqueue(QueueADT queue, void *element) {
 	if (node == NULL)
 		return false;
 
-	if (queue->last == NULL)
-		queue->first = node;
-	else
-		queue->last->next = node;
-
-	queue->last = node;
+	append(queue, node);
 	return true;
 }
 
@@ -77,6 +82,20 @@ void *dequeue(QueueADT queue) {
 	void *element = queue->first->element;
 	unlinkAfter(queue, NULL, queue->first);
 	return element;
+}
+
+bool moveFirstToQueue(QueueADT source, QueueADT destination, void **element) {
+	if (isQueueEmpty(source))
+		return false;
+
+	Node *node = source->first;
+	source->first = node->next;
+	if (source->last == node)
+		source->last = NULL;
+
+	*element = node->element;
+	append(destination, node);
+	return true;
 }
 
 bool removeFromQueue(QueueADT queue, void *element) {
