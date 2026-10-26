@@ -4,6 +4,7 @@
 #include "drivers/KeyboardInputTest.h"
 #include "drivers/LineInputTest.h"
 #include "drivers/ScancodeDecoderTest.h"
+#include "drivers/TextCursorTest.h"
 #include "interrupts/ExceptionsTest.h"
 #include "ipc/PipeRegistryTest.h"
 #include "ipc/PipeTest.h"
@@ -42,6 +43,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getKeyboardInputTestSuite());
 	CuSuiteAddSuite(suite, getKeyboardDriverTestSuite());
 	CuSuiteAddSuite(suite, getLineInputTestSuite());
+	CuSuiteAddSuite(suite, getTextCursorTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 	CuSuiteAddSuite(suite, getMemorySyscallsTestSuite());
 	CuSuiteAddSuite(suite, getTimeSyscallsTestSuite());
