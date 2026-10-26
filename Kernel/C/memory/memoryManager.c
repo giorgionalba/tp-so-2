@@ -1,4 +1,5 @@
 #include "memory/memoryManager.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -24,41 +25,70 @@ typedef union Header {
 } Header;
 
 typedef struct MemoryManagerCDT {
-	Header sentinel; //lista vacia para arrancar
-	Header *searchStart; //puntero a la lista de bloques libres
+	Header sentinel;
+	Header *searchStart;
 	uint64_t totalUnits;
 	uint64_t freeUnits;
 } MemoryManagerCDT;
+
+static size_t unitsFor(size_t bytes) {
+	return (bytes + sizeof(Header) - 1) / sizeof(Header);
+}
+
+static uintptr_t alignToHeader(uintptr_t address) {
+	return unitsFor(address) * sizeof(Header);
+}
+
+static void *payloadOf(Header *block) {
+	return (void *) (block + HEADER_UNITS);
+}
+
+static Header *headerOf(void *allocation) {
+	return (Header *) allocation - HEADER_UNITS;
+}
+
+static bool isAdjacent(const Header *block, const Header *following) {
+	return block + block->block.units == following;
+}
+
+static void initializeFreeList(MemoryManagerADT manager, Header *wholeBlock, size_t managedUnits) {
+	wholeBlock->block.units = managedUnits;
+	wholeBlock->block.next = &manager->sentinel;
+	manager->sentinel.block.units = SENTINEL_UNITS;
+	manager->sentinel.block.next = wholeBlock;
+	manager->searchStart = &manager->sentinel;
+	manager->totalUnits = managedUnits;
+	manager->freeUnits = managedUnits;
+}
 
 MemoryManagerADT createMemoryManager(void *restrict memoryForMemoryManager, void *restrict managedMemory, size_t managedMemorySize) {
 	if (memoryForMemoryManager == NULL || managedMemory == NULL)
 		return NULL;
 
 	MemoryManagerADT manager = (MemoryManagerADT) memoryForMemoryManager;
-
-	//Redondea managedStart para que quede alineado a la estructura Header
-	uintptr_t managedStart = (uintptr_t) managedMemory;
-	uintptr_t managedEnd = managedStart + managedMemorySize;
-	managedStart = (managedStart + sizeof(Header) - 1) / sizeof(Header) * sizeof(Header);
+	uintptr_t managedStart = alignToHeader((uintptr_t) managedMemory);
+	uintptr_t managedEnd = (uintptr_t) managedMemory + managedMemorySize;
 	if (managedEnd <= managedStart)
 		return NULL;
 
-	//Lo que queda, medido en unidades de Header
 	size_t managedUnits = (managedEnd - managedStart) / sizeof(Header);
 	if (managedUnits < MIN_MANAGED_UNITS)
 		return NULL;
 
-	// 3. Lista circular: sentinel -> bloque grande -> sentinel
-	Header *wholeBlock = (Header *) managedStart;
-	wholeBlock->block.units = managedUnits;
-	wholeBlock->block.next = &manager->sentinel;
-	manager->sentinel.block.units = SENTINEL_UNITS;
-	manager->sentinel.block.next = wholeBlock;
-	manager->searchStart = &manager->sentinel;
-
-	manager->totalUnits = managedUnits;
-	manager->freeUnits = managedUnits;
+	initializeFreeList(manager, (Header *) managedStart, managedUnits);
 	return manager;
+}
+
+static Header *takeUnits(Header *previous, Header *candidate, size_t requiredUnits) {
+	if (candidate->block.units == requiredUnits) {
+		previous->block.next = candidate->block.next;
+		return candidate;
+	}
+
+	candidate->block.units -= requiredUnits;
+	Header *tail = candidate + candidate->block.units;
+	tail->block.units = requiredUnits;
+	return tail;
 }
 
 void *allocMemory(MemoryManagerADT restrict memoryManager, size_t memoryToAllocate) {
@@ -66,26 +96,64 @@ void *allocMemory(MemoryManagerADT restrict memoryManager, size_t memoryToAlloca
 	if (manager == NULL || memoryToAllocate == 0 || memoryToAllocate > manager->totalUnits * sizeof(Header))
 		return NULL;
 
-	//Unidades necesarias: las del pedido redondeadas para arriba + 1 del header
-	size_t requiredUnits = (memoryToAllocate + sizeof(Header) - 1) / sizeof(Header) + HEADER_UNITS;
-
-	// Recorrer la lista circular desde searchStart (next fit)
+	size_t requiredUnits = unitsFor(memoryToAllocate) + HEADER_UNITS;
 	Header *previous = manager->searchStart;
 	for (Header *candidate = previous->block.next;; previous = candidate, candidate = candidate->block.next) {
 		if (candidate->block.units >= requiredUnits) {
-			if (candidate->block.units == requiredUnits) {		// 3a. justo: se saca de la lista
-				previous->block.next = candidate->block.next;
-			} else {						// 3b. grande: se entrega la COLA del bloque
-				candidate->block.units -= requiredUnits;
-				candidate += candidate->block.units;
-				candidate->block.units = requiredUnits;
-			}
+			Header *allocated = takeUnits(previous, candidate, requiredUnits);
 			manager->searchStart = previous;
 			manager->freeUnits -= requiredUnits;
-			return (void *) (candidate + HEADER_UNITS);		// 4. lo que esta despues del header
+			return payloadOf(allocated);
 		}
-		if (candidate == manager->searchStart)					// dio la vuelta entera: no hay lugar
+		if (candidate == manager->searchStart)
 			return NULL;
+	}
+}
+
+static bool liesRightAfter(const Header *freed, const Header *block) {
+	return freed > block && freed < block->block.next;
+}
+
+static bool isTheHighestFreeBlock(const Header *block) {
+	return block >= block->block.next;
+}
+
+static bool liesBeyondTheEnds(const Header *freed, const Header *highest) {
+	return freed > highest || freed < highest->block.next;
+}
+
+static bool isInside(const Header *freed, const Header *block) {
+	return freed >= block && freed < block + block->block.units;
+}
+
+static Header *findPreviousFree(MemoryManagerADT manager, const Header *freed) {
+	Header *previousFree = manager->searchStart;
+	while (!liesRightAfter(freed, previousFree)) {
+		if (isTheHighestFreeBlock(previousFree) && liesBeyondTheEnds(freed, previousFree))
+			return previousFree;
+		if (freed == previousFree)
+			return NULL;
+		previousFree = previousFree->block.next;
+	}
+	return previousFree;
+}
+
+static void mergeWithNext(MemoryManagerADT manager, Header *freed, Header *previousFree) {
+	Header *next = previousFree->block.next;
+	if (isAdjacent(freed, next) && next != &manager->sentinel) {
+		freed->block.units += next->block.units;
+		freed->block.next = next->block.next;
+	} else {
+		freed->block.next = next;
+	}
+}
+
+static void mergeWithPrevious(MemoryManagerADT manager, Header *previousFree, Header *freed) {
+	if (isAdjacent(previousFree, freed) && previousFree != &manager->sentinel) {
+		previousFree->block.units += freed->block.units;
+		previousFree->block.next = freed->block.next;
+	} else {
+		previousFree->block.next = freed;
 	}
 }
 
@@ -94,37 +162,14 @@ void freeMemory(MemoryManagerADT restrict memoryManager, void *allocation) {
 	if (manager == NULL || allocation == NULL)
 		return;
 
-	Header *freed = (Header *) allocation - HEADER_UNITS;	// 1. apuntar al header
-	Header *previousFree;
-
-	// 2. Buscar previousFree tal que freed quede entre previousFree y previousFree->block.next (lista ordenada por direccion)
-	for (previousFree = manager->searchStart; !(freed > previousFree && freed < previousFree->block.next); previousFree = previousFree->block.next) {
-		if (previousFree >= previousFree->block.next && (freed > previousFree || freed < previousFree->block.next))
-			break;							// freed va al principio o al final de la lista
-		if (freed == previousFree)
-			return;							// ya estaba libre: double free
-	}
-	if (freed >= previousFree && freed < previousFree + previousFree->block.units)
-		return;								// freed cae dentro de un bloque libre: double free
+	Header *freed = headerOf(allocation);
+	Header *previousFree = findPreviousFree(manager, freed);
+	if (previousFree == NULL || isInside(freed, previousFree))
+		return;
 
 	manager->freeUnits += freed->block.units;
-
-	// 3. Fusionar con el siguiente
-	if (freed + freed->block.units == previousFree->block.next && previousFree->block.next != &manager->sentinel) {
-		freed->block.units += previousFree->block.next->block.units;
-		freed->block.next = previousFree->block.next->block.next;
-	} else {
-		freed->block.next = previousFree->block.next;
-	}
-
-	// 4. Fusionar con el anterior
-	if (previousFree + previousFree->block.units == freed && previousFree != &manager->sentinel) {
-		previousFree->block.units += freed->block.units;
-		previousFree->block.next = freed->block.next;
-	} else {
-		previousFree->block.next = freed;
-	}
-
+	mergeWithNext(manager, freed, previousFree);
+	mergeWithPrevious(manager, previousFree, freed);
 	manager->searchStart = previousFree;
 }
 
