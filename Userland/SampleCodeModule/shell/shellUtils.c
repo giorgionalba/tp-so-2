@@ -2,34 +2,21 @@
 #include "syscalls/syscallWrappers.h"
 #include <stdint.h>
 
+#define END_OF_LINE '\n'
+#define END_OF_FILE 0
+
+static int dropTheEndOfLine(char *buffer, int64_t length) {
+    if (length > 0 && buffer[length - 1] == END_OF_LINE)
+        length--;
+    buffer[length] = '\0';
+    return (int)length;
+}
+
 int readLine(char *buffer, int maxLen) {
-    int i = 0;
-    unsigned char c = 0;
-
-    while (1) {
-        if (readChar(&c) <= 0)
-            continue;
-
-        if (c == '\n') {
-            buffer[i] = '\0';
-            putChar('\n');
-            return i;
-        }
-
-        if (c == '\b') {
-            if (i > 0) {
-                i--;
-                buffer[i] = '\0';
-                putChar('\b');
-            }
-            continue;
-        }
-
-        if (c >= 32 && c <= 126 && i < maxLen - 1) {
-            buffer[i++] = (char)c;
-            putChar(c);
-        }
-    }
+    int64_t length = readFromStdin(buffer, (size_t)(maxLen - 1));
+    if (length == END_OF_FILE)
+        putChar(END_OF_LINE);
+    return dropTheEndOfLine(buffer, length < 0 ? END_OF_FILE : length);
 }
 
 void shell_printHelp(void) {
@@ -43,6 +30,10 @@ void shell_printHelp(void) {
                 "nice        - Change a process priority: nice <pid> <priority>.\n"
                 "block       - Block or unblock a process: block <pid>.\n"
                 "loop        - Print its pid with a greeting every few seconds.\n"
+                "cat         - Print the input as it is received.\n"
+                "red         - Print the input in red.\n"
+                "wc          - Count the lines of the input.\n"
+                "filter      - Print the input without its vowels.\n"
                 "test_mm     - Run the memory manager test: test_mm <max bytes>.\n"
                 "test_proc   - Run the processes test: test_proc <max processes>.\n"
                 "test_prio   - Run the priorities test: test_prio <max value>.\n"

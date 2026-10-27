@@ -169,8 +169,10 @@ bool shell_launchProgram(const Command *command, bool inBackground) {
         printError("could not create the process\n");
     else if (inBackground)
         printString("process running in background\n");
-    else
+    else {
         waitForProcess(pid, NULL);
+        setFontColor(DEFAULT_FONT_COLOR);
+    }
     return true;
 }
 
@@ -210,6 +212,7 @@ static void closePipe(const int64_t descriptors[PIPE_ENDS]) {
 static void waitForPipeline(const int64_t pids[MAX_PIPELINE_COMMANDS]) {
     waitForProcess(pids[WRITER_INDEX], NULL);
     waitForProcess(pids[READER_INDEX], NULL);
+    setFontColor(DEFAULT_FONT_COLOR);
 }
 
 void shell_launchPipeline(const CommandLine *line) {

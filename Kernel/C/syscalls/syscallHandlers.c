@@ -6,8 +6,8 @@
 #include "syscalls/syscallHandlers.h"
 #include "syscalls/timeSyscalls.h"
 
-void initializeSyscalls(MemoryManagerADT memoryManager, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry) {
-	registerIoSyscalls();
+void initializeSyscalls(MemoryManagerADT memoryManager, LineInputADT keyboardLine, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry) {
+	registerIoSyscalls(keyboardLine);
 	registerTimeSyscalls();
 	registerMemorySyscalls(memoryManager);
 	registerProcessSyscalls();

@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "arch/pic.h"
+#include "drivers/keyboardConsole.h"
 #include "drivers/keyboardDriver.h"
 #include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
@@ -31,6 +32,7 @@ static const uint16_t *const totalRamMiBAddress = (uint16_t *)0x5020;
 static const uint64_t BytesPerMiB = 0x100000;
 
 static MemoryManagerADT kernelMemoryManager;
+static LineInputADT keyboardLine;
 
 typedef int (*EntryPoint)();
 
@@ -82,6 +84,7 @@ static Blocker schedulerBlocker(void) {
 }
 
 static void interruptTheForeground(void) {
+	lineInput_discard(keyboardLine);
 	processManager_killForeground();
 }
 
@@ -93,7 +96,8 @@ int main()
 
 	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
 	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
-	initializeSyscalls(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
+	keyboardLine = createLineInput(kernelMemoryManager, keyboardConsole());
+	initializeSyscalls(kernelMemoryManager, keyboardLine, pipeRegistry, semaphoreRegistry);
 	processManager_init(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
 	scheduler_init(idleProcess, SHELL_PID);	// antes de load_idt: ahi se hace sti y puede llegar el primer tick
 	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));

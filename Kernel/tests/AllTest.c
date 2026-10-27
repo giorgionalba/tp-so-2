@@ -2,6 +2,7 @@
 
 #include "drivers/KeyboardDriverTest.h"
 #include "drivers/KeyboardInputTest.h"
+#include "drivers/LineInputTest.h"
 #include "drivers/ScancodeDecoderTest.h"
 #include "interrupts/ExceptionsTest.h"
 #include "ipc/PipeRegistryTest.h"
@@ -28,6 +29,7 @@
 #include "syscalls/TimeSyscallsTest.h"
 #include "userland/CommandLineTest.h"
 #include "userland/FormatterTest.h"
+#include "userland/RedTest.h"
 #include "userland/StringTest.h"
 
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
@@ -37,6 +39,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getScancodeDecoderTestSuite());
 	CuSuiteAddSuite(suite, getKeyboardInputTestSuite());
 	CuSuiteAddSuite(suite, getKeyboardDriverTestSuite());
+	CuSuiteAddSuite(suite, getLineInputTestSuite());
 	CuSuiteAddSuite(suite, getSyscallDispatcherTestSuite());
 	CuSuiteAddSuite(suite, getMemorySyscallsTestSuite());
 	CuSuiteAddSuite(suite, getTimeSyscallsTestSuite());
@@ -59,6 +62,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getStringUtilsTestSuite());
 	CuSuiteAddSuite(suite, getFormatterTestSuite());
 	CuSuiteAddSuite(suite, getCommandLineTestSuite());
+	CuSuiteAddSuite(suite, getRedTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
 	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());
 #endif

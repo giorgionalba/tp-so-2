@@ -1,10 +1,13 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "programs/cat.h"
+#include "programs/filter.h"
 #include "programs/loop.h"
 #include "programs/mvar.h"
 #include "programs/programTable.h"
 #include "programs/testPrograms.h"
+#include "programs/wc.h"
 
 typedef struct {
     const char *name;
@@ -20,6 +23,10 @@ static const Program programs[] = {
     {"zero_to_max", (ProcessMain) zero_to_max},
     {"endless_loop", (ProcessMain) endless_loop},
     {"loop", loop},
+    {"cat", cat},
+    {"red", red},
+    {"wc", wc},
+    {"filter", filter},
     {"mvar", mvar},
 };
 
