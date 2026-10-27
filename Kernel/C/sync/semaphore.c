@@ -71,6 +71,7 @@ void semaphore_post(SemaphoreADT semaphore) {
 
 void semaphore_forget(SemaphoreADT semaphore, int64_t process) {
 	InterruptState lockState = spinlockAcquire(&semaphore->lock);
-	waitQueue_forget(semaphore->waiting, process);
+	if (waitQueue_forget(semaphore->waiting, process))
+		grantOrIncrement(semaphore);
 	spinlockRelease(&semaphore->lock, lockState);
 }

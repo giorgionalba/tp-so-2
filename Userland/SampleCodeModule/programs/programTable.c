@@ -4,6 +4,7 @@
 #include "programs/cat.h"
 #include "programs/filter.h"
 #include "programs/loop.h"
+#include "programs/mvar.h"
 #include "programs/programTable.h"
 #include "programs/testPrograms.h"
 #include "programs/wc.h"
@@ -26,6 +27,7 @@ static const Program programs[] = {
     {"red", red},
     {"wc", wc},
     {"filter", filter},
+    {"mvar", mvar},
 };
 
 #define PROGRAM_COUNT (sizeof(programs) / sizeof(programs[0]))

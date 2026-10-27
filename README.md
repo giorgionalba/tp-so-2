@@ -1,37 +1,182 @@
 # TP2 — Sistemas Operativos
 
-Kernel monolítico de 64 bits con administración de memoria, procesos, scheduling, sincronización e IPC, construido sobre la base x64BareBones del TP de Arquitectura de Computadores (ITBA).
-
-> Este README se completa a medida que avanza el trabajo. Las secciones marcadas como *pendiente* corresponden a lo que exige la consigna (`docs/TP_2.md`).
+Kernel monolítico de 64 bits con administración de memoria, procesos, scheduling, sincronización e IPC. Está construido sobre la base x64BareBones del TP de Arquitectura de Computadoras (ITBA).
 
 ---
 
-## Requisitos
+## Compilación y ejecución
 
-- [Docker](https://docs.docker.com/get-docker/) — entorno de compilación
-- [QEMU](https://www.qemu.org/download/) — emulador (`qemu-system-x86_64`)
+### Requisitos
+
+- [Docker](https://docs.docker.com/get-docker/), con la imagen de la cátedra `agodio/itba-so-multiarch:3.1`, que es obligatoria para compilar.
+- [QEMU](https://www.qemu.org/download/) (`qemu-system-x86_64`) para ejecutar.
 
 ```bash
 docker pull agodio/itba-so-multiarch:3.1
-brew install qemu        # macOS
 ```
 
-La compilación debe hacerse con la imagen de la cátedra `agodio/itba-so-multiarch:3.1`.
+### Compilar
+
+`compile.sh` crea la primera vez un contenedor `tp2-so` con la imagen de la cátedra. Dentro del contenedor compila el Toolchain y ejecuta la regla pedida del Makefile raíz.
+
+```bash
+./compile.sh          # make all: compila con el memory manager propio
+./compile.sh buddy    # make buddy: compila con el buddy system
+./compile.sh test     # make test: tests unitarios del kernel (CuTest)
+./compile.sh clean    # make clean
+./compile.sh shell    # terminal dentro del contenedor
+```
+
+Las reglas `make`, `make all` y `make buddy` solo compilan. Al cambiar de memory manager no hace falta `make clean`: el Makefile del kernel detecta el cambio y recompila.
+
+### Ejecutar
+
+```bash
+./run.sh              # ejecuta la imagen en QEMU
+./run.sh gdb          # QEMU detenido, esperando a gdb en el puerto 1234
+./run.sh int          # muestra las interrupciones que ocurren (qemu -d int)
+```
+
+La imagen generada es `Image/x64BareBonesImage.qcow2`.
 
 ---
 
-## Compilar y ejecutar
+## Instrucciones de replicación
 
-```bash
-./compile.sh          # compila todo (crea el contenedor tp2-so la primera vez)
-./compile.sh test     # corre los tests unitarios
-./compile.sh clean    # limpia
-./compile.sh shell    # terminal dentro del contenedor
-./run.sh              # ejecuta el kernel en QEMU
-./run.sh gdb          # QEMU esperando a gdb en el puerto 1234
-```
+### Comandos de la shell
 
-El resultado de la compilación es la imagen `Image/x64BareBonesImage.qcow2`.
+Los comandos marcados como *built-in* los ejecuta la propia shell. Los demás son procesos de usuario que se crean con la syscall de creación de procesos.
+
+| Comando | Parámetros | Descripción |
+| --- | --- | --- |
+| `help` | — | Lista los comandos disponibles y los tests. *Built-in.* |
+| `clear` | — | Limpia la pantalla. *Built-in.* |
+| `echo` | `<texto>` | Imprime el texto. *Built-in.* |
+| `mem` | — | Imprime la memoria total, usada y libre. *Built-in.* |
+| `ps` | — | Lista los procesos: nombre, PID, PID del padre, estado, prioridad, stack pointer, base pointer y si está en foreground. *Built-in.* |
+| `kill` | `<pid>` | Mata un proceso. La shell no se puede matar. *Built-in.* |
+| `nice` | `<pid> <prioridad>` | Cambia la prioridad de un proceso (0 a 2). *Built-in.* |
+| `block` | `<pid>` | Alterna un proceso entre bloqueado y listo. *Built-in.* |
+| `loop` | — | Imprime su PID con un saludo cada ~2 segundos, con espera activa. |
+| `mvar` | `<escritores> <lectores>` | Problema de múltiples lectores y escritores sobre una variable compartida (1 a 26 escritores, 1 a 6 lectores). Crea a los participantes en background y termina enseguida. |
+
+### Tests de la cátedra
+
+Se ejecutan como procesos de usuario, en foreground o en background.
+
+| Test | Parámetros | Descripción |
+| --- | --- | --- |
+| `test_mm` | `<bytes máximos>` | Pide y libera bloques aleatorios y verifica que no se solapen. Solo imprime si hay errores. |
+| `test_proc` | `<procesos máximos>` | Crea, bloquea, desbloquea y mata procesos al azar. Solo imprime si hay errores. |
+| `test_prio` | `<valor máximo>` | Tres procesos cuentan hasta el valor, primero con igual prioridad y después con prioridades distintas. |
+| `test_sync` | `<incrementos> <usar semáforos: 1 o 0>` | Pares de procesos incrementan y decrementan una variable global. Con semáforos el resultado final es 0. |
+
+### Caracteres especiales
+
+| Símbolo | Uso | Ejemplo |
+| --- | --- | --- |
+| `&` | Al final de la línea: ejecuta en background, sin ceder el foreground. | `loop &` |
+| `\|` | Conecta la salida estándar del primer programa con la entrada estándar del segundo. Admite hasta 2 programas. | `p1 \| p2` |
+
+### Atajos de teclado
+
+| Atajo | Efecto |
+| --- | --- |
+| `Ctrl + C` | Mata a todos los procesos del trabajo en foreground y descarta las teclas pendientes. |
+| `Ctrl + D` | Envía EOF al proceso que lee de la terminal. |
+
+### Ejemplos
+
+- **Procesos y scheduling**
+  - `loop &` dos veces y después `ps`: hay dos procesos `loop` en background, intercalando sus saludos.
+  - `nice <pid> 2` sobre uno de los `loop` y después `ps`: la columna PRIO cambia.
+  - `block <pid>`: el `loop` deja de saludar. El segundo `block <pid>` lo reanuda.
+  - `kill <pid>`: el proceso desaparece de `ps`.
+  - `loop` en foreground y `Ctrl + C`: la shell recupera el prompt.
+- **Memoria:** `mem` antes y después de lanzar procesos. La memoria usada crece con cada proceso (stack y argumentos) y vuelve a bajar cuando terminan.
+- **Sincronización:** `test_sync 10000 0` da distintos resultados en cada ejecución. `test_sync 10000 1` siempre termina en 0.
+- **`mvar`**, según la tabla de la consigna:
+  - `mvar 2 2` → `ABABAB…`, con cada lector en su color.
+  - `mvar 3 2` → `ABCABC…`.
+  - `mvar 2 2` y `kill` al escritor B → `ABABAAAA…`.
+  - `mvar 2 2` y `kill` al lector rojo → sigue `ABAB…`, todo en verde.
+  - `mvar 2 1` y `nice <pid de B> 2` → `ABABBBABBB…`.
+
+  Los pids salen de `ps`. Los participantes se llaman `mvar_writer_A`, `mvar_writer_B`, …, `mvar_reader_red`, `mvar_reader_green`, …
+
+---
+
+## Decisiones de diseño
+
+### Memoria
+
+- **Dos memory managers con una misma interfaz** (`memoryManager.h`), elegidos en tiempo de compilación por el Makefile del kernel:
+  - **Propio** (`memoryManager.c`): lista circular de bloques libres al estilo K&R, con *next fit* y fusión de bloques contiguos al liberar.
+  - **Buddy system** (`buddyMemoryManager.c`): bloques en potencias de 2 desde 64 bytes, alineados a 16 bytes.
+- El memory manager recibe por parámetro la memoria que administra. Gracias a eso los dos se prueban con los mismos tests unitarios sin hardware.
+- El heap del kernel arranca en `0x600000` y se extiende hasta el final de la RAM informada por el bootloader.
+
+### Procesos y scheduling
+
+- **Tabla de procesos:** arreglo estático de 64 PCBs. Los PIDs crecen siempre y no se reutilizan.
+- **Shell:** es el proceso 0. La crea el kernel al arrancar, ejecutando el módulo de userland.
+- **Stack y argumentos:** cada proceso nuevo recibe un stack propio de 16 KiB y una copia de sus argumentos, ambos pedidos al memory manager.
+- **Scheduler: Round Robin con prioridades.** La prioridad (0 a 2) define la longitud del quantum: un proceso con prioridad `p` corre `p + 1` ticks seguidos (~55 ms por tick). Todos los procesos listos reciben un turno en cada vuelta, así que no hay inanición. Si no hay ningún proceso listo, corre un proceso `idle` que hace `hlt`.
+- **Cambio de contexto:** se hace en assembly. El handler del timer guarda los registros, llama a `schedule(rsp)` y continúa en el stack del proceso elegido. Al bloquearse o al ceder la CPU, un proceso fuerza el cambio con una interrupción por software (`int 81h`).
+- **Terminación:** al terminar o morir, un proceso libera sus descriptores y semáforos, deja huérfanos a sus hijos y despierta al padre si lo estaba esperando. Queda como zombie hasta que el padre hace `wait`. Los zombies huérfanos se liberan solos.
+- **Trabajos y foreground:** los procesos de una misma línea de la shell forman un trabajo. Solo el trabajo en foreground lee de la terminal; un proceso en background que lee de la terminal recibe EOF. Cuando termina el último proceso del trabajo, el foreground vuelve a la shell.
+
+### Sincronización
+
+- Los semáforos usan un spinlock con `xchg` (`atomicExchange`) para garantizar la atomicidad.
+- Los procesos que esperan quedan bloqueados en una cola de espera: no hay busy waiting.
+- **Entrega directa del token:** un `post` despierta a un proceso de la cola y le pasa el token. Así ningún otro proceso puede robarlo antes de que el despertado vuelva a correr.
+- **Semáforos con nombre:** se registran por nombre (hasta 16, con nombres de hasta 31 caracteres) para que procesos no relacionados los compartan. El registro guarda qué procesos tienen abierto cada semáforo y libera los de un proceso cuando muere. Si el proceso muere después de haber recibido el token y antes de usarlo, el token se devuelve.
+
+### IPC
+
+- **Pipes unidireccionales** con un buffer circular de 512 bytes. La lectura y la escritura se bloquean en colas de espera.
+- **Fin de un pipe:** sin escritores, la lectura devuelve EOF (0). Sin lectores, la escritura falla (-1). No se usan señales.
+- **Pipes con nombre** (hasta 16, con nombres de hasta 31 caracteres) para procesos no relacionados, y **pipes anónimos** para la shell. Un pipe se libera cuando no le quedan extremos abiertos.
+- **Tabla de file descriptors por proceso** (8 entradas): `read` y `write` resuelven en el kernel si el descriptor apunta a la terminal o a un pipe. Por eso un programa funciona igual conectado a un pipe que ejecutado solo.
+- **Herencia de descriptores:** un proceso hereda los descriptores de su padre, y quien lo crea puede elegir su stdin y su stdout. La shell usa esto para conectar `p1 | p2`.
+
+### Calidad y tests
+
+- Módulos chicos con tipos opacos (`typedef struct XCDT *XADT`).
+- Lo que depende del hardware (bloqueo de procesos, memoria, teclado) se inyecta detrás de interfaces. Así casi todo el kernel tiene tests unitarios con CuTest que corren en el host sin QEMU (`make test`).
+
+---
+
+## Limitaciones
+
+- Máximo de 64 procesos vivos o zombies a la vez.
+- Máximo de 8 file descriptors por proceso, 16 pipes y 16 semáforos con nombre.
+- El pipe de la shell conecta como máximo 2 programas.
+- Prioridades de 0 a 2. A mayor número, más CPU (es al revés que el `nice` de Unix).
+- No hay protección de memoria entre procesos: todos comparten el mismo espacio de direcciones.
+- Si un proceso muere en medio de una sección crítica, es decir entre su `wait` y su `post`, el semáforo no recupera ese `post`.
+- `kill`, `nice` y `block` no validan que el PID sea un número: un texto no numérico se interpreta como 0.
+
+---
+
+## Problemas encontrados
+
+- **EOI del PIC:** si una interrupción terminaba en un cambio de contexto, el EOI no llegaba a enviarse y el PIC dejaba de mandar interrupciones. Se envía el EOI antes de despachar la interrupción.
+- **Alineación en el buddy system:** las asignaciones no quedaban alineadas a 16 bytes. Se alinearon.
+- **Lectores de stdin:** con varios procesos esperando el teclado no se despertaba a todos. Ahora se encolan y se despiertan todos, en orden.
+- **Foreground:** la shell no recuperaba el foreground cuando terminaba su hijo directo.
+- **`Ctrl + C`:** dejaba teclas pendientes en el buffer, que leía el siguiente proceso. Ahora se descartan.
+- **Token perdido:** si moría un proceso al que un `post` ya había despertado con el token, el token se perdía y el resto quedaba bloqueado. Ahora se devuelve al semáforo.
+
+---
+
+## Citas de código y uso de IA
+
+- La base del proyecto es [x64BareBones](https://bitbucket.org/RowDaBoat/x64barebones), de Rodrigo Rearden (RowDaBoat) y Augusto Nizzo McIntosh, junto con el TP de Arquitectura de Computadoras del grupo.
+- El memory manager propio se basa en el `malloc` de *The C Programming Language* (Kernighan y Ritchie, sección 8.7).
+- Los tests `test_mm`, `test_proc`, `test_prio` y `test_sync` y sus utilidades los provee la cátedra.
+- Usamos Claude Code (Anthropic) como asistente para revisar código, proponer refactors y escribir tests y documentación. Todo cambio se revisó antes de incorporarlo.
 
 ---
 
@@ -39,47 +184,33 @@ El resultado de la compilación es la imagen `Image/x64BareBonesImage.qcow2`.
 
 ```
 .
-├── Bootloader/          # Pure64 (bootloader de 64 bits) y BMFS
+├── Bootloader/              # Pure64 y BMFS
 ├── Kernel/
-│   ├── kernel.c         # Punto de entrada del kernel
-│   ├── C/               # Drivers, interrupciones, syscalls, memory manager
-│   ├── asm/             # IDT, IRQ y teclado en assembly
-│   └── tests/           # Tests unitarios (CuTest)
-├── Userland/
-│   └── SampleCodeModule/
-│       ├── C/           # Shell y biblioteca de usuario
-│       └── tests/       # Tests provistos por la cátedra
-├── Toolchain/           # ModulePacker: empaqueta kernel y userland
-├── Image/               # Imagen de disco generada
+│   ├── kernel.c             # Arranque: memoria, registros de IPC, procesos, IDT y shell
+│   ├── asm/                 # Interrupciones, cambio de contexto e idle
+│   ├── C/
+│   │   ├── arch/            # CPU, PIC, IDT
+│   │   ├── drivers/         # Video, teclado, timer
+│   │   ├── interrupts/      # Excepciones e IRQs
+│   │   ├── ipc/             # Pipes y registros de pipes y semáforos
+│   │   ├── lib/             # Colas y utilidades de strings y memoria
+│   │   ├── memory/          # Memory manager propio y buddy system
+│   │   ├── process/         # Tabla de procesos, scheduler, process manager, descriptores
+│   │   ├── sync/            # Spinlock, semáforo, cola de espera
+│   │   └── syscalls/        # Dispatcher y syscalls por área
+│   └── tests/               # Tests unitarios (CuTest)
+├── Shared/include/          # ABI compartida entre kernel y userland
+├── Userland/SampleCodeModule/
+│   ├── shell/               # Shell, parser de la línea de comandos y built-ins
+│   ├── programs/            # loop, mvar y tabla de programas
+│   ├── libc/                # stdio, string y formateo propios
+│   ├── syscalls/            # Wrappers de syscalls
+│   └── tests/               # Tests de la cátedra
+├── Toolchain/               # ModulePacker
+├── Image/
 ├── compile.sh
 └── run.sh
 ```
-
----
-
-## Estado actual
-
-Shell con prompt `$` y los comandos `help`, `clear` y `echo <texto>`.
-
-Syscalls disponibles (vía `int 0x80`):
-
-| N° | Nombre | Descripción |
-|----|--------|-------------|
-| 0 | `SYS_READ` | Leer del teclado (stdin) |
-| 1 | `SYS_WRITE` | Escribir en pantalla (stdout/stderr) |
-| 2 | `SYS_CLEAR` | Limpiar la pantalla |
-| 3 | `SYS_TICKS` | Ticks del timer |
-| 4 | `SYS_SET_FONT_COLOR` | Cambiar color de fuente (RGB) |
-
----
-
-## Pendiente de documentar
-
-- Decisiones de diseño
-- Limitaciones
-- Problemas encontrados y cómo se resolvieron
-- Citas de código y uso de IA
-- Instrucciones de replicación: comandos, tests y parámetros, caracteres especiales para pipes y background, atajos de teclado y ejemplos
 
 ---
 
@@ -90,5 +221,3 @@ Syscalls disponibles (vía `int 0x80`):
 - Maria Rosario Assad
 
 Instituto Tecnológico de Buenos Aires (ITBA).
-
-*Basado en el framework x64BareBones de Rodrigo Rearden (RowDaBoat) y Augusto Nizzo McIntosh.*
