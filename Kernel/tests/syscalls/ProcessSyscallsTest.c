@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "process/processDescriptors.h"
 #include "process/processManager.h"
 #include "process/processTable.h"
 #include "process/scheduler.h"
@@ -224,9 +225,9 @@ void testCreateProcessSyscallRedirectsTheStandardInput(CuTest *const cuTest) {
 
 	whenTheProcessIsRequested(&request);
 
-	CuAssertIntEquals(cuTest, IO_PIPE_READ_END, processManager_ioTargetOf((Pid) result, STDIN));
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf((Pid) result, STDIN));
-	CuAssertIntEquals(cuTest, IO_SCREEN, processManager_ioTargetOf((Pid) result, STDOUT));
+	CuAssertIntEquals(cuTest, IO_PIPE_READ_END, processDescriptors_ioTargetOf((Pid) result, STDIN));
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf((Pid) result, STDIN));
+	CuAssertIntEquals(cuTest, IO_SCREEN, processDescriptors_ioTargetOf((Pid) result, STDOUT));
 }
 
 void testCreateProcessSyscallRedirectsTheStandardOutput(CuTest *const cuTest) {
@@ -237,9 +238,9 @@ void testCreateProcessSyscallRedirectsTheStandardOutput(CuTest *const cuTest) {
 
 	whenTheProcessIsRequested(&request);
 
-	CuAssertIntEquals(cuTest, IO_PIPE_WRITE_END, processManager_ioTargetOf((Pid) result, STDOUT));
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf((Pid) result, STDOUT));
-	CuAssertIntEquals(cuTest, IO_KEYBOARD, processManager_ioTargetOf((Pid) result, STDIN));
+	CuAssertIntEquals(cuTest, IO_PIPE_WRITE_END, processDescriptors_ioTargetOf((Pid) result, STDOUT));
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf((Pid) result, STDOUT));
+	CuAssertIntEquals(cuTest, IO_KEYBOARD, processDescriptors_ioTargetOf((Pid) result, STDIN));
 }
 
 void testCreateProcessSyscallWithoutRequestReturnsError(CuTest *const cuTest) {

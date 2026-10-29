@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "process/processContext.h"
+#include "process/processDescriptors.h"
 #include "process/processManager.h"
 #include "process/ProcessManagerTest.h"
 #include "process/processTable.h"
@@ -1189,8 +1190,8 @@ void testIoTargetOfAProcessIsTheOneInItsTable(CuTest *const cuTest) {
 	whenAProcessIsCreated();
 	processTable_find(createdPid)->fileDescriptors.targets[STDOUT] = IO_KEYBOARD;
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDOUT) == IO_KEYBOARD);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, STDOUT) == IO_SCREEN);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, STDOUT) == IO_KEYBOARD);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, STDOUT) == IO_SCREEN);
 }
 
 void testIoTargetOfAClosedDescriptorIsClosed(CuTest *const cuTest) {
@@ -1198,19 +1199,19 @@ void testIoTargetOfAClosedDescriptorIsClosed(CuTest *const cuTest) {
 	whenAProcessIsCreated();
 	processTable_find(createdPid)->fileDescriptors.targets[STDIN] = IO_CLOSED;
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDIN) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, STDIN) == IO_CLOSED);
 }
 
 void testIoTargetOfADescriptorOutsideTheTableIsClosed(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, MAX_FILE_DESCRIPTORS) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, MAX_FILE_DESCRIPTORS) == IO_CLOSED);
 }
 
 void testIoTargetOfAnUnknownProcessIsClosed(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(UNKNOWN_PID, STDIN) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(UNKNOWN_PID, STDIN) == IO_CLOSED);
 }
 
 void testAChildInheritsADescriptorPointingToAPipe(CuTest *const cuTest) {
@@ -1219,8 +1220,8 @@ void testAChildInheritsADescriptorPointingToAPipe(CuTest *const cuTest) {
 
 	whenAProcessIsCreated();
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDOUT) == IO_PIPE_WRITE_END);
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(createdPid, STDOUT));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, STDOUT) == IO_PIPE_WRITE_END);
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(createdPid, STDOUT));
 }
 
 void testAChildInheritsAClosedDescriptor(CuTest *const cuTest) {
@@ -1229,7 +1230,7 @@ void testAChildInheritsAClosedDescriptor(CuTest *const cuTest) {
 
 	whenAProcessIsCreated();
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDIN) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, STDIN) == IO_CLOSED);
 }
 
 void testAChildKeepsItsDescriptorsWhenTheParentChangesItsOwn(CuTest *const cuTest) {
@@ -1239,7 +1240,7 @@ void testAChildKeepsItsDescriptorsWhenTheParentChangesItsOwn(CuTest *const cuTes
 	givenAPipeAttachedTo(SHELL_PID, STDOUT, PIPE_WRITE_END);
 
 	thenItHasTheStandardDescriptors(cuTest, createdPid);
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(createdPid, STDOUT));
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(createdPid, STDOUT));
 }
 
 void testAnInheritedPipeEndSurvivesTheParent(CuTest *const cuTest) {
@@ -1251,7 +1252,7 @@ void testAnInheritedPipeEndSurvivesTheParent(CuTest *const cuTest) {
 
 	runAndExit(parent);
 
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(child, STDOUT));
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(child, STDOUT));
 	CuAssertTrue(cuTest, !wasReleased(pipe));
 }
 
@@ -1288,21 +1289,21 @@ void testPipeOfAProcessIsTheOneInItsTable(CuTest *const cuTest) {
 
 	givenAPipeAttachedTo(createdPid, STDOUT, PIPE_WRITE_END);
 
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(createdPid, STDOUT));
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, STDOUT));
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(createdPid, STDOUT));
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(SHELL_PID, STDOUT));
 }
 
 void testPipeOfADescriptorWithoutPipeIsNull(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, STDIN));
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, MAX_FILE_DESCRIPTORS));
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(SHELL_PID, STDIN));
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(SHELL_PID, MAX_FILE_DESCRIPTORS));
 }
 
 void testPipeOfAnUnknownProcessIsNull(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(UNKNOWN_PID, STDIN));
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(UNKNOWN_PID, STDIN));
 }
 
 void testExitingClosesThePipeEndsOfTheProcess(CuTest *const cuTest) {
@@ -1332,8 +1333,8 @@ void testATerminatedProcessKeepsNoPipe(CuTest *const cuTest) {
 
 	processManager_kill(createdPid);
 
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(createdPid, STDOUT));
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, STDOUT) == IO_CLOSED);
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(createdPid, STDOUT));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, STDOUT) == IO_CLOSED);
 }
 
 void testTheReaderGetsEndOfFileAfterTheOnlyWriterExits(CuTest *const cuTest) {
@@ -1695,25 +1696,25 @@ void testOpeningAPipeUsesTheFirstFreeDescriptor(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
 
-	CuAssertIntEquals(cuTest, FIRST_FREE_DESCRIPTOR, processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, FIRST_FREE_DESCRIPTOR, processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED));
 }
 
 void testOpeningTwoPipesUsesConsecutiveDescriptors(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
+	processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
 
-	CuAssertIntEquals(cuTest, SECOND_FREE_DESCRIPTOR, processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, SECOND_FREE_DESCRIPTOR, processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED));
 }
 
 void testOpeningAPipeOpensItsEnd(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
 
-	int64_t descriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED);
+	int64_t descriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, (uint64_t) descriptor) == IO_PIPE_WRITE_END);
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(SHELL_PID, (uint64_t) descriptor));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, (uint64_t) descriptor) == IO_PIPE_WRITE_END);
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(SHELL_PID, (uint64_t) descriptor));
 	CuAssertTrue(cuTest, !pipe_isUnused(pipe));
 }
 
@@ -1721,7 +1722,7 @@ void testOpeningAPipeForAnUnknownProcessFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_openPipe(UNKNOWN_PID, pipe, PIPE_READ_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_openPipe(UNKNOWN_PID, pipe, PIPE_READ_END, NOT_MARKED));
 	CuAssertTrue(cuTest, pipe_isUnused(pipe));
 }
 
@@ -1731,7 +1732,7 @@ void testOpeningAPipeForATerminatedProcessFails(CuTest *const cuTest) {
 	givenAPipe();
 	runAndExit(createdPid);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_openPipe(createdPid, pipe, PIPE_READ_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_openPipe(createdPid, pipe, PIPE_READ_END, NOT_MARKED));
 	CuAssertTrue(cuTest, pipe_isUnused(pipe));
 }
 
@@ -1740,9 +1741,9 @@ void testOpeningAPipeWhenTheTableIsFullFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
 	for (int64_t fd = FIRST_FREE_DESCRIPTOR; fd < MAX_FILE_DESCRIPTORS; fd++)
-		processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
+		processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED));
 	CuAssertIntEquals(cuTest, PIPE_END_OF_FILE, pipe_read(pipe, &received, sizeof(received)));
 }
 
@@ -1750,46 +1751,46 @@ void testOpeningAPipeTheRegistryDoesNotKnowFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	PipeADT foreignPipe = pipeRegistry_createAnonymous(createPipeRegistryOverFreshMemory(cuTest));
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_openPipe(SHELL_PID, foreignPipe, PIPE_READ_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_openPipe(SHELL_PID, foreignPipe, PIPE_READ_END, NOT_MARKED));
 	CuAssertTrue(cuTest, pipe_isUnused(foreignPipe));
 }
 
 void testOpeningNoPipeFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_openPipe(SHELL_PID, NULL, PIPE_READ_END, NOT_MARKED));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_openPipe(SHELL_PID, NULL, PIPE_READ_END, NOT_MARKED));
 }
 
 void testAChildInheritsAnOpenedPipeThatIsNotMarked(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
+	processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
 
 	whenAProcessIsCreated();
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, FIRST_FREE_DESCRIPTOR) == IO_PIPE_READ_END);
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(createdPid, FIRST_FREE_DESCRIPTOR));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, FIRST_FREE_DESCRIPTOR) == IO_PIPE_READ_END);
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(createdPid, FIRST_FREE_DESCRIPTOR));
 }
 
 void testAChildDoesNotInheritAnOpenedPipeMarkedToCloseOnSpawn(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
+	processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
 
 	whenAProcessIsCreated();
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(createdPid, FIRST_FREE_DESCRIPTOR) == IO_CLOSED);
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(createdPid, FIRST_FREE_DESCRIPTOR));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(createdPid, FIRST_FREE_DESCRIPTOR) == IO_CLOSED);
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(createdPid, FIRST_FREE_DESCRIPTOR));
 }
 
 void testAMarkedPipeEndIsNotCountedForTheChild(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t descriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
+	int64_t descriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
 	whenAProcessIsCreated();
 	runAndExit(createdPid);
 
-	processManager_closeDescriptor(SHELL_PID, (uint64_t) descriptor);
+	processDescriptors_close(SHELL_PID, (uint64_t) descriptor);
 
 	CuAssertTrue(cuTest, wasReleased(pipe));
 }
@@ -1797,21 +1798,21 @@ void testAMarkedPipeEndIsNotCountedForTheChild(CuTest *const cuTest) {
 void testClosingADescriptorClosesItsPipeEnd(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t descriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
+	int64_t descriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
 
-	int result = processManager_closeDescriptor(SHELL_PID, (uint64_t) descriptor);
+	int result = processDescriptors_close(SHELL_PID, (uint64_t) descriptor);
 
 	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, (uint64_t) descriptor) == IO_CLOSED);
-	CuAssertPtrEquals(cuTest, NULL, processManager_pipeOf(SHELL_PID, (uint64_t) descriptor));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, (uint64_t) descriptor) == IO_CLOSED);
+	CuAssertPtrEquals(cuTest, NULL, processDescriptors_pipeOf(SHELL_PID, (uint64_t) descriptor));
 }
 
 void testClosingTheLastEndReleasesThePipe(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t descriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
+	int64_t descriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
 
-	processManager_closeDescriptor(SHELL_PID, (uint64_t) descriptor);
+	processDescriptors_close(SHELL_PID, (uint64_t) descriptor);
 
 	CuAssertTrue(cuTest, wasReleased(pipe));
 }
@@ -1819,28 +1820,28 @@ void testClosingTheLastEndReleasesThePipe(CuTest *const cuTest) {
 void testClosingTheKeyboardDescriptorClosesIt(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	int result = processManager_closeDescriptor(SHELL_PID, STDIN);
+	int result = processDescriptors_close(SHELL_PID, STDIN);
 
 	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, STDIN) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, STDIN) == IO_CLOSED);
 }
 
 void testClosingAClosedDescriptorFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_closeDescriptor(SHELL_PID, FIRST_FREE_DESCRIPTOR));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_close(SHELL_PID, FIRST_FREE_DESCRIPTOR));
 }
 
 void testClosingADescriptorOutsideTheTableFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_closeDescriptor(SHELL_PID, MAX_FILE_DESCRIPTORS));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_close(SHELL_PID, MAX_FILE_DESCRIPTORS));
 }
 
 void testClosingADescriptorOfAnUnknownProcessFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_closeDescriptor(UNKNOWN_PID, STDIN));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_close(UNKNOWN_PID, STDIN));
 }
 
 void testClosingADescriptorOfATerminatedProcessFails(CuTest *const cuTest) {
@@ -1848,51 +1849,51 @@ void testClosingADescriptorOfATerminatedProcessFails(CuTest *const cuTest) {
 	whenAProcessIsCreated();
 	runAndExit(createdPid);
 
-	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_closeDescriptor(createdPid, STDIN));
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, processDescriptors_close(createdPid, STDIN));
 }
 
 void testClosingADescriptorLeavesTheOthersOfTheProcessOpen(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
-	processManager_closeDescriptor(SHELL_PID, STDIN);
+	processDescriptors_close(SHELL_PID, STDIN);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, STDOUT) == IO_SCREEN);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, STDERR) == IO_SCREEN);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, STDOUT) == IO_SCREEN);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, STDERR) == IO_SCREEN);
 }
 
 void testAChildTakesItsStdoutFromTheRequestedDescriptor(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t writeDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED);
+	int64_t writeDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, NOT_MARKED);
 
 	Pid child = createWithDescriptors(SHELL_PID, STDIN, (uint64_t) writeDescriptor);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, STDOUT) == IO_PIPE_WRITE_END);
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(child, STDOUT));
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, STDIN) == IO_KEYBOARD);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, STDOUT) == IO_PIPE_WRITE_END);
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(child, STDOUT));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, STDIN) == IO_KEYBOARD);
 }
 
 void testAChildTakesItsStdinFromTheRequestedDescriptor(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t readDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
+	int64_t readDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, NOT_MARKED);
 
 	Pid child = createWithDescriptors(SHELL_PID, (uint64_t) readDescriptor, STDOUT);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, STDIN) == IO_PIPE_READ_END);
-	CuAssertPtrEquals(cuTest, pipe, processManager_pipeOf(child, STDIN));
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, STDOUT) == IO_SCREEN);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, STDIN) == IO_PIPE_READ_END);
+	CuAssertPtrEquals(cuTest, pipe, processDescriptors_pipeOf(child, STDIN));
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, STDOUT) == IO_SCREEN);
 }
 
 void testAChildReceivesTheRequestedDescriptorEvenIfItIsMarked(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t writeDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, MARKED);
+	int64_t writeDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, MARKED);
 
 	Pid child = createWithDescriptors(SHELL_PID, STDIN, (uint64_t) writeDescriptor);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, STDOUT) == IO_PIPE_WRITE_END);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, (uint64_t) writeDescriptor) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, STDOUT) == IO_PIPE_WRITE_END);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, (uint64_t) writeDescriptor) == IO_CLOSED);
 }
 
 void testACreationWithADescriptorOutsideTheTableFails(CuTest *const cuTest) {
@@ -1930,7 +1931,7 @@ void testAFailedAttachWhileInheritingGivesBackTheEndsAlreadyOpened(CuTest *const
 	fileDescriptorTable_setPipe(&processTable_find(SHELL_PID)->fileDescriptors, STDOUT, foreignPipe, PIPE_WRITE_END);
 	whenAProcessIsCreated();
 
-	processManager_closeDescriptor(SHELL_PID, STDIN);
+	processDescriptors_close(SHELL_PID, STDIN);
 
 	CuAssertTrue(cuTest, createdPid == INVALID_PID);
 	CuAssertTrue(cuTest, wasReleased(knownPipe));
@@ -1940,12 +1941,12 @@ void testAPipelineCreatedFromTheShellReadsEverythingAndThenEndOfFile(CuTest *con
 	char received[WRITTEN_TEXT_CAPACITY];
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t readDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
-	int64_t writeDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, MARKED);
+	int64_t readDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
+	int64_t writeDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, MARKED);
 	Pid writer = createWithDescriptors(SHELL_PID, STDIN, (uint64_t) writeDescriptor);
 	createWithDescriptors(SHELL_PID, (uint64_t) readDescriptor, STDOUT);
-	processManager_closeDescriptor(SHELL_PID, (uint64_t) readDescriptor);
-	processManager_closeDescriptor(SHELL_PID, (uint64_t) writeDescriptor);
+	processDescriptors_close(SHELL_PID, (uint64_t) readDescriptor);
+	processDescriptors_close(SHELL_PID, (uint64_t) writeDescriptor);
 	pipe_write(pipe, WRITTEN_TEXT, sizeof(WRITTEN_TEXT));
 
 	runAndExit(writer);
@@ -1957,12 +1958,12 @@ void testAPipelineCreatedFromTheShellReadsEverythingAndThenEndOfFile(CuTest *con
 void testAPipelineCreatedFromTheShellReleasesThePipeWhenBothEnd(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	givenAPipe();
-	int64_t readDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
-	int64_t writeDescriptor = processManager_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, MARKED);
+	int64_t readDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, MARKED);
+	int64_t writeDescriptor = processDescriptors_openPipe(SHELL_PID, pipe, PIPE_WRITE_END, MARKED);
 	Pid writer = createWithDescriptors(SHELL_PID, STDIN, (uint64_t) writeDescriptor);
 	Pid reader = createWithDescriptors(SHELL_PID, (uint64_t) readDescriptor, STDOUT);
-	processManager_closeDescriptor(SHELL_PID, (uint64_t) readDescriptor);
-	processManager_closeDescriptor(SHELL_PID, (uint64_t) writeDescriptor);
+	processDescriptors_close(SHELL_PID, (uint64_t) readDescriptor);
+	processDescriptors_close(SHELL_PID, (uint64_t) writeDescriptor);
 
 	runAndExit(writer);
 	runAndExit(reader);

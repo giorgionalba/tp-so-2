@@ -15,6 +15,7 @@
 #include "process/JobControlTest.h"
 #include "process/ProcessArgumentsTest.h"
 #include "process/ProcessContextTest.h"
+#include "process/ProcessDescriptorsTest.h"
 #include "process/ProcessManagerTest.h"
 #include "process/ProcessTableTest.h"
 #include "process/SchedulerTest.h"
@@ -52,6 +53,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getProcessArgumentsTestSuite());
 	CuSuiteAddSuite(suite, getProcessManagerTestSuite());
 	CuSuiteAddSuite(suite, getJobControlTestSuite());
+	CuSuiteAddSuite(suite, getProcessDescriptorsTestSuite());
 	CuSuiteAddSuite(suite, getProcessSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getIoSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getPipeSyscallsTestSuite());
