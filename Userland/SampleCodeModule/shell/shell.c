@@ -76,9 +76,6 @@ static void runPipeline(const CommandLine *line) {
 }
 
 static void executeCommand(char *line) {
-    if (line == NULL)
-        return;
-
     CommandLine parsed;
     CommandLineStatus status = parseCommandLine(line, &parsed);
     if (status != COMMAND_LINE_OK) {

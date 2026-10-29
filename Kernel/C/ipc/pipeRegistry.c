@@ -93,17 +93,6 @@ PipeRegistryADT createPipeRegistry(MemoryManagerADT memoryManager, Blocker block
 	return registry;
 }
 
-void destroyPipeRegistry(PipeRegistryADT registry) {
-	if (registry == NULL)
-		return;
-
-	for (size_t i = 0; i < MAX_PIPES; i++) {
-		if (!isFree(&registry->entries[i]))
-			releaseEntry(&registry->entries[i]);
-	}
-	freeMemory(registry->memoryManager, registry);
-}
-
 PipeADT pipeRegistry_lookup(PipeRegistryADT registry, const char *name) {
 	if (!isValidName(name))
 		return NULL;

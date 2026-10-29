@@ -12,8 +12,8 @@
 #define BLACK                    0x000000
 #define WHITE                    0xFFFFFF
 #define DEFAULT_FONT_COLOR       WHITE
-#define DEFAULT_BACKGROUND_COLOR BLACK
-#define BLACK_PIXEL_BYTE         0x00
+#define BACKGROUND_COLOR         BLACK
+#define BACKGROUND_PIXEL_BYTE    0x00
 
 #define BITS_PER_BYTE        8
 #define BYTE_MASK            0xFF
@@ -79,8 +79,7 @@ static uint64_t cursorY = 0;
 static const uint64_t charWidth  = FONT_WIDTH       * FONT_SCALE;
 static const uint64_t charHeight = FONT_CELL_HEIGHT * FONT_SCALE;
 
-static uint32_t fontColor       = DEFAULT_FONT_COLOR;
-static uint32_t backgroundColor = DEFAULT_BACKGROUND_COLOR;
+static uint32_t fontColor = DEFAULT_FONT_COLOR;
 
 static uint8_t *vdFramebuffer(void) {
     return (uint8_t *)(uintptr_t)vbeModeInfo->framebuffer;
@@ -127,24 +126,17 @@ void vdPutPixel(uint32_t color, uint64_t x, uint64_t y) {
     vdWritePixelBytes(vdFramebuffer() + offset, bytesPerPixel, color);
 }
 
+static void vdFillWithBackground(uint8_t *start, uint64_t bytes) {
+    memset(start, BACKGROUND_PIXEL_BYTE, bytes);
+}
+
 void vdClear(void) {
-    uint8_t  *fb    = vdFramebuffer();
-    uint64_t  total = vdScreenHeight() * vdPitch();
-
-    if (backgroundColor == BLACK) {
-        memset(fb, BLACK_PIXEL_BYTE, total);
-    } else {
-        for (uint64_t y = 0; y < vdScreenHeight(); y++)
-            for (uint64_t x = 0; x < vdScreenWidth(); x++)
-                vdPutPixel(backgroundColor, x, y);
-    }
-
+    vdFillWithBackground(vdFramebuffer(), vdScreenHeight() * vdPitch());
     cursorX = 0;
     cursorY = 0;
 }
 
-void vdChangeFontColor(uint32_t color)  { fontColor       = color; }
-void vdChangeBackgColor(uint32_t color) { backgroundColor = color; }
+void vdChangeFontColor(uint32_t color) { fontColor = color; }
 
 static const unsigned char *vdGetGlyph(unsigned char c) {
     return modernDos_bmp[c];
@@ -154,23 +146,12 @@ static void vdDrawGlyphAt(const unsigned char *glyph, uint32_t color, uint64_t x
     for (uint64_t row = 0; row < FONT_HEIGHT; row++) {
         unsigned char rowData = glyph[row];
         for (uint64_t col = 0; col < FONT_WIDTH; col++) {
-            uint32_t px = (rowData & (1 << col)) ? color : backgroundColor;
+            uint32_t px = (rowData & (1 << col)) ? color : BACKGROUND_COLOR;
             for (uint64_t dy = 0; dy < FONT_SCALE; dy++)
                 for (uint64_t dx = 0; dx < FONT_SCALE; dx++)
                     vdPutPixel(px, x + col * FONT_SCALE + dx, y + row * FONT_SCALE + dy);
         }
     }
-}
-
-static void vdFillWithBackground(uint8_t *start, uint64_t bytes) {
-    if (backgroundColor == BLACK) {
-        memset(start, BLACK_PIXEL_BYTE, bytes);
-        return;
-    }
-
-    uint64_t bytesPerPixel = vdBytesPerPixel();
-    for (uint64_t i = 0; i < bytes; i += bytesPerPixel)
-        vdWritePixelBytes(start + i, bytesPerPixel, backgroundColor);
 }
 
 static void vdScrollUp(void) {
@@ -197,7 +178,7 @@ static void vdNewLine(void) {
 static void vdClearCharCell(uint64_t x, uint64_t y) {
     for (uint64_t row = 0; row < charHeight; row++)
         for (uint64_t col = 0; col < charWidth; col++)
-            vdPutPixel(backgroundColor, x + col, y + row);
+            vdPutPixel(BACKGROUND_COLOR, x + col, y + row);
 }
 
 void vdDelete(void) {

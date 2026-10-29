@@ -10,10 +10,10 @@ int registerSyscall(Syscall number, SyscallHandler handler) {
 	return 0;
 }
 
-uint64_t syscallDispatcher(uint64_t number, uint64_t first, uint64_t second, uint64_t third, uint64_t fourth, uint64_t fifth) {
+uint64_t syscallDispatcher(uint64_t number, uint64_t first, uint64_t second, uint64_t third) {
 	if (number >= SYS_COUNT || handlers[number] == 0)
 		return SYSCALL_ERROR;
 
-	SyscallArgs args = {first, second, third, fourth, fifth};
+	SyscallArgs args = {first, second, third};
 	return handlers[number](&args);
 }

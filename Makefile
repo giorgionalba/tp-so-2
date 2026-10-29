@@ -28,4 +28,4 @@ clean:
 	cd Userland; make clean
 	cd Kernel/tests; make clean
 
-.PHONY: bootloader image collections kernel userland all clean test buddy
+.PHONY: bootloader image kernel userland all clean test buddy

@@ -9,7 +9,6 @@ int      vdPutChar(unsigned char c);
 int      vdPrint(const char *str);
 void     vdDelete(void);
 void     vdChangeFontColor(uint32_t color);
-void     vdChangeBackgColor(uint32_t color);
 void     vdPrintHex(uint64_t value);
 
 #endif

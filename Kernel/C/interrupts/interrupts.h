@@ -11,10 +11,7 @@ void _exception00Handler(void);
 void _exception06Handler(void);
 void _syscallHandler(void);
 
-void _cli(void);
 void _sti(void);
-void _hlt(void);
-void haltcpu(void);
 
 void picMasterMask(uint8_t mask);
 void picSlaveMask(uint8_t mask);

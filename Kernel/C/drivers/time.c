@@ -9,7 +9,3 @@ void timer_handler(void) {
 unsigned long ticks_elapsed(void) {
 	return ticks;
 }
-
-unsigned long seconds_elapsed(void) {
-	return ticks / PIT_DEFAULT_HZ;
-}

@@ -417,7 +417,7 @@ inline void givenTheRunningProcessIs(Pid pid) {
 }
 
 inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first, uint64_t second) {
-	result = syscallDispatcher(number, first, second, 0, 0, 0);
+	result = syscallDispatcher(number, first, second, 0);
 }
 
 inline void whenAPipeIsCreated(void) {

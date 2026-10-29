@@ -54,5 +54,5 @@ inline void givenRegisteredTimeSyscalls(void) {
 }
 
 inline uint64_t whenTheTicksAreRequested(void) {
-	return syscallDispatcher(SYS_TICKS, 0, 0, 0, 0, 0);
+	return syscallDispatcher(SYS_TICKS, 0, 0, 0);
 }

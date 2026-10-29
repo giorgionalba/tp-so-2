@@ -8,7 +8,6 @@
 #define EXCEPTION_REGS_COUNT     18
 #define EXCEPTION_EXIT_CODE      -2
 
-void      exceptionDispatcher(uint64_t exceptionId);
-uint64_t *exception_getRegisters(void);
+void exceptionDispatcher(uint64_t exceptionId);
 
 #endif

@@ -12,7 +12,6 @@
 #define ROOM_FOR_THE_END_OF_LINE 1
 
 struct LineInputCDT {
-	MemoryManagerADT memoryManager;
 	ConsoleIO console;
 	char line[LINE_INPUT_CAPACITY];
 	uint64_t length;
@@ -102,15 +101,9 @@ LineInputADT createLineInput(MemoryManagerADT memoryManager, ConsoleIO console) 
 	if (lineInput == NULL)
 		return NULL;
 
-	lineInput->memoryManager = memoryManager;
 	lineInput->console = console;
 	startANewLine(lineInput);
 	return lineInput;
-}
-
-void destroyLineInput(LineInputADT lineInput) {
-	if (lineInput != NULL)
-		freeMemory(lineInput->memoryManager, lineInput);
 }
 
 int64_t lineInput_read(LineInputADT lineInput, char *buffer, uint64_t count) {

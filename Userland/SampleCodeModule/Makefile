@@ -2,15 +2,10 @@ include ../Makefile.inc
 
 MODULE=0000-sampleCodeModule.bin
 OBJDIR=build/obj
-SOURCES=$(wildcard *.c */*.c)
+SOURCES=$(filter-out _loader.c,$(wildcard *.c */*.c))
 SOURCES_ASM=$(wildcard asm/*.asm)
 OBJECTS_C=$(patsubst %.c,$(OBJDIR)/%.o,$(SOURCES))
 OBJECTS_ASM=$(patsubst %.asm,$(OBJDIR)/%.o,$(SOURCES_ASM))
-
-# Excluir _loader.c de SOURCES_C para no duplicarlo pero generar su dir
-SOURCES := $(filter-out _loader.c,$(SOURCES))
-OBJECTS_C=$(patsubst %.c,$(OBJDIR)/%.o,$(SOURCES))
-LOADER=_loader.c
 OBJECT_LOADER=$(OBJDIR)/_loader.o
 ELF=../sampleCodeModule.elf
 

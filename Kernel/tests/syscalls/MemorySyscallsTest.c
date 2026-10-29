@@ -99,9 +99,9 @@ inline void givenRegisteredMemorySyscalls(CuTest *const cuTest) {
 }
 
 inline uint64_t givenAnAllocationOf(size_t size) {
-	return syscallDispatcher(SYS_MALLOC, size, 0, 0, 0, 0);
+	return syscallDispatcher(SYS_MALLOC, size, 0, 0);
 }
 
 inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first) {
-	result = syscallDispatcher(number, first, 0, 0, 0, 0);
+	result = syscallDispatcher(number, first, 0, 0);
 }

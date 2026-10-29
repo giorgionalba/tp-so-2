@@ -107,17 +107,6 @@ SemaphoreRegistryADT createSemaphoreRegistry(MemoryManagerADT memoryManager, Blo
 	return registry;
 }
 
-void destroySemaphoreRegistry(SemaphoreRegistryADT registry) {
-	if (registry == NULL)
-		return;
-
-	for (size_t i = 0; i < MAX_SEMAPHORES; i++) {
-		if (!isFree(&registry->entries[i]))
-			releaseEntry(&registry->entries[i]);
-	}
-	freeMemory(registry->memoryManager, registry);
-}
-
 bool semaphoreRegistry_open(SemaphoreRegistryADT registry, int64_t process, const char *name, uint64_t initialValue) {
 	if (!isValidName(name))
 		return false;

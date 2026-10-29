@@ -141,11 +141,11 @@ inline void givenAHandlerRegistered(Syscall number, SyscallHandler handler) {
 }
 
 inline void whenSyscallIsDispatched(uint64_t number) {
-	result = syscallDispatcher(number, 0, 0, 0, 0, 0);
+	result = syscallDispatcher(number, 0, 0, 0);
 }
 
 inline void whenSyscallIsDispatchedWithArguments(uint64_t number) {
-	result = syscallDispatcher(number, 1, 2, 3, 4, 5);
+	result = syscallDispatcher(number, 1, 2, 3);
 }
 
 inline void thenTheResultIs(CuTest *const cuTest, uint64_t expected) {
@@ -160,6 +160,4 @@ inline void thenTheHandlerReceivedTheArguments(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, receivedArgs.first == 1);
 	CuAssertTrue(cuTest, receivedArgs.second == 2);
 	CuAssertTrue(cuTest, receivedArgs.third == 3);
-	CuAssertTrue(cuTest, receivedArgs.fourth == 4);
-	CuAssertTrue(cuTest, receivedArgs.fifth == 5);
 }

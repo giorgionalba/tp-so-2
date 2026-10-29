@@ -535,7 +535,7 @@ inline Pid givenAChildRunning(bool foreground) {
 }
 
 inline void whenTheRunningProcessReads(FileDescriptor fd) {
-	result = syscallDispatcher(SYS_READ, fd, (uint64_t) &readCharacter, ONE_CHARACTER, 0, 0);
+	result = syscallDispatcher(SYS_READ, fd, (uint64_t) &readCharacter, ONE_CHARACTER);
 }
 
 inline void givenTheRunningProcessHasDescriptor(uint64_t fd, IoTarget target) {
@@ -543,11 +543,11 @@ inline void givenTheRunningProcessHasDescriptor(uint64_t fd, IoTarget target) {
 }
 
 inline void whenTheRunningProcessWrites(uint64_t fd) {
-	result = syscallDispatcher(SYS_WRITE, fd, (uint64_t) WRITTEN_TEXT, WRITTEN_TEXT_LENGTH, 0, 0);
+	result = syscallDispatcher(SYS_WRITE, fd, (uint64_t) WRITTEN_TEXT, WRITTEN_TEXT_LENGTH);
 }
 
 inline void whenTheRunningProcessReadsALine(void) {
-	result = syscallDispatcher(SYS_READ, STDIN, (uint64_t) readLine, LINE_CAPACITY, 0, 0);
+	result = syscallDispatcher(SYS_READ, STDIN, (uint64_t) readLine, LINE_CAPACITY);
 }
 
 inline void thenItReadTheTypedCharacter(CuTest *const cuTest) {
