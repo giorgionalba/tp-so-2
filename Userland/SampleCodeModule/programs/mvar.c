@@ -11,12 +11,10 @@
 #define ARGUMENT_COUNT 2
 #define WRITERS_ARGUMENT 0
 #define READERS_ARGUMENT 1
-#define PARTICIPANT_ARGUMENT_COUNT 1
 #define FIRST_WRITER_LETTER 'A'
 #define WRITER_NAME "mvar_writer_X"
 #define RUN_IN_FOREGROUND false
 #define MVAR_SUCCESS 0
-#define MVAR_ERROR -1
 #define STRINGIFY_VALUE(value) #value
 #define STRINGIFY(value) STRINGIFY_VALUE(value)
 #define USAGE_MESSAGE "mvar: usage: mvar <writers 1-" STRINGIFY(MAX_WRITERS) "> <readers 1-" STRINGIFY(MAX_READERS) ">\n"

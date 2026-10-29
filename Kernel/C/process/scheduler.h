@@ -14,7 +14,7 @@ int scheduler_block(Pid pid);
 int scheduler_unblock(Pid pid);
 bool scheduler_isBlocked(Pid pid);
 
-int scheduler_setPriority(Pid pid, uint8_t priority);
+int scheduler_setPriority(Pid pid, uint64_t priority);
 
 int scheduler_terminate(Pid pid);
 

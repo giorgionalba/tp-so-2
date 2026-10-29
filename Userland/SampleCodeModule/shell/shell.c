@@ -89,17 +89,13 @@ static void executeCommand(char *line) {
         runCommand(&parsed.commands[0], parsed.inBackground);
 }
 
-static void shellLoop(void) {
+void shell_run(void) {
     char buffer[MAX_COMMAND_LEN];
-    
+
     while (1) {
         printString("$ ");
         readLine(buffer, MAX_COMMAND_LEN);
         shell_reapFinishedChildren();
         executeCommand(buffer);
     }
-}
-
-void shell_run(void) {
-    shellLoop();
 }

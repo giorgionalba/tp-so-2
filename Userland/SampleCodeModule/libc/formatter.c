@@ -15,7 +15,6 @@
 #define NULL_STRING_TEXT "(null)"
 #define NEGATIVE_SIGN '-'
 #define DECIMAL_BASE 10
-#define MAX_DECIMAL_DIGITS 20
 
 typedef struct {
     char *buffer;
@@ -49,6 +48,15 @@ size_t formatToBuffer(char *buffer, size_t capacity, const char *format, va_list
     }
 
     va_end(pendingArguments);
+    terminate(&output);
+
+    return output.length;
+}
+
+size_t formatUnsignedDecimal(char *buffer, size_t capacity, uint64_t value) {
+    Output output = {buffer, capacity, 0};
+
+    appendUnsignedDecimal(&output, value);
     terminate(&output);
 
     return output.length;

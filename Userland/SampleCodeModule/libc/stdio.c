@@ -8,8 +8,6 @@
 #include "syscalls/syscallWrappers.h"
 
 #define PRINTF_BUFFER_SIZE 256
-#define DECIMAL_BASE 10
-#define MAX_DECIMAL_DIGITS 20
 #define HEX_DIGITS "0123456789ABCDEF"
 #define HEX_DIGITS_IN_UINT64 16
 #define BITS_PER_HEX_DIGIT 4
@@ -38,16 +36,10 @@ void printError(const char *text) {
 }
 
 void printUint64(uint64_t number) {
-    char digits[MAX_DECIMAL_DIGITS];
-    int digitCount = 0;
+    char digits[DECIMAL_TEXT_CAPACITY];
+    size_t length = formatUnsignedDecimal(digits, DECIMAL_TEXT_CAPACITY, number);
 
-    do {
-        digits[digitCount++] = (char)('0' + number % DECIMAL_BASE);
-        number /= DECIMAL_BASE;
-    } while (number > 0);
-
-    while (digitCount > 0)
-        putChar((unsigned char)digits[--digitCount]);
+    writeToStdout(digits, length);
 }
 
 void printHex64(uint64_t value) {

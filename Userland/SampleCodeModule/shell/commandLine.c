@@ -1,15 +1,12 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "libc/characters.h"
 #include "shell/commandLine.h"
 
 #define BACKGROUND_MARK '&'
 #define PIPE_MARK '|'
 #define MAX_WORDS (MAX_ARGUMENTS + 1)
-
-static bool isBlank(char character) {
-    return character == ' ' || character == '\t';
-}
 
 static size_t trimTrailingBlanks(char *line) {
     size_t length = strlen(line);

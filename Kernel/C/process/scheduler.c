@@ -72,12 +72,12 @@ int scheduler_block(Pid pid) {
 	return 0;
 }
 
-int scheduler_setPriority(Pid pid, uint8_t priority) {
+int scheduler_setPriority(Pid pid, uint64_t priority) {
 	ProcessControlBlock *process = processTable_find(pid);
 	if (!isAdmittedAndNotTerminated(process) || priority > PRIORITY_HIGHEST)
 		return -1;
 
-	process->priority = priority;
+	process->priority = (uint8_t) priority;
 	return 0;
 }
 

@@ -5,8 +5,6 @@
 
 #include "process/process.h"
 
-#define MAX_PROCESSES 64
-
 void processTable_init(void);
 
 ProcessControlBlock *processTable_reserve(Pid pid);

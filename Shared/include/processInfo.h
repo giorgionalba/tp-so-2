@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #define PROCESS_NAME_CAPACITY 32
+#define MAX_PROCESSES 64
 
 typedef enum {
 	FREE,
