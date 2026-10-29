@@ -1,7 +1,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "process/processManager.h"
+#include "process/processDescriptors.h"
 #include "process/scheduler.h"
 #include "syscalls/pipeSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
@@ -36,15 +36,15 @@ static uint64_t sysPipe(const SyscallArgs *args) {
 
 	Pid pid = scheduler_getCurrentPid();
 	PipeADT pipe = pipeRegistry_createAnonymous(registry);
-	int64_t readDescriptor = processManager_openPipe(pid, pipe, PIPE_READ_END, true);
+	int64_t readDescriptor = processDescriptors_openPipe(pid, pipe, PIPE_READ_END, true);
 	if (readDescriptor < 0) {
 		pipeRegistry_releaseIfUnused(registry, pipe);
 		return SYSCALL_ERROR;
 	}
 
-	int64_t writeDescriptor = processManager_openPipe(pid, pipe, PIPE_WRITE_END, true);
+	int64_t writeDescriptor = processDescriptors_openPipe(pid, pipe, PIPE_WRITE_END, true);
 	if (writeDescriptor < 0) {
-		processManager_closeDescriptor(pid, (uint64_t) readDescriptor);
+		processDescriptors_close(pid, (uint64_t) readDescriptor);
 		return SYSCALL_ERROR;
 	}
 
@@ -59,7 +59,7 @@ static uint64_t sysPipeOpen(const SyscallArgs *args) {
 		return SYSCALL_ERROR;
 
 	PipeADT pipe = pipeRegistry_lookup(registry, name);
-	int64_t descriptor = processManager_openPipe(scheduler_getCurrentPid(), pipe, pipeEndOf(args->second), false);
+	int64_t descriptor = processDescriptors_openPipe(scheduler_getCurrentPid(), pipe, pipeEndOf(args->second), false);
 	if (descriptor < 0) {
 		pipeRegistry_releaseIfUnused(registry, pipe);
 		return SYSCALL_ERROR;
@@ -68,5 +68,5 @@ static uint64_t sysPipeOpen(const SyscallArgs *args) {
 }
 
 static uint64_t sysClose(const SyscallArgs *args) {
-	return processManager_closeDescriptor(scheduler_getCurrentPid(), args->first) == 0 ? SYSCALL_SUCCESS : SYSCALL_ERROR;
+	return processDescriptors_close(scheduler_getCurrentPid(), args->first) == 0 ? SYSCALL_SUCCESS : SYSCALL_ERROR;
 }

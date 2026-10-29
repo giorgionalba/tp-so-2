@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "ipc/pipeRegistry.h"
+#include "process/processDescriptors.h"
 #include "process/processManager.h"
 #include "process/scheduler.h"
 #include "support/ContextSwitchFake.h"
@@ -134,8 +135,8 @@ void testPipeSyscallGivesTheReadAndTheWriteDescriptors(CuTest *const cuTest) {
 	whenAPipeIsCreated();
 
 	CuAssertTrue(cuTest, result == SUCCESS);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, (uint64_t) descriptors[0]) == IO_PIPE_READ_END);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, (uint64_t) descriptors[1]) == IO_PIPE_WRITE_END);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, (uint64_t) descriptors[0]) == IO_PIPE_READ_END);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, (uint64_t) descriptors[1]) == IO_PIPE_WRITE_END);
 }
 
 void testPipeSyscallUsesTheFirstFreeDescriptors(CuTest *const cuTest) {
@@ -165,8 +166,8 @@ void testPipeSyscallMarksBothDescriptorsSoChildrenDoNotInheritThem(CuTest *const
 
 	Pid child = aChildOfTheShell();
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, (uint64_t) descriptors[0]) == IO_CLOSED);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(child, (uint64_t) descriptors[1]) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, (uint64_t) descriptors[0]) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(child, (uint64_t) descriptors[1]) == IO_CLOSED);
 }
 
 void testPipeSyscallWithoutBufferReturnsError(CuTest *const cuTest) {
@@ -192,7 +193,7 @@ void testPipeSyscallThatFailsLeavesTheDescriptorsAsTheyWere(CuTest *const cuTest
 
 	whenAPipeIsCreated();
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, MAX_FILE_DESCRIPTORS - 1) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, MAX_FILE_DESCRIPTORS - 1) == IO_CLOSED);
 	CuAssertPtrEquals(cuTest, NULL, pipeOf(SHELL_PID, MAX_FILE_DESCRIPTORS - 1));
 }
 
@@ -211,7 +212,7 @@ void testPipeOpenSyscallOpensTheReadEnd(CuTest *const cuTest) {
 
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, result) == IO_PIPE_READ_END);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, result) == IO_PIPE_READ_END);
 }
 
 void testPipeOpenSyscallOpensTheWriteEnd(CuTest *const cuTest) {
@@ -219,7 +220,7 @@ void testPipeOpenSyscallOpensTheWriteEnd(CuTest *const cuTest) {
 
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_WRITE);
 
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, result) == IO_PIPE_WRITE_END);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, result) == IO_PIPE_WRITE_END);
 }
 
 void testPipeOpenSyscallGivesTheFirstFreeDescriptor(CuTest *const cuTest) {
@@ -338,7 +339,7 @@ void testCloseSyscallClosesTheDescriptor(CuTest *const cuTest) {
 	whenTheSyscallIsDispatched(SYS_CLOSE, (uint64_t) descriptors[0], NO_ARGUMENT);
 
 	CuAssertTrue(cuTest, result == SUCCESS);
-	CuAssertTrue(cuTest, processManager_ioTargetOf(SHELL_PID, (uint64_t) descriptors[0]) == IO_CLOSED);
+	CuAssertTrue(cuTest, processDescriptors_ioTargetOf(SHELL_PID, (uint64_t) descriptors[0]) == IO_CLOSED);
 }
 
 void testCloseSyscallOfTheWriteEndGivesEndOfFileToTheReader(CuTest *const cuTest) {
@@ -400,14 +401,14 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 
 inline void givenAFullDescriptorTable(void) {
 	PipeADT pipe = pipeRegistry_createAnonymous(pipeRegistry);
-	while (processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, false) >= 0)
+	while (processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, false) >= 0)
 		;
 }
 
 inline void givenOnlyOneFreeDescriptor(void) {
 	PipeADT pipe = pipeRegistry_createAnonymous(pipeRegistry);
 	for (int i = FIRST_FREE_DESCRIPTOR; i < MAX_FILE_DESCRIPTORS - 1; i++)
-		processManager_openPipe(SHELL_PID, pipe, PIPE_READ_END, false);
+		processDescriptors_openPipe(SHELL_PID, pipe, PIPE_READ_END, false);
 }
 
 inline void givenTheRunningProcessIs(Pid pid) {
@@ -433,7 +434,7 @@ inline Pid aChildOfTheShell(void) {
 }
 
 inline PipeADT pipeOf(Pid pid, uint64_t descriptor) {
-	return processManager_pipeOf(pid, descriptor);
+	return processDescriptors_pipeOf(pid, descriptor);
 }
 
 inline void thenTheResultIsAnError(CuTest *const cuTest) {
