@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "programs/wc.h"
 #include "syscalls/syscallWrappers.h"
 

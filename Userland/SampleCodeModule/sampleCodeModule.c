@@ -1,6 +1,4 @@
-#include <stdint.h>
-
-extern void shell_run(void);
+#include "shell/shell.h"
 
 int main() {
 	shell_run();

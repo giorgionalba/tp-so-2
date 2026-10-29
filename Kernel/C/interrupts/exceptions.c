@@ -1,6 +1,7 @@
 #include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
 #include "interrupts/exceptions.h"
+#include "interrupts/interrupts.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "process/processManager.h"
@@ -8,16 +9,14 @@
 
 extern uint64_t *exception_getRegs(void);
 
-extern void _sti();
-
 #define ERROR_COLOR   0xFF4444
 #define NORMAL_COLOR  0xFFFFFF
 #define HINT_COLOR    0xAAAAAA
 #define ENTER_KEY     '\n'
 
 static const char *exceptionNames[] = {
-    "Division by Zero",
-    "Invalid Opcode"
+    [EXCEPTION_ZERO_DIVISION]  = "Division by Zero",
+    [EXCEPTION_INVALID_OPCODE] = "Invalid Opcode"
 };
 
 #define KNOWN_EXCEPTIONS (sizeof(exceptionNames) / sizeof(exceptionNames[0]))
@@ -53,8 +52,9 @@ static void waitForEnter(void) {
     vdChangeFontColor(HINT_COLOR);
     vdPrint("\nPress ENTER to return to shell...\n");
     vdChangeFontColor(NORMAL_COLOR);
-    char c=0;
-    while (keyboardInput_getchar(&c) && c != ENTER_KEY);
+    char character = 0;
+    while (keyboardInput_getchar(&character) && character != ENTER_KEY)
+        ;
     keyboardInput_clear();
 }
 

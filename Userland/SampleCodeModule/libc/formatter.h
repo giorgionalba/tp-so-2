@@ -6,4 +6,4 @@
 
 size_t formatToBuffer(char *buffer, size_t capacity, const char *format, va_list arguments);
 
-#endif // FORMATTER_H
+#endif

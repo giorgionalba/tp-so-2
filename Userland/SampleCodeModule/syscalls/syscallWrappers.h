@@ -14,7 +14,6 @@
 #define DEFAULT_FONT_COLOR 0xFFFFFF
 #define RED_FONT_COLOR 0xFF0000
 
-
 uint64_t putChar(unsigned char character);
 uint64_t writeToStdout(const char *buffer, size_t length);
 uint64_t writeToStderr(const char *buffer, size_t length);
@@ -41,13 +40,4 @@ int64_t  waitSemaphore(const char *name);
 int64_t  postSemaphore(const char *name);
 int64_t  closeSemaphore(const char *name);
 
-void printString(const char *str);
-void printError(const char *text);
-void printUint64(uint64_t n);
-void printHex64(uint64_t value);
-
-
-uint64_t strToUint64(const char *s);
-
-
-#endif // SYSCALL_WRAPPERS_H
+#endif

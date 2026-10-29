@@ -1,12 +1,13 @@
 #include <stdint.h>
-#include <string.h>
 #include "syscalls/syscallWrappers.h"
+
+#define SINGLE_CHARACTER 1
 
 extern uint64_t int80(uint64_t rdi, ...);
 
 uint64_t putChar(unsigned char character) {
     unsigned char buffer[] = {character};
-    return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, 1, 0, 0);
+    return int80(SYS_WRITE, STDOUT, (uint64_t)buffer, SINGLE_CHARACTER, 0, 0);
 }
 
 uint64_t writeToStdout(const char *buffer, size_t length) {
@@ -122,39 +123,3 @@ int64_t postSemaphore(const char *name) {
 int64_t closeSemaphore(const char *name) {
     return (int64_t)int80(SYS_SEM_CLOSE, (uint64_t)name, 0, 0, 0, 0);
 }
-
-void printString(const char *str) {
-    while (*str)
-        putChar((unsigned char)*str++);
-}
-
-void printError(const char *text) {
-    writeToStderr(text, strlen(text));
-}
-
-void printUint64(uint64_t n) {
-    if (n == 0) { putChar('0'); return; }
-    char buf[20];
-    int len = 0;
-    while (n > 0) {
-        buf[len++] = '0' + (char)(n % 10);
-        n /= 10;
-    }
-    for (int i = len - 1; i >= 0; i--)
-        putChar((unsigned char)buf[i]);
-}
-
-void printHex64(uint64_t value) {
-    const char digits[] = "0123456789ABCDEF";
-    for (int i = 15; i >= 0; i--)
-        putChar(digits[(value >> (i * 4)) & 0xF]);
-}
-
-uint64_t strToUint64(const char *s) {
-    while (*s == ' ' || *s == '\t') s++;
-    uint64_t result = 0;
-    while (*s >= '0' && *s <= '9')
-        result = result * 10 + (unsigned char)(*s++ - '0');
-    return result;
-}
-

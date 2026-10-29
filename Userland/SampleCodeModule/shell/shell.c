@@ -5,6 +5,7 @@
 #include "syscalls/syscallWrappers.h"
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #define MAX_COMMAND_LEN 128
@@ -74,7 +75,7 @@ static void runPipeline(const CommandLine *line) {
     shell_launchPipeline(line);
 }
 
-void executeCommand(char *line) {
+static void executeCommand(char *line) {
     if (line == NULL)
         return;
 
@@ -91,7 +92,7 @@ void executeCommand(char *line) {
         runCommand(&parsed.commands[0], parsed.inBackground);
 }
 
-void shellLoop(void) {
+static void shellLoop(void) {
     char buffer[MAX_COMMAND_LEN];
     
     while (1) {
