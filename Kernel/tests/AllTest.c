@@ -12,6 +12,7 @@
 #include "memory/BuddyMemoryManagerTest.h"
 #include "memory/MemoryManagerTest.h"
 #include "process/FileDescriptorTableTest.h"
+#include "process/JobControlTest.h"
 #include "process/ProcessArgumentsTest.h"
 #include "process/ProcessContextTest.h"
 #include "process/ProcessManagerTest.h"
@@ -50,6 +51,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getProcessContextTestSuite());
 	CuSuiteAddSuite(suite, getProcessArgumentsTestSuite());
 	CuSuiteAddSuite(suite, getProcessManagerTestSuite());
+	CuSuiteAddSuite(suite, getJobControlTestSuite());
 	CuSuiteAddSuite(suite, getProcessSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getIoSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getPipeSyscallsTestSuite());
