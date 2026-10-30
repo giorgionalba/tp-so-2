@@ -1,4 +1,5 @@
 #include "drivers/modernDos.h"
+#include "drivers/textCursor.h"
 #include "drivers/videoDriver.h"
 #include "lib/memUtils.h"
 
@@ -8,6 +9,9 @@
 #define FONT_HEIGHT      15
 #define FONT_CELL_HEIGHT 16
 #define FONT_SCALE       2
+
+#define TEXT_MARGIN           32
+#define TEXT_MARGINS_PER_AXIS 2
 
 #define BLACK                    0x000000
 #define WHITE                    0xFFFFFF
@@ -73,8 +77,7 @@ typedef struct vbe_mode_info_structure *VBEInfoPtr;
 
 static const VBEInfoPtr vbeModeInfo = (VBEInfoPtr)VBE_MODE_INFO_ADDRESS;
 
-static uint64_t cursorX = 0;
-static uint64_t cursorY = 0;
+static TextCursor cursor;
 
 static const uint64_t charWidth  = FONT_WIDTH       * FONT_SCALE;
 static const uint64_t charHeight = FONT_CELL_HEIGHT * FONT_SCALE;
@@ -105,6 +108,32 @@ static int vdIsInsideScreen(uint64_t x, uint64_t y) {
     return (x < vdScreenWidth() && y < vdScreenHeight());
 }
 
+static uint64_t vdTextColumns(void) {
+    return (vdScreenWidth() - TEXT_MARGINS_PER_AXIS * TEXT_MARGIN) / charWidth;
+}
+
+static uint64_t vdTextRows(void) {
+    return (vdScreenHeight() - TEXT_MARGINS_PER_AXIS * TEXT_MARGIN) / charHeight;
+}
+
+static void vdResetCursor(void) {
+    cursor = textCursor_create(vdTextColumns(), vdTextRows());
+}
+
+static TextCursor *vdCursor(void) {
+    if (cursor.columns == 0)
+        vdResetCursor();
+    return &cursor;
+}
+
+static uint64_t vdCellX(uint64_t column) {
+    return TEXT_MARGIN + column * charWidth;
+}
+
+static uint64_t vdCellY(uint64_t row) {
+    return TEXT_MARGIN + row * charHeight;
+}
+
 static uint8_t vdColorByte(uint32_t color, uint64_t byteIndex) {
     return (uint8_t)((color >> (byteIndex * BITS_PER_BYTE)) & BYTE_MASK);
 }
@@ -132,8 +161,7 @@ static void vdFillWithBackground(uint8_t *start, uint64_t bytes) {
 
 void vdClear(void) {
     vdFillWithBackground(vdFramebuffer(), vdScreenHeight() * vdPitch());
-    cursorX = 0;
-    cursorY = 0;
+    vdResetCursor();
 }
 
 void vdChangeFontColor(uint32_t color) { fontColor = color; }
@@ -155,24 +183,23 @@ static void vdDrawGlyphAt(const unsigned char *glyph, uint32_t color, uint64_t x
 }
 
 static void vdScrollUp(void) {
-    uint8_t  *fb         = vdFramebuffer();
-    uint64_t  pitch      = vdPitch();
-    uint64_t  rowBytes   = charHeight * pitch;
-    uint64_t  totalBytes = vdScreenHeight() * pitch;
-    uint64_t  toMove     = totalBytes - rowBytes;
+    uint64_t  pitch     = vdPitch();
+    uint8_t  *textTop   = vdFramebuffer() + TEXT_MARGIN * pitch;
+    uint64_t  rowBytes  = charHeight * pitch;
+    uint64_t  textBytes = vdTextRows() * rowBytes;
+    uint64_t  toMove    = textBytes - rowBytes;
 
-    memcpy(fb, fb + rowBytes, toMove);
-    vdFillWithBackground(fb + toMove, rowBytes);
+    memcpy(textTop, textTop + rowBytes, toMove);
+    vdFillWithBackground(textTop + toMove, rowBytes);
+}
+
+static void vdApplyLineBreak(LineBreak lineBreak) {
+    if (lineBreak == SCROLLS_ONE_ROW)
+        vdScrollUp();
 }
 
 static void vdNewLine(void) {
-    cursorX  = 0;
-    cursorY += charHeight;
-
-    if (cursorY + charHeight > vdScreenHeight()) {
-        vdScrollUp();
-        cursorY = (cursorY >= charHeight) ? cursorY - charHeight : 0;
-    }
+    vdApplyLineBreak(textCursor_newLine(vdCursor()));
 }
 
 static void vdClearCharCell(uint64_t x, uint64_t y) {
@@ -182,23 +209,15 @@ static void vdClearCharCell(uint64_t x, uint64_t y) {
 }
 
 void vdDelete(void) {
-    if (cursorX == 0 && cursorY == 0)
+    if (!textCursor_moveBack(vdCursor()))
         return;
 
-    if (cursorX >= charWidth) {
-        cursorX -= charWidth;
-    } else {
-        cursorY -= charHeight;
-        uint64_t charsPerLine = vdScreenWidth() / charWidth;
-        cursorX = (charsPerLine - 1) * charWidth;
-    }
-
-    vdClearCharCell(cursorX, cursorY);
+    vdClearCharCell(vdCellX(cursor.column), vdCellY(cursor.row));
 }
 
 int vdPutChar(unsigned char c) {
     if (c == '\n') { vdNewLine(); return 1; }
-    if (c == '\r') { cursorX = 0; return 1; }
+    if (c == '\r') { textCursor_returnToLineStart(vdCursor()); return 1; }
     if (c == '\b') { vdDelete(); return -1; }
     if (c == '\t') {
         for (int i = 0; i < TAB_WIDTH; i++) vdPutChar(' ');
@@ -206,11 +225,10 @@ int vdPutChar(unsigned char c) {
     }
     if (c < FIRST_PRINTABLE_CHARACTER) return 0;
 
-    if (cursorX + charWidth > vdScreenWidth())
-        vdNewLine();
+    vdApplyLineBreak(textCursor_makeRoomForGlyph(vdCursor()));
 
-    vdDrawGlyphAt(vdGetGlyph(c), fontColor, cursorX, cursorY);
-    cursorX += charWidth;
+    vdDrawGlyphAt(vdGetGlyph(c), fontColor, vdCellX(cursor.column), vdCellY(cursor.row));
+    textCursor_advance(vdCursor());
     return 1;
 }
 
