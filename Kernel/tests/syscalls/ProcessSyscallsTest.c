@@ -527,7 +527,7 @@ inline PipeADT givenAPipeInTheShellAt(uint64_t fd, PipeEnd end) {
 }
 
 inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first, uint64_t second) {
-	result = syscallDispatcher(number, first, second, 0, 0, 0);
+	result = syscallDispatcher(number, first, second, 0);
 }
 
 inline void whenTheProcessIsRequested(const ProcessRequest *request) {

@@ -65,6 +65,8 @@ static int64_t readWithInterruptsDisabled(PipeADT pipe, char *buffer, uint64_t c
 
 	if (!waitForData(pipe))
 		return PIPE_ERROR;
+	if (isEmpty(pipe))
+		return PIPE_END_OF_FILE;
 
 	uint64_t taken = takeBytes(pipe, buffer, count);
 	waitQueue_wakeAll(pipe->waitingWriters);

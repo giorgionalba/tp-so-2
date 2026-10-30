@@ -71,7 +71,3 @@ void exceptionDispatcher(uint64_t exceptionId) {
     }
     processManager_exitCurrent(EXCEPTION_EXIT_CODE);
 }
-
-uint64_t *exception_getRegisters(void) {
-    return exception_getRegs();
-}

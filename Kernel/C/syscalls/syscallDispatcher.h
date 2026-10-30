@@ -7,13 +7,11 @@
 
 #define SYSCALL_ERROR ((uint64_t) -1)
 
-// Argumentos de una syscall tal como llegan desde user space (rsi, rdx, rcx, r8, r9).
+// Argumentos de una syscall tal como llegan desde user space (rsi, rdx, rcx).
 typedef struct {
 	uint64_t first;
 	uint64_t second;
 	uint64_t third;
-	uint64_t fourth;
-	uint64_t fifth;
 } SyscallArgs;
 
 typedef uint64_t (*SyscallHandler)(const SyscallArgs *args);
@@ -24,6 +22,6 @@ int registerSyscall(Syscall number, SyscallHandler handler);
 
 // Punto de entrada desde _syscallHandler (interrupts.asm). Devuelve SYSCALL_ERROR
 // si el numero es invalido o no tiene handler registrado.
-uint64_t syscallDispatcher(uint64_t number, uint64_t first, uint64_t second, uint64_t third, uint64_t fourth, uint64_t fifth);
+uint64_t syscallDispatcher(uint64_t number, uint64_t first, uint64_t second, uint64_t third);
 
 #endif

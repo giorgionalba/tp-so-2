@@ -1,6 +1,7 @@
 #include <limits.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "libc/formatter.h"
 #include "support/CuTest.h"
@@ -13,6 +14,9 @@
 #define PLAIN_TEXT_LENGTH 14
 #define PROCESS_ID 3
 #define PROCESS_PRIORITY 2
+#define LARGEST_UNSIGNED UINT64_MAX
+#define LARGEST_UNSIGNED_TEXT "18446744073709551615"
+#define LARGEST_UNSIGNED_LENGTH 20
 
 void testPlainTextIsCopied(CuTest *const cuTest);
 void testFormatsAPositiveInteger(CuTest *const cuTest);
@@ -28,6 +32,9 @@ void testTrailingPercentIsCopied(CuTest *const cuTest);
 void testFormatsSeveralConversions(CuTest *const cuTest);
 void testOutputIsTruncatedToTheCapacity(CuTest *const cuTest);
 void testZeroCapacityWritesNothing(CuTest *const cuTest);
+void testFormatsTheLargestUnsignedDecimal(CuTest *const cuTest);
+void testFormatsAnUnsignedZero(CuTest *const cuTest);
+void testUnsignedDecimalIsTruncatedToTheCapacity(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -45,12 +52,16 @@ static const Test FormatterTests[] = {
 	testTrailingPercentIsCopied,
 	testFormatsSeveralConversions,
 	testOutputIsTruncatedToTheCapacity,
-	testZeroCapacityWritesNothing};
+	testZeroCapacityWritesNothing,
+	testFormatsTheLargestUnsignedDecimal,
+	testFormatsAnUnsignedZero,
+	testUnsignedDecimalIsTruncatedToTheCapacity};
 static const size_t TestQuantity = sizeof(FormatterTests) / sizeof(FormatterTests[0]);
 
 static inline void givenAnUntouchedOutput(void);
 
 static void whenFormatting(size_t capacity, const char *format, ...);
+static inline void whenFormattingAnUnsignedDecimal(size_t capacity, uint64_t value);
 
 static inline void thenTheOutputIs(CuTest *const cuTest, const char *expected);
 static inline void thenTheLengthIs(CuTest *const cuTest, size_t expected);
@@ -157,6 +168,27 @@ void testZeroCapacityWritesNothing(CuTest *const cuTest) {
 	thenTheLengthIs(cuTest, 0);
 }
 
+void testFormatsTheLargestUnsignedDecimal(CuTest *const cuTest) {
+	whenFormattingAnUnsignedDecimal(DECIMAL_TEXT_CAPACITY, LARGEST_UNSIGNED);
+
+	thenTheOutputIs(cuTest, LARGEST_UNSIGNED_TEXT);
+	thenTheLengthIs(cuTest, LARGEST_UNSIGNED_LENGTH);
+}
+
+void testFormatsAnUnsignedZero(CuTest *const cuTest) {
+	whenFormattingAnUnsignedDecimal(OUTPUT_CAPACITY, 0);
+
+	thenTheOutputIs(cuTest, "0");
+	thenTheLengthIs(cuTest, 1);
+}
+
+void testUnsignedDecimalIsTruncatedToTheCapacity(CuTest *const cuTest) {
+	whenFormattingAnUnsignedDecimal(SHORT_CAPACITY, LARGEST_UNSIGNED);
+
+	thenTheOutputIs(cuTest, "184");
+	thenTheLengthIs(cuTest, SHORT_CAPACITY - 1);
+}
+
 inline void givenAnUntouchedOutput(void) {
 	for (size_t i = 0; i < OUTPUT_CAPACITY; i++)
 		output[i] = UNTOUCHED_VALUE;
@@ -168,6 +200,10 @@ void whenFormatting(size_t capacity, const char *format, ...) {
 	va_start(arguments, format);
 	length = formatToBuffer(output, capacity, format, arguments);
 	va_end(arguments);
+}
+
+inline void whenFormattingAnUnsignedDecimal(size_t capacity, uint64_t value) {
+	length = formatUnsignedDecimal(output, capacity, value);
 }
 
 inline void thenTheOutputIs(CuTest *const cuTest, const char *expected) {

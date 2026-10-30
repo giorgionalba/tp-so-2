@@ -45,8 +45,6 @@ void testAttachingAnEndToARegisteredPipeSucceeds(CuTest *const cuTest);
 void testAttachingAnEndToAnUnknownPipeFails(CuTest *const cuTest);
 void testAttachingToANullPipeFails(CuTest *const cuTest);
 void testCreateRegistryFailsWhenMemoryIsExhausted(CuTest *const cuTest);
-void testDestroyRegistryReturnsAllItsMemory(CuTest *const cuTest);
-void testDestroyNullRegistryChangesNothing(CuTest *const cuTest);
 void testLookingUpANameDoesNotOpenAnyEnd(CuTest *const cuTest);
 void testLookingUpANameTwiceGivesTheSamePipe(CuTest *const cuTest);
 void testReleasingAPipeWithoutEndsFreesItsEntry(CuTest *const cuTest);
@@ -86,8 +84,6 @@ static const Test PipeRegistryTests[] = {
 	testAttachingAnEndToAnUnknownPipeFails,
 	testAttachingToANullPipeFails,
 	testCreateRegistryFailsWhenMemoryIsExhausted,
-	testDestroyRegistryReturnsAllItsMemory,
-	testDestroyNullRegistryChangesNothing,
 	testLookingUpANameDoesNotOpenAnyEnd,
 	testLookingUpANameTwiceGivesTheSamePipe,
 	testReleasingAPipeWithoutEndsFreesItsEntry,
@@ -416,26 +412,6 @@ void testCreateRegistryFailsWhenMemoryIsExhausted(CuTest *const cuTest) {
 	givenThereIsNoMemory();
 
 	CuAssertPtrEquals(cuTest, NULL, createPipeRegistry(memoryManager, blockerFake()));
-}
-
-void testDestroyRegistryReturnsAllItsMemory(CuTest *const cuTest) {
-	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
-	blockerFakeReset(PROCESS);
-	size_t freeBefore = getMemoryInfo(memoryManager).free;
-	PipeRegistryADT created = createPipeRegistry(memoryManager, blockerFake());
-	registry = created;
-	openForWriting(PIPE_NAME);
-	pipeRegistry_createAnonymous(created);
-
-	destroyPipeRegistry(created);
-
-	CuAssertIntEquals(cuTest, freeBefore, getMemoryInfo(memoryManager).free);
-}
-
-void testDestroyNullRegistryChangesNothing(CuTest *const cuTest) {
-	destroyPipeRegistry(NULL);
-
-	CuAssertTrue(cuTest, true);
 }
 
 void testLookingUpANameDoesNotOpenAnyEnd(CuTest *const cuTest) {

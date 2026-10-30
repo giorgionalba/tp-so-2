@@ -18,8 +18,6 @@ typedef struct LineInputCDT *LineInputADT;
 
 LineInputADT createLineInput(MemoryManagerADT memoryManager, ConsoleIO console);
 
-void destroyLineInput(LineInputADT lineInput);
-
 int64_t lineInput_read(LineInputADT lineInput, char *buffer, uint64_t count);
 
 void lineInput_discard(LineInputADT lineInput);

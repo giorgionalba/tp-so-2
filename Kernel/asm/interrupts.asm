@@ -1,9 +1,6 @@
-GLOBAL _cli
 GLOBAL _sti
 GLOBAL picMasterMask
 GLOBAL picSlaveMask
-GLOBAL haltcpu
-GLOBAL _hlt
 
 GLOBAL _irq00Handler
 GLOBAL _irq01Handler
@@ -139,15 +136,6 @@ exception_getRegs:
 	mov rax, exceptionRegs
 	ret
 
-_hlt:
-	sti
-	hlt
-	ret
-
-_cli:
-	cli
-	ret
-
 _sti:
 	sti
 	ret
@@ -167,11 +155,6 @@ picSlaveMask:
 	out PIC_SLAVE_DATA_PORT, al
 	pop rbp
 	retn
-
-haltcpu:
-	cli
-	hlt
-	ret
 
 _irq00Handler:
 	pushState

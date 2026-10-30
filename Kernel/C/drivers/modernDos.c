@@ -1,7 +1,5 @@
 #include "drivers/modernDos.h"
 
-bmp_font_inf modernDos_inf = { 8, 15, 256 };
-
 const unsigned char modernDos_bmp[][15] = {
 // 000 0x00 'uni0000'
 	{

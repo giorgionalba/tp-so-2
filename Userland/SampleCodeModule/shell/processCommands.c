@@ -9,7 +9,6 @@
 #include "shell/shellUtils.h"
 #include "syscalls/syscallWrappers.h"
 
-#define MAX_LISTED_PROCESSES 64
 #define PIPE_ENDS 2
 #define PIPE_READ_INDEX 0
 #define PIPE_WRITE_INDEX 1
@@ -31,7 +30,7 @@
 
 static const char *const stateNames[] = {"FREE", "NEW", "READY", "RUNNING", "BLOCKED", "ZOMBIE"};
 
-static ProcessInfo listing[MAX_LISTED_PROCESSES];
+static ProcessInfo listing[MAX_PROCESSES];
 
 static bool hasArguments(const Command *command, int required) {
     return command->argc >= required;
@@ -96,7 +95,7 @@ static void printProcess(const ProcessInfo *process) {
 
 void shell_reapFinishedChildren(void) {
     uint64_t shellPid = (uint64_t)getPid();
-    uint64_t listed = listProcesses(listing, MAX_LISTED_PROCESSES);
+    uint64_t listed = listProcesses(listing, MAX_PROCESSES);
 
     for (uint64_t i = 0; i < listed; i++) {
         if (listing[i].state == ZOMBIE && (uint64_t)listing[i].parentPid == shellPid)
@@ -105,7 +104,7 @@ void shell_reapFinishedChildren(void) {
 }
 
 static bool isBlocked(int64_t pid) {
-    uint64_t listed = listProcesses(listing, MAX_LISTED_PROCESSES);
+    uint64_t listed = listProcesses(listing, MAX_PROCESSES);
 
     for (uint64_t i = 0; i < listed; i++) {
         if (listing[i].pid == pid)
@@ -115,7 +114,7 @@ static bool isBlocked(int64_t pid) {
 }
 
 void shell_printProcesses(void) {
-    uint64_t listed = listProcesses(listing, MAX_LISTED_PROCESSES);
+    uint64_t listed = listProcesses(listing, MAX_PROCESSES);
 
     printProcessHeader();
     for (uint64_t i = 0; i < listed; i++)

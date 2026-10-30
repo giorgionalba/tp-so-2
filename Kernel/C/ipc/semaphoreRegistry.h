@@ -15,8 +15,6 @@ typedef struct SemaphoreRegistryCDT *SemaphoreRegistryADT;
 
 SemaphoreRegistryADT createSemaphoreRegistry(MemoryManagerADT memoryManager, Blocker blocker);
 
-void destroySemaphoreRegistry(SemaphoreRegistryADT registry);
-
 bool semaphoreRegistry_open(SemaphoreRegistryADT registry, int64_t process, const char *name, uint64_t initialValue);
 
 SemaphoreADT semaphoreRegistry_find(SemaphoreRegistryADT registry, int64_t process, const char *name);

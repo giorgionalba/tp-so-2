@@ -46,10 +46,7 @@ static uint64_t sysKill(const SyscallArgs *args) {
 }
 
 static uint64_t sysNice(const SyscallArgs *args) {
-	if (args->second > PRIORITY_HIGHEST)
-		return SYSCALL_ERROR;
-
-	return (uint64_t) scheduler_setPriority((Pid) args->first, (uint8_t) args->second);
+	return (uint64_t) scheduler_setPriority((Pid) args->first, args->second);
 }
 
 static uint64_t sysBlock(const SyscallArgs *args) {

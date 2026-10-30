@@ -19,8 +19,6 @@ typedef struct PipeRegistryCDT *PipeRegistryADT;
 
 PipeRegistryADT createPipeRegistry(MemoryManagerADT memoryManager, Blocker blocker);
 
-void destroyPipeRegistry(PipeRegistryADT registry);
-
 PipeADT pipeRegistry_lookup(PipeRegistryADT registry, const char *name);
 
 PipeADT pipeRegistry_createAnonymous(PipeRegistryADT registry);
