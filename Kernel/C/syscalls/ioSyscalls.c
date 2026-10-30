@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "drivers/videoDriver.h"
+#include "process/processDescriptors.h"
 #include "process/processManager.h"
 #include "process/scheduler.h"
 #include "syscalls/ioSyscalls.h"
@@ -23,7 +24,7 @@ void registerIoSyscalls(LineInputADT lineInput) {
 }
 
 static IoTarget currentProcessTargetOf(uint64_t fd) {
-	return processManager_ioTargetOf(scheduler_getCurrentPid(), fd);
+	return processDescriptors_ioTargetOf(scheduler_getCurrentPid(), fd);
 }
 
 static uint64_t writeToScreen(const char *buffer, uint64_t count) {
@@ -34,7 +35,7 @@ static uint64_t writeToScreen(const char *buffer, uint64_t count) {
 }
 
 static PipeADT currentProcessPipeOf(uint64_t fd) {
-	return processManager_pipeOf(scheduler_getCurrentPid(), fd);
+	return processDescriptors_pipeOf(scheduler_getCurrentPid(), fd);
 }
 
 static uint64_t asSyscallResult(int64_t result) {
