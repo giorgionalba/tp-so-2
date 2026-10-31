@@ -22,7 +22,7 @@
 #define PROCESS_MEMORY_SIZE 0x40000
 #define MEMORY_SMALLER_THAN_A_STACK 0x1000
 #define SHELL_RSP 0x1000
-#define SHELL_NAME "shell"
+#define SHELL_NAME "sh"
 #define NAME_LONGER_THAN_THE_CAPACITY "a_process_name_that_is_much_longer_than_the_capacity"
 #define FIRST_CREATED_PID 1
 #define SECOND_CREATED_PID 2
