@@ -17,6 +17,10 @@
 #define KILL_ARGUMENTS 1
 #define NICE_ARGUMENTS 2
 #define BLOCK_ARGUMENTS 1
+#define PID_ARGUMENT 0
+#define PRIORITY_ARGUMENT 1
+#define PID_DESCRIPTION "pid"
+#define PRIORITY_DESCRIPTION "priority"
 #define NO_PARENT_MARK "-"
 #define HEX_PREFIX "0x"
 #define HEX64_DIGITS 16
@@ -121,28 +125,64 @@ void shell_printProcesses(void) {
         printProcess(&listing[i]);
 }
 
+static void printInvalidArgument(const Command *command, int index, const char *expected) {
+    printError(command->name);
+    printError(": ");
+    printError(command->argv[index]);
+    printError(": invalid ");
+    printError(expected);
+    printError("\n");
+}
+
+static bool parseArgument(const Command *command, int index, const char *expected, uint64_t *value) {
+    if (parseUint64(command->argv[index], value))
+        return true;
+
+    printInvalidArgument(command, index, expected);
+    return false;
+}
+
 void shell_killProcess(const Command *command) {
-    if (!hasArguments(command, KILL_ARGUMENTS))
+    uint64_t pid;
+
+    if (!hasArguments(command, KILL_ARGUMENTS)) {
         printError("kill: usage: kill <pid>\n");
-    else if (killProcess(strToUint64(command->argv[0])) < 0)
+        return;
+    }
+    if (!parseArgument(command, PID_ARGUMENT, PID_DESCRIPTION, &pid))
+        return;
+
+    if (killProcess((int64_t)pid) < 0)
         printError("kill: could not kill that process\n");
 }
 
 void shell_changePriority(const Command *command) {
-    if (!hasArguments(command, NICE_ARGUMENTS))
+    uint64_t pid;
+    uint64_t priority;
+
+    if (!hasArguments(command, NICE_ARGUMENTS)) {
         printError("nice: usage: nice <pid> <priority>\n");
-    else if (setProcessPriority(strToUint64(command->argv[0]), strToUint64(command->argv[1])) < 0)
+        return;
+    }
+    if (!parseArgument(command, PID_ARGUMENT, PID_DESCRIPTION, &pid)
+        || !parseArgument(command, PRIORITY_ARGUMENT, PRIORITY_DESCRIPTION, &priority))
+        return;
+
+    if (setProcessPriority((int64_t)pid, priority) < 0)
         printError("nice: could not change the priority\n");
 }
 
 void shell_toggleBlockedProcess(const Command *command) {
+    uint64_t pid;
+
     if (!hasArguments(command, BLOCK_ARGUMENTS)) {
         printError("block: usage: block <pid>\n");
         return;
     }
+    if (!parseArgument(command, PID_ARGUMENT, PID_DESCRIPTION, &pid))
+        return;
 
-    int64_t pid = strToUint64(command->argv[0]);
-    int64_t result = isBlocked(pid) ? unblockProcess(pid) : blockProcess(pid);
+    int64_t result = isBlocked((int64_t)pid) ? unblockProcess((int64_t)pid) : blockProcess((int64_t)pid);
     if (result < 0)
         printError("block: could not change that process\n");
 }

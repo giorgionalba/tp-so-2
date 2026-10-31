@@ -13,7 +13,7 @@
 #include "process/scheduler.h"
 
 #define PROCESS_STACK_SIZE 0x4000
-#define SHELL_NAME "shell"
+#define SHELL_NAME "sh"
 #define FIRST_CREATED_PID (SHELL_PID + 1)
 #define WAIT_SUCCESS 0
 #define WAIT_ERROR -1

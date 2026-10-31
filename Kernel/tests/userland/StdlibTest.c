@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -7,48 +8,66 @@
 
 #define DECIMAL_TEXT "4096"
 #define DECIMAL_VALUE 4096
-#define TEXT_WITH_LEADING_BLANKS " \t 17"
-#define VALUE_AFTER_THE_BLANKS 17
-#define TEXT_WITH_TRAILING_LETTERS "12ab"
-#define VALUE_BEFORE_THE_LETTERS 12
-#define TEXT_WITH_INNER_BLANK "3 4"
-#define VALUE_BEFORE_THE_BLANK 3
-#define TEXT_WITHOUT_DIGITS "abc"
-#define EMPTY_TEXT ""
-#define NEGATIVE_TEXT "-5"
+#define ZERO_TEXT "0"
+#define ZERO_VALUE 0
 #define LARGEST_UINT64_TEXT "18446744073709551615"
-#define NO_VALUE 0
+#define LARGER_THAN_UINT64_TEXT "18446744073709551616"
+#define MUCH_LARGER_THAN_UINT64_TEXT "99999999999999999999"
+#define EMPTY_TEXT ""
+#define TEXT_WITHOUT_DIGITS "abc"
+#define TEXT_WITH_TRAILING_LETTERS "12ab"
+#define TEXT_WITH_LEADING_LETTERS "ab12"
+#define TEXT_WITH_LEADING_BLANK " 17"
+#define TEXT_WITH_INNER_BLANK "3 4"
+#define NEGATIVE_TEXT "-5"
+#define POSITIVE_TEXT "+5"
+#define UNTOUCHED_VALUE 777
 
-void testStrToUint64ParsesADecimalNumber(CuTest *const cuTest);
-void testStrToUint64SkipsLeadingSpacesAndTabs(CuTest *const cuTest);
-void testStrToUint64StopsAtTheFirstNonDigit(CuTest *const cuTest);
-void testStrToUint64StopsAtABlankAfterTheDigits(CuTest *const cuTest);
-void testStrToUint64OfATextWithoutDigitsIsZero(CuTest *const cuTest);
-void testStrToUint64OfAnEmptyTextIsZero(CuTest *const cuTest);
-void testStrToUint64DoesNotAcceptASign(CuTest *const cuTest);
-void testStrToUint64ParsesTheLargestUint64(CuTest *const cuTest);
+void testParseUint64AcceptsADecimalNumber(CuTest *const cuTest);
+void testParseUint64AcceptsZero(CuTest *const cuTest);
+void testParseUint64AcceptsTheLargestUint64(CuTest *const cuTest);
+void testParseUint64RejectsANumberLargerThanUint64(CuTest *const cuTest);
+void testParseUint64RejectsANumberMuchLargerThanUint64(CuTest *const cuTest);
+void testParseUint64RejectsAnEmptyText(CuTest *const cuTest);
+void testParseUint64RejectsATextWithoutDigits(CuTest *const cuTest);
+void testParseUint64RejectsLettersAfterTheDigits(CuTest *const cuTest);
+void testParseUint64RejectsLettersBeforeTheDigits(CuTest *const cuTest);
+void testParseUint64RejectsABlankBeforeTheDigits(CuTest *const cuTest);
+void testParseUint64RejectsABlankBetweenTheDigits(CuTest *const cuTest);
+void testParseUint64RejectsANegativeSign(CuTest *const cuTest);
+void testParseUint64RejectsAPositiveSign(CuTest *const cuTest);
+void testParseUint64DoesNotChangeTheValueWhenItRejects(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
 static const Test StdlibTests[] = {
-	testStrToUint64ParsesADecimalNumber,
-	testStrToUint64SkipsLeadingSpacesAndTabs,
-	testStrToUint64StopsAtTheFirstNonDigit,
-	testStrToUint64StopsAtABlankAfterTheDigits,
-	testStrToUint64OfATextWithoutDigitsIsZero,
-	testStrToUint64OfAnEmptyTextIsZero,
-	testStrToUint64DoesNotAcceptASign,
-	testStrToUint64ParsesTheLargestUint64};
+	testParseUint64AcceptsADecimalNumber,
+	testParseUint64AcceptsZero,
+	testParseUint64AcceptsTheLargestUint64,
+	testParseUint64RejectsANumberLargerThanUint64,
+	testParseUint64RejectsANumberMuchLargerThanUint64,
+	testParseUint64RejectsAnEmptyText,
+	testParseUint64RejectsATextWithoutDigits,
+	testParseUint64RejectsLettersAfterTheDigits,
+	testParseUint64RejectsLettersBeforeTheDigits,
+	testParseUint64RejectsABlankBeforeTheDigits,
+	testParseUint64RejectsABlankBetweenTheDigits,
+	testParseUint64RejectsANegativeSign,
+	testParseUint64RejectsAPositiveSign,
+	testParseUint64DoesNotChangeTheValueWhenItRejects};
 static const size_t TestQuantity = sizeof(StdlibTests) / sizeof(StdlibTests[0]);
 
 static inline void givenTheText(const char *text);
 
 static inline void whenItIsParsed(void);
 
-static inline void thenTheValueIs(CuTest *const cuTest, uint64_t expected);
+static inline void thenItIsAccepted(CuTest *const cuTest, uint64_t expected);
+static inline void thenItIsRejected(CuTest *const cuTest);
+static inline void thenTheValueWasNotChanged(CuTest *const cuTest);
 
 static const char *text;
 static uint64_t parsed;
+static bool accepted;
 
 CuSuite *getStdlibTestSuite(void) {
 	CuSuite *const suite = CuSuiteNew();
@@ -59,78 +78,136 @@ CuSuite *getStdlibTestSuite(void) {
 	return suite;
 }
 
-void testStrToUint64ParsesADecimalNumber(CuTest *const cuTest) {
+void testParseUint64AcceptsADecimalNumber(CuTest *const cuTest) {
 	givenTheText(DECIMAL_TEXT);
 
 	whenItIsParsed();
 
-	thenTheValueIs(cuTest, DECIMAL_VALUE);
+	thenItIsAccepted(cuTest, DECIMAL_VALUE);
 }
 
-void testStrToUint64SkipsLeadingSpacesAndTabs(CuTest *const cuTest) {
-	givenTheText(TEXT_WITH_LEADING_BLANKS);
+void testParseUint64AcceptsZero(CuTest *const cuTest) {
+	givenTheText(ZERO_TEXT);
 
 	whenItIsParsed();
 
-	thenTheValueIs(cuTest, VALUE_AFTER_THE_BLANKS);
+	thenItIsAccepted(cuTest, ZERO_VALUE);
 }
 
-void testStrToUint64StopsAtTheFirstNonDigit(CuTest *const cuTest) {
-	givenTheText(TEXT_WITH_TRAILING_LETTERS);
-
-	whenItIsParsed();
-
-	thenTheValueIs(cuTest, VALUE_BEFORE_THE_LETTERS);
-}
-
-void testStrToUint64StopsAtABlankAfterTheDigits(CuTest *const cuTest) {
-	givenTheText(TEXT_WITH_INNER_BLANK);
-
-	whenItIsParsed();
-
-	thenTheValueIs(cuTest, VALUE_BEFORE_THE_BLANK);
-}
-
-void testStrToUint64OfATextWithoutDigitsIsZero(CuTest *const cuTest) {
-	givenTheText(TEXT_WITHOUT_DIGITS);
-
-	whenItIsParsed();
-
-	thenTheValueIs(cuTest, NO_VALUE);
-}
-
-void testStrToUint64OfAnEmptyTextIsZero(CuTest *const cuTest) {
-	givenTheText(EMPTY_TEXT);
-
-	whenItIsParsed();
-
-	thenTheValueIs(cuTest, NO_VALUE);
-}
-
-void testStrToUint64DoesNotAcceptASign(CuTest *const cuTest) {
-	givenTheText(NEGATIVE_TEXT);
-
-	whenItIsParsed();
-
-	thenTheValueIs(cuTest, NO_VALUE);
-}
-
-void testStrToUint64ParsesTheLargestUint64(CuTest *const cuTest) {
+void testParseUint64AcceptsTheLargestUint64(CuTest *const cuTest) {
 	givenTheText(LARGEST_UINT64_TEXT);
 
 	whenItIsParsed();
 
-	thenTheValueIs(cuTest, UINT64_MAX);
+	thenItIsAccepted(cuTest, UINT64_MAX);
+}
+
+void testParseUint64RejectsANumberLargerThanUint64(CuTest *const cuTest) {
+	givenTheText(LARGER_THAN_UINT64_TEXT);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsANumberMuchLargerThanUint64(CuTest *const cuTest) {
+	givenTheText(MUCH_LARGER_THAN_UINT64_TEXT);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsAnEmptyText(CuTest *const cuTest) {
+	givenTheText(EMPTY_TEXT);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsATextWithoutDigits(CuTest *const cuTest) {
+	givenTheText(TEXT_WITHOUT_DIGITS);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsLettersAfterTheDigits(CuTest *const cuTest) {
+	givenTheText(TEXT_WITH_TRAILING_LETTERS);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsLettersBeforeTheDigits(CuTest *const cuTest) {
+	givenTheText(TEXT_WITH_LEADING_LETTERS);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsABlankBeforeTheDigits(CuTest *const cuTest) {
+	givenTheText(TEXT_WITH_LEADING_BLANK);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsABlankBetweenTheDigits(CuTest *const cuTest) {
+	givenTheText(TEXT_WITH_INNER_BLANK);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsANegativeSign(CuTest *const cuTest) {
+	givenTheText(NEGATIVE_TEXT);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64RejectsAPositiveSign(CuTest *const cuTest) {
+	givenTheText(POSITIVE_TEXT);
+
+	whenItIsParsed();
+
+	thenItIsRejected(cuTest);
+}
+
+void testParseUint64DoesNotChangeTheValueWhenItRejects(CuTest *const cuTest) {
+	givenTheText(TEXT_WITH_TRAILING_LETTERS);
+
+	whenItIsParsed();
+
+	thenTheValueWasNotChanged(cuTest);
 }
 
 inline void givenTheText(const char *newText) {
 	text = newText;
+	parsed = UNTOUCHED_VALUE;
 }
 
 inline void whenItIsParsed(void) {
-	parsed = strToUint64(text);
+	accepted = parseUint64(text, &parsed);
 }
 
-inline void thenTheValueIs(CuTest *const cuTest, uint64_t expected) {
+inline void thenItIsAccepted(CuTest *const cuTest, uint64_t expected) {
+	CuAssertTrue(cuTest, accepted);
 	CuAssertTrue(cuTest, parsed == expected);
+}
+
+inline void thenItIsRejected(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, !accepted);
+}
+
+inline void thenTheValueWasNotChanged(CuTest *const cuTest) {
+	CuAssertTrue(cuTest, parsed == UNTOUCHED_VALUE);
 }
