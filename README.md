@@ -29,6 +29,8 @@ docker pull agodio/itba-so-multiarch:3.1
 
 Las reglas `make`, `make all` y `make buddy` solo compilan. Al cambiar de memory manager no hace falta `make clean`: el Makefile del kernel detecta el cambio y recompila.
 
+El contenedor `tp2-so` monta el directorio desde el que se creó. Si existe uno creado desde otra copia del repositorio, hay que borrarlo con `docker rm -f tp2-so` para que `compile.sh` compile esta copia.
+
 ### Ejecutar
 
 ```bash
@@ -45,11 +47,11 @@ La imagen generada es `Image/x64BareBonesImage.qcow2`.
 
 ### Comandos de la shell
 
-Los comandos marcados como *built-in* los ejecuta la propia shell. Los demás son procesos de usuario que se crean con la syscall de creación de procesos.
+La shell es el proceso `sh`. Los comandos marcados como *built-in* los ejecuta la propia shell. Los demás son procesos de usuario que se crean con la syscall de creación de procesos, y se pueden correr en background y conectar con un pipe.
 
 | Comando | Parámetros | Descripción |
 | --- | --- | --- |
-| `help` | — | Lista los comandos disponibles y los tests. *Built-in.* |
+| `help` | — | Lista los comandos disponibles y, en un apartado propio, los tests de la cátedra. *Built-in.* |
 | `clear` | — | Limpia la pantalla. *Built-in.* |
 | `echo` | `<texto>` | Imprime el texto. *Built-in.* |
 | `mem` | — | Imprime la memoria total, usada y libre. *Built-in.* |
@@ -58,11 +60,17 @@ Los comandos marcados como *built-in* los ejecuta la propia shell. Los demás so
 | `nice` | `<pid> <prioridad>` | Cambia la prioridad de un proceso (0 a 2). *Built-in.* |
 | `block` | `<pid>` | Alterna un proceso entre bloqueado y listo. *Built-in.* |
 | `loop` | — | Imprime su PID con un saludo cada ~2 segundos, con espera activa. |
+| `cat` | — | Imprime la entrada estándar tal como la recibe, hasta EOF. |
+| `red` | — | Como `cat`, pero imprime en rojo. Sirve para distinguir la salida de cada lado de un pipe. |
+| `wc` | — | Cuenta las líneas de la entrada estándar e imprime el total al recibir EOF. |
+| `filter` | — | Imprime la entrada estándar sin sus vocales. |
 | `mvar` | `<escritores> <lectores>` | Problema de múltiples lectores y escritores sobre una variable compartida (1 a 26 escritores, 1 a 6 lectores). Crea a los participantes en background y termina enseguida. |
+
+`kill`, `nice` y `block` validan sus argumentos como en Unix: si el PID o la prioridad no es un número entero no negativo (por ejemplo `abc` o `12abc`), imprimen `<comando>: <argumento>: invalid pid` o `invalid priority` y no hacen nada.
 
 ### Tests de la cátedra
 
-Se ejecutan como procesos de usuario, en foreground o en background.
+Se ejecutan como procesos de usuario, en foreground o en background (agregando `&`). `test_mm` y `test_proc` son ciclos infinitos: se cortan con `Ctrl + C` en foreground o con `kill <pid>` en background.
 
 | Test | Parámetros | Descripción |
 | --- | --- | --- |
@@ -87,6 +95,20 @@ Se ejecutan como procesos de usuario, en foreground o en background.
 
 ### Ejemplos
 
+- **Tests en foreground y en background**
+  - `test_mm 1000000`: no imprime nada mientras no haya errores. `Ctrl + C` lo corta y vuelve el prompt.
+  - `test_mm 1000000 &` y después `mem` varias veces: la memoria usada varía mientras el test corre. `ps` lo muestra como `bg`, y `kill <pid>` lo termina.
+  - `test_proc 10` y `test_proc 10 &`: igual que `test_mm`. Con `ps` se ven los `endless_loop` que crea y mata.
+  - `test_prio 100000000`: en la segunda y la tercera tanda termina primero el proceso de prioridad 2.
+  - `test_sync 10000 1 &`: la shell sigue disponible y al rato imprime `Final value: 0`.
+- **Pipes y EOF**
+  - `cat`, escribir unas líneas y `Ctrl + D`: cada línea se repite y el proceso termina.
+  - `wc`, escribir tres líneas y `Ctrl + D`: imprime `3`.
+  - `cat | filter`: lo que se escribe sale sin vocales. `Ctrl + D` termina a los dos.
+  - `loop | filter`: el saludo de `loop` sale sin vocales. `Ctrl + C` mata a los dos procesos del pipe.
+  - `cat | wc` y `Ctrl + D`: `wc` cuenta las líneas que pasaron por el pipe.
+  - `cat | red`: la salida pasa por el pipe y sale en rojo.
+  - `loop | filter &`: el pipe corre en background y la shell sigue disponible.
 - **Procesos y scheduling**
   - `loop &` dos veces y después `ps`: hay dos procesos `loop` en background, intercalando sus saludos.
   - `nice <pid> 2` sobre uno de los `loop` y después `ps`: la columna PRIO cambia.
@@ -119,7 +141,7 @@ Se ejecutan como procesos de usuario, en foreground o en background.
 ### Procesos y scheduling
 
 - **Tabla de procesos:** arreglo estático de 64 PCBs. Los PIDs crecen siempre y no se reutilizan.
-- **Shell:** es el proceso 0. La crea el kernel al arrancar, ejecutando el módulo de userland.
+- **Shell:** es el proceso 0 y se llama `sh`. La crea el kernel al arrancar, ejecutando el módulo de userland.
 - **Stack y argumentos:** cada proceso nuevo recibe un stack propio de 16 KiB y una copia de sus argumentos, ambos pedidos al memory manager.
 - **Scheduler: Round Robin con prioridades.** La prioridad (0 a 2) define la longitud del quantum: un proceso con prioridad `p` corre `p + 1` ticks seguidos (~55 ms por tick). Todos los procesos listos reciben un turno en cada vuelta, así que no hay inanición. Si no hay ningún proceso listo, corre un proceso `idle` que hace `hlt`.
 - **Cambio de contexto:** se hace en assembly. El handler del timer guarda los registros, llama a `schedule(rsp)` y continúa en el stack del proceso elegido. Al bloquearse o al ceder la CPU, un proceso fuerza el cambio con una interrupción por software (`int 81h`).
@@ -156,7 +178,6 @@ Se ejecutan como procesos de usuario, en foreground o en background.
 - Prioridades de 0 a 2. A mayor número, más CPU (es al revés que el `nice` de Unix).
 - No hay protección de memoria entre procesos: todos comparten el mismo espacio de direcciones.
 - Si un proceso muere en medio de una sección crítica, es decir entre su `wait` y su `post`, el semáforo no recupera ese `post`.
-- `kill`, `nice` y `block` no validan que el PID sea un número: un texto no numérico se interpreta como 0.
 
 ---
 
@@ -175,7 +196,10 @@ Se ejecutan como procesos de usuario, en foreground o en background.
 
 - La base del proyecto es [x64BareBones](https://bitbucket.org/RowDaBoat/x64barebones), de Rodrigo Rearden (RowDaBoat) y Augusto Nizzo McIntosh, junto con el TP de Arquitectura de Computadoras del grupo.
 - El memory manager propio se basa en el `malloc` de *The C Programming Language* (Kernighan y Ritchie, sección 8.7).
-- Los tests `test_mm`, `test_proc`, `test_prio` y `test_sync` y sus utilidades los provee la cátedra.
+- Los tests `test_mm`, `test_proc`, `test_prio` y `test_sync` y sus utilidades los provee la cátedra. Solo se modificó `test_prio`, en dos cosas:
+  - Se completaron las constantes marcadas `TODO` con las prioridades del scheduler: 0, 1 y 2.
+  - Se agregó `return 0;` al final de `test_prio`. La función devuelve `uint64_t` y no tenía `return`, así que `-Wall` daba el warning `control reaches end of non-void function`.
+- Las funciones de `tests/syscall.c` que la cátedra dejó como stubs se reemplazaron por llamadas a nuestras syscalls.
 - Usamos Claude Code (Anthropic) como asistente para revisar código, proponer refactors y escribir tests y documentación. Todo cambio se revisó antes de incorporarlo.
 
 ---
@@ -202,7 +226,7 @@ Se ejecutan como procesos de usuario, en foreground o en background.
 ├── Shared/include/          # ABI compartida entre kernel y userland
 ├── Userland/SampleCodeModule/
 │   ├── shell/               # Shell, parser de la línea de comandos y built-ins
-│   ├── programs/            # loop, mvar y tabla de programas
+│   ├── programs/            # loop, cat, red, wc, filter, mvar y tabla de programas
 │   ├── libc/                # stdio, string y formateo propios
 │   ├── syscalls/            # Wrappers de syscalls
 │   └── tests/               # Tests de la cátedra
