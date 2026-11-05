@@ -42,7 +42,7 @@ void free(void *allocation) {
     int80(SYS_FREE, (uint64_t)allocation, 0, 0);
 }
 
-uint64_t getMemoryInfo(MemoryInfo *info) {
+uint64_t getMemoryStatus(MemoryInfo *info) {
     return int80(SYS_MEM_INFO, (uint64_t)info, 0, 0);
 }
 
