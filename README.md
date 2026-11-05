@@ -167,6 +167,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 
 - Módulos chicos con tipos opacos (`typedef struct XCDT *XADT`).
 - Lo que depende del hardware (bloqueo de procesos, memoria, teclado) se inyecta detrás de interfaces. Así casi todo el kernel tiene tests unitarios con CuTest que corren en el host sin QEMU (`make test`).
+- PVS-Studio no reporta errores reales. Los falsos positivos y los avisos en los tests de la cátedra están justificados en [ANALISIS_ESTATICO.md](ANALISIS_ESTATICO.md).
 
 ---
 
