@@ -8,11 +8,12 @@
 #include "ipc/pipeRegistry.h"
 #include "ipc/semaphoreRegistry.h"
 #include "memory/memoryManager.h"
+#include "memory/userMemory.h"
 #include "process/process.h"
 #include "processAbi.h"
 #include "processInfo.h"
 
-void processManager_init(MemoryManagerADT memoryManager, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry);
+void processManager_init(MemoryManagerADT memoryManager, UserMemoryADT userMemory, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry);
 
 Pid processManager_create(const ProcessRequest *request);
 

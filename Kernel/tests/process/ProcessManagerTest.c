@@ -58,6 +58,7 @@
 #define WRITTEN_TEXT_CAPACITY 16
 #define FOREGROUND true
 #define BACKGROUND false
+#define USER_BLOCK_SIZE 100
 
 void testFirstCreatedProcessGetsPidOne(CuTest *const cuTest);
 void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest);
@@ -77,6 +78,7 @@ void testCreatedProcessKeepsItsNameAndParent(CuTest *const cuTest);
 void testLongNameIsTruncated(CuTest *const cuTest);
 void testExitKeepsTheExitCode(CuTest *const cuTest);
 void testCreationKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testExitReleasesTheMemoryOfTheProcess(CuTest *const cuTest);
 void testExitedProcessIsNeverScheduledAgain(CuTest *const cuTest);
 void testExitForcesAContextSwitchWithInterruptsDisabled(CuTest *const cuTest);
 void testWaitOnAnExitedChildGivesItsExitCode(CuTest *const cuTest);
@@ -92,6 +94,8 @@ void testZombieChildrenOfAnExitingProcessAreReleased(CuTest *const cuTest);
 void testExitingOrphanIsKeptUntilTheNextCreation(CuTest *const cuTest);
 void testKillingAReadyChildMakesItAZombie(CuTest *const cuTest);
 void testKilledChildIsNeverScheduledAgain(CuTest *const cuTest);
+void testKillingAProcessReleasesItsMemory(CuTest *const cuTest);
+void testKillingAProcessKeepsTheMemoryOfTheOthers(CuTest *const cuTest);
 void testWaitOnAKilledChildGivesTheKilledExitCode(CuTest *const cuTest);
 void testWaitReleasesAKilledChild(CuTest *const cuTest);
 void testKillingAChildWakesTheParentThatWaitsForIt(CuTest *const cuTest);
@@ -223,6 +227,7 @@ static const Test ProcessManagerTests[] = {
 	testCreatedProcessKeepsItsNameAndParent,
 	testLongNameIsTruncated,
 	testExitKeepsTheExitCode,
+	testExitReleasesTheMemoryOfTheProcess,
 	testCreationKeepsTheInterruptStateAsItWas,
 	testExitedProcessIsNeverScheduledAgain,
 	testExitForcesAContextSwitchWithInterruptsDisabled,
@@ -238,6 +243,8 @@ static const Test ProcessManagerTests[] = {
 	testZombieChildrenOfAnExitingProcessAreReleased,
 	testExitingOrphanIsKeptUntilTheNextCreation,
 	testKillingAReadyChildMakesItAZombie,
+	testKillingAProcessReleasesItsMemory,
+	testKillingAProcessKeepsTheMemoryOfTheOthers,
 	testKilledChildIsNeverScheduledAgain,
 	testWaitOnAKilledChildGivesTheKilledExitCode,
 	testWaitReleasesAKilledChild,
@@ -352,6 +359,8 @@ static const Test ProcessManagerTests[] = {
 static const size_t TestQuantity = sizeof(ProcessManagerTests) / sizeof(ProcessManagerTests[0]);
 
 static MemoryManagerADT memoryManager;
+static MemoryManagerADT userMemoryManager;
+static UserMemoryADT userMemory;
 static PipeRegistryADT pipeRegistry;
 static PipeADT pipe;
 static char firstArgument[] = FIRST_ARGUMENT;
@@ -376,6 +385,7 @@ static inline void givenAFullProcessTable(void);
 static inline void givenTheCreatedProcessRunning(void);
 static inline void givenAPipe(void);
 static inline void givenAPipeAttachedTo(Pid pid, uint64_t fd, PipeEnd end);
+static inline void *givenMemoryAllocatedBy(Pid pid);
 
 static bool wasReleased(PipeADT releasedPipe);
 
@@ -386,6 +396,7 @@ static inline void whenTheRunningProcessExits(void);
 
 static inline void thenCreationFailedWithoutUsingMemory(CuTest *const cuTest);
 static inline void thenItHasTheStandardDescriptors(CuTest *const cuTest, Pid pid);
+static inline void thenTheUserMemoryInUseIs(CuTest *const cuTest, size_t used);
 
 static void switchTo(Pid pid);
 static void runAndExit(Pid pid);
@@ -572,6 +583,18 @@ void testExitKeepsTheExitCode(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, process->exitCode == EXIT_CODE);
 }
 
+void testExitReleasesTheMemoryOfTheProcess(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenTheCreatedProcessRunning();
+	size_t usedBeforeAllocating = getMemoryInfo(userMemoryManager).used;
+	givenMemoryAllocatedBy(createdPid);
+	givenMemoryAllocatedBy(createdPid);
+
+	whenTheRunningProcessExits();
+
+	thenTheUserMemoryInUseIs(cuTest, usedBeforeAllocating);
+}
+
 void testCreationKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
@@ -738,6 +761,31 @@ void testKillingAReadyChildMakesItAZombie(CuTest *const cuTest) {
 	CuAssertPtrNotNull(cuTest, process);
 	CuAssertTrue(cuTest, process->state == ZOMBIE);
 	CuAssertTrue(cuTest, process->exitCode == KILLED_EXIT_CODE);
+}
+
+void testKillingAProcessReleasesItsMemory(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	size_t usedBeforeAllocating = getMemoryInfo(userMemoryManager).used;
+	givenMemoryAllocatedBy(createdPid);
+	givenMemoryAllocatedBy(createdPid);
+
+	processManager_kill(createdPid);
+
+	thenTheUserMemoryInUseIs(cuTest, usedBeforeAllocating);
+}
+
+void testKillingAProcessKeepsTheMemoryOfTheOthers(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	Pid survivor = createdPid;
+	void *survivorMemory = givenMemoryAllocatedBy(survivor);
+	whenAProcessIsCreated();
+	givenMemoryAllocatedBy(createdPid);
+
+	processManager_kill(createdPid);
+
+	CuAssertTrue(cuTest, userMemory_free(userMemory, survivor, survivorMemory));
 }
 
 void testKilledChildIsNeverScheduledAgain(CuTest *const cuTest) {
@@ -1395,7 +1443,9 @@ inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySiz
 	blockerFakeReset(SHELL_PID);
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, memorySize);
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
-	processManager_init(memoryManager, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
+	userMemoryManager = createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE);
+	userMemory = createUserMemory(userMemoryManager);
+	processManager_init(memoryManager, userMemory, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	createdPid = INVALID_PID;
 	createdContext = NULL;
@@ -1612,6 +1662,14 @@ void testSharingTheJobOfAZombieFails(CuTest *const cuTest) {
 
 	CuAssertTrue(cuTest, partner == INVALID_PID);
 	CuAssertTrue(cuTest, processManager_isForeground(SHELL_PID));
+}
+
+inline void *givenMemoryAllocatedBy(Pid pid) {
+	return userMemory_alloc(userMemory, pid, USER_BLOCK_SIZE);
+}
+
+inline void thenTheUserMemoryInUseIs(CuTest *const cuTest, size_t used) {
+	CuAssertTrue(cuTest, getMemoryInfo(userMemoryManager).used == used);
 }
 
 inline void givenTheCreatedProcessRunning(void) {

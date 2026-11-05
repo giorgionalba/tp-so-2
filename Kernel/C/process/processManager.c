@@ -22,6 +22,7 @@
 #define KILLED_EXIT_CODE -1
 
 static MemoryManagerADT memoryManager;
+static UserMemoryADT userMemory;
 static SemaphoreRegistryADT semaphoreRegistry;
 static Pid nextPid;
 
@@ -160,6 +161,7 @@ static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
 	processDescriptors_closeAll(process);
 	semaphoreRegistry_releaseAll(semaphoreRegistry, process->pid);
+	userMemory_releaseAll(userMemory, process->pid);
 	jobControl_leave(process);
 	orphanChildrenOf(process->pid);
 	wakeParentWaitingFor(process);
@@ -265,8 +267,9 @@ static bool isForegroundWithInterruptsDisabled(Pid pid) {
 	return process != NULL && jobControl_isInTheForeground(process);
 }
 
-void processManager_init(MemoryManagerADT manager, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores) {
+void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores) {
 	memoryManager = manager;
+	userMemory = processesMemory;
 	processDescriptors_init(pipes);
 	semaphoreRegistry = semaphores;
 	nextPid = FIRST_CREATED_PID;

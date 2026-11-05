@@ -19,6 +19,7 @@
 #include "support/BlockerFake.h"
 #include "support/PipeRegistryTestSupport.h"
 #include "support/SemaphoreRegistryTestSupport.h"
+#include "support/UserMemoryTestSupport.h"
 #include "support/VideoFake.h"
 #include "syscalls/IoSyscallsTest.h"
 #include "syscalls/ioSyscalls.h"
@@ -519,7 +520,7 @@ inline void givenAStartedSystemWithInput(CuTest *const cuTest, const char *typed
 	videoFakeReset();
 	blockerFakeReset(SHELL_PID);
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerIoSyscalls(createLineInput(createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE), keyboardConsole()));
 	readCharacter = UNTOUCHED_CHARACTER;
