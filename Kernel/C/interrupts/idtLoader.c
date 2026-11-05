@@ -43,7 +43,7 @@ void loadIdtAndEnableInterrupts(void) {
 	setupIdtEntry(VECTOR_SYSCALL, (uint64_t)&_syscallHandler);
 	setupIdtEntry(RESCHEDULE_INTERRUPT_VECTOR, (uint64_t)&_rescheduleHandler);
 
-	picMasterMask(PIC_MASTER_ONLY_TIMER);
+	picMasterMask(PIC_MASTER_TIMER_AND_KEYBOARD);
 	picSlaveMask(PIC_SLAVE_ALL_MASKED);
 
 	_sti();

@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include "arch/pic.h"
 #include "drivers/keyboardConsole.h"
 #include "drivers/keyboardDriver.h"
 #include "drivers/keyboardInput.h"
@@ -103,9 +102,6 @@ static void haltForever(void) {
 int main() {
 	initializeKernelServices();
 	loadIdtAndEnableInterrupts();
-
-	pic_unmask_keyboard();
-	enable_interrupts();
 
 	vdClear();
 
