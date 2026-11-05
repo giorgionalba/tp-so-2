@@ -28,6 +28,10 @@ void testForgettingAWokenProcessThatHasNotResumedReportsIt(CuTest *const cuTest)
 void testForgettingAProcessThatOnlyWaitsDoesNotReportIt(CuTest *const cuTest);
 void testAResumedProcessIsNoLongerReportedAsWoken(CuTest *const cuTest);
 void testForgettingAnUnknownProcessReportsNothing(CuTest *const cuTest);
+void testWakeFirstBlockedOnAnEmptyQueueWakesNobody(CuTest *const cuTest);
+void testWakeFirstBlockedWakesOnlyTheFirstWaitingProcess(CuTest *const cuTest);
+void testWakeFirstBlockedSkipsAProcessThatIsNoLongerBlocked(CuTest *const cuTest);
+void testWakeFirstBlockedWakesAProcessOnlyOnce(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -49,7 +53,11 @@ static const Test WaitQueueTests[] = {
 	testForgettingAWokenProcessThatHasNotResumedReportsIt,
 	testForgettingAProcessThatOnlyWaitsDoesNotReportIt,
 	testAResumedProcessIsNoLongerReportedAsWoken,
-	testForgettingAnUnknownProcessReportsNothing};
+	testForgettingAnUnknownProcessReportsNothing,
+	testWakeFirstBlockedOnAnEmptyQueueWakesNobody,
+	testWakeFirstBlockedWakesOnlyTheFirstWaitingProcess,
+	testWakeFirstBlockedSkipsAProcessThatIsNoLongerBlocked,
+	testWakeFirstBlockedWakesAProcessOnlyOnce};
 static const size_t TestQuantity = sizeof(WaitQueueTests) / sizeof(WaitQueueTests[0]);
 
 static WaitQueueADT waitQueue;
@@ -72,6 +80,27 @@ static void theSecondProcessWaitsAndAllAreWoken(void) {
 static void theFirstProcessStopsBeingBlockedThenAllAreWoken(void) {
 	blockerFakeMarkAsNotBlocked(FIRST_PROCESS);
 	waitQueue_wakeAll(waitQueue);
+}
+
+static void theFirstBlockedIsWoken(void) {
+	firstWakeResult = waitQueue_wakeFirstBlocked(waitQueue);
+}
+
+static void theSecondProcessWaitsAndTheFirstBlockedIsWoken(void) {
+	blockerFakeOnBlock(theFirstBlockedIsWoken);
+	blockerFakeSetCurrentProcess(SECOND_PROCESS);
+	waitQueue_blockCurrent(waitQueue);
+	blockerFakeSetCurrentProcess(FIRST_PROCESS);
+}
+
+static void theFirstStopsBeingBlockedWhileTheSecondWaitsThenTheFirstBlockedIsWoken(void) {
+	blockerFakeMarkAsNotBlocked(FIRST_PROCESS);
+	theSecondProcessWaitsAndTheFirstBlockedIsWoken();
+}
+
+static void theFirstBlockedIsWokenTwice(void) {
+	firstWakeResult = waitQueue_wakeFirstBlocked(waitQueue);
+	secondWakeResult = waitQueue_wakeFirstBlocked(waitQueue);
 }
 
 static void theWaitingProcessIsWoken(void) {
@@ -286,4 +315,46 @@ void testForgettingAnUnknownProcessReportsNothing(CuTest *const cuTest) {
 	bool reported = waitQueue_forget(waitQueue, SECOND_PROCESS);
 
 	CuAssertTrue(cuTest, !reported);
+}
+
+void testWakeFirstBlockedOnAnEmptyQueueWakesNobody(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+
+	bool woken = waitQueue_wakeFirstBlocked(waitQueue);
+
+	CuAssertTrue(cuTest, !woken);
+	CuAssertIntEquals(cuTest, 0, blockerFakeWakeCalls());
+}
+
+void testWakeFirstBlockedWakesOnlyTheFirstWaitingProcess(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+	blockerFakeOnBlock(theSecondProcessWaitsAndTheFirstBlockedIsWoken);
+
+	waitQueue_blockCurrent(waitQueue);
+
+	CuAssertTrue(cuTest, firstWakeResult);
+	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
+	CuAssertTrue(cuTest, blockerFakeWokenProcess(0) == FIRST_PROCESS);
+}
+
+void testWakeFirstBlockedSkipsAProcessThatIsNoLongerBlocked(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+	blockerFakeOnBlock(theFirstStopsBeingBlockedWhileTheSecondWaitsThenTheFirstBlockedIsWoken);
+
+	waitQueue_blockCurrent(waitQueue);
+
+	CuAssertTrue(cuTest, firstWakeResult);
+	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
+	CuAssertTrue(cuTest, blockerFakeWokenProcess(0) == SECOND_PROCESS);
+}
+
+void testWakeFirstBlockedWakesAProcessOnlyOnce(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+	blockerFakeOnBlock(theFirstBlockedIsWokenTwice);
+
+	waitQueue_blockCurrent(waitQueue);
+
+	CuAssertTrue(cuTest, firstWakeResult);
+	CuAssertTrue(cuTest, !secondWakeResult);
+	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
 }

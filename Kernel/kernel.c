@@ -90,7 +90,7 @@ static void initializeKernelServices(void) {
 	initializeSyscalls(kernelMemoryManager, keyboardLine, pipeRegistry, semaphoreRegistry);
 	processManager_init(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
 	scheduler_init(idleProcess, SHELL_PID);
-	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));
+	keyboardInput_init(createWaitQueue(kernelMemoryManager, schedulerBlocker()));
 	keyboard_setInterruptHandler(interruptTheForeground);
 }
 

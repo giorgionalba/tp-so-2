@@ -19,6 +19,8 @@ bool waitQueue_blockUntilWoken(WaitQueueADT waitQueue);
 
 bool waitQueue_wakeOne(WaitQueueADT waitQueue);
 
+bool waitQueue_wakeFirstBlocked(WaitQueueADT waitQueue);
+
 void waitQueue_wakeAll(WaitQueueADT waitQueue);
 
 bool waitQueue_forget(WaitQueueADT waitQueue, int64_t process);

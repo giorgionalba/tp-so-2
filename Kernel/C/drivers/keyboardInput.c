@@ -3,13 +3,11 @@
 
 #include "arch/cpu.h"
 #include "drivers/keyboardInput.h"
-#include "sync/processElement.h"
 
 static volatile char buffer[KEYBOARD_BUFFER_CAPACITY];
 static volatile uint64_t readIndex;
 static volatile uint64_t writeIndex;
-static QueueADT waitingReaders;
-static Blocker blocker;
+static WaitQueueADT waitingReaders;
 
 static bool isEmpty(void) {
 	return readIndex == writeIndex;
@@ -29,35 +27,15 @@ static char takeKey(void) {
 	return character;
 }
 
-static void wakeTheFirstBlockedReader(void) {
-	while (!isQueueEmpty(waitingReaders)) {
-		int64_t reader = queueElementAsProcess(dequeue(waitingReaders));
-		if (blocker.isBlocked(reader)) {
-			blocker.wakeProcess(reader);
-			return;
-		}
-	}
-}
-
-static bool blockUntilAKeyArrives(void) {
-	void *reader = processAsQueueElement(blocker.currentProcess());
-	if (!enqueue(waitingReaders, reader))
-		return false;
-	blocker.blockCurrentProcess();
-	removeFromQueue(waitingReaders, reader);
-	return true;
-}
-
 static bool waitForAKey(void) {
 	while (isEmpty()) {
-		if (!blockUntilAKeyArrives())
+		if (!waitQueue_blockCurrent(waitingReaders))
 			return false;
 	}
 	return true;
 }
 
-void keyboardInput_init(Blocker newBlocker, QueueADT newWaitingReaders) {
-	blocker = newBlocker;
+void keyboardInput_init(WaitQueueADT newWaitingReaders) {
 	waitingReaders = newWaitingReaders;
 	readIndex = 0;
 	writeIndex = 0;
@@ -65,7 +43,7 @@ void keyboardInput_init(Blocker newBlocker, QueueADT newWaitingReaders) {
 
 void keyboardInput_push(char character) {
 	storeKey(character);
-	wakeTheFirstBlockedReader();
+	waitQueue_wakeFirstBlocked(waitingReaders);
 }
 
 bool keyboardInput_getchar(char *character) {

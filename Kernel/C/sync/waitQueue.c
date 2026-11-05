@@ -43,10 +43,13 @@ static void *currentProcessElement(WaitQueueADT waitQueue) {
 	return processAsQueueElement(waitQueue->blocker.currentProcess());
 }
 
-static void wakeIfBlocked(WaitQueueADT waitQueue, void *element) {
+static bool wakeIfBlocked(WaitQueueADT waitQueue, void *element) {
 	int64_t process = queueElementAsProcess(element);
-	if (waitQueue->blocker.isBlocked(process))
-		waitQueue->blocker.wakeProcess(process);
+	if (!waitQueue->blocker.isBlocked(process))
+		return false;
+
+	waitQueue->blocker.wakeProcess(process);
+	return true;
 }
 
 bool waitQueue_blockCurrent(WaitQueueADT waitQueue) {
@@ -78,6 +81,14 @@ bool waitQueue_wakeOne(WaitQueueADT waitQueue) {
 
 	wakeIfBlocked(waitQueue, process);
 	return true;
+}
+
+bool waitQueue_wakeFirstBlocked(WaitQueueADT waitQueue) {
+	while (!isQueueEmpty(waitQueue->waiting)) {
+		if (wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting)))
+			return true;
+	}
+	return false;
 }
 
 void waitQueue_wakeAll(WaitQueueADT waitQueue) {
