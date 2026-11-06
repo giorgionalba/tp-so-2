@@ -24,6 +24,8 @@ static const char helpText[] =
     "wc        - Count the lines of the input.\n"
     "filter    - Print the input without its vowels.\n"
     "mvar      - Run the MVar problem: mvar <writers> <readers>.\n"
+    "pread     - Read from a named pipe: pread <name>.\n"
+    "pwrite    - Write to a named pipe: pwrite <name>.\n"
     "Provided tests:\n"
     "test_mm   - Memory manager test: test_mm <max bytes>.\n"
     "test_proc - Processes test: test_proc <max processes>.\n"

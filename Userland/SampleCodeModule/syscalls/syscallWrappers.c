@@ -22,6 +22,14 @@ int64_t readFromStdin(char *buffer, size_t length) {
     return (int64_t)int80(SYS_READ, STDIN, (uint64_t)buffer, length);
 }
 
+int64_t readFromDescriptor(int64_t descriptor, char *buffer, size_t length) {
+    return (int64_t)int80(SYS_READ, (uint64_t)descriptor, (uint64_t)buffer, length);
+}
+
+int64_t writeToDescriptor(int64_t descriptor, const char *buffer, size_t length) {
+    return (int64_t)int80(SYS_WRITE, (uint64_t)descriptor, (uint64_t)buffer, length);
+}
+
 void clearShell(void) {
     int80(SYS_CLEAR, 0, 0, 0);
 }

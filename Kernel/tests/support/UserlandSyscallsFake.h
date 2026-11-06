@@ -32,12 +32,30 @@ void userlandFakeMakeTheMemoryStatusUnreadable(void);
 
 void userlandFakeMakeProcessCallsFail(void);
 
+void userlandFakeSetTheStdin(const char *text);
+
+void userlandFakeSetTheStdinChunkSize(size_t size);
+
+void userlandFakeMakeStdoutFail(void);
+
+void userlandFakeMakeOpenPipeFail(void);
+
+void userlandFakeSetThePipeContent(const char *text);
+
 const char *userlandFakeStdout(void);
 
 const char *userlandFakeStderr(void);
 
+const char *userlandFakeWrittenToThePipe(void);
+
 RecordedProcessCall userlandFakeLastProcessCall(void);
 
 bool userlandFakeScreenWasCleared(void);
+
+bool userlandFakeDescriptorWasClosed(void);
+
+const char *userlandFakeLastOpenedPipeName(void);
+
+int64_t userlandFakeLastOpenedPipeMode(void);
 
 #endif

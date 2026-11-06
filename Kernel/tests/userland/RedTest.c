@@ -5,11 +5,10 @@
 
 #include "programs/cat.h"
 #include "support/CuTest.h"
+#include "support/UserlandSyscallsFake.h"
 #include "syscalls/syscallWrappers.h"
 #include "userland/RedTest.h"
 
-#define STDIN_CAPACITY 256
-#define STDOUT_CAPACITY 256
 #define MAX_COLOR_CHANGES 4
 #define NO_COLOR_CHANGES 0
 #define ONE_COLOR_CHANGE 1
@@ -34,15 +33,6 @@ static const Test RedTests[] = {
 	testRedFailsWhenItCannotWrite};
 static const size_t TestQuantity = sizeof(RedTests) / sizeof(RedTests[0]);
 
-static char stdinText[STDIN_CAPACITY];
-static size_t stdinLength;
-static size_t stdinPosition;
-static size_t bytesPerRead;
-
-static char stdoutText[STDOUT_CAPACITY];
-static size_t stdoutLength;
-static bool writesFail;
-
 static uint32_t colors[MAX_COLOR_CHANGES];
 static size_t stdoutLengthWhenColorChanged[MAX_COLOR_CHANGES];
 static size_t colorChanges;
@@ -65,29 +55,9 @@ static inline void thenTheColorWasSetBeforeAnyOutput(CuTest *const cuTest);
 
 static inline void thenRedFinishedWith(CuTest *const cuTest, int64_t expectedStatus);
 
-int64_t readFromStdin(char *buffer, size_t length) {
-	size_t available = stdinLength - stdinPosition;
-	size_t count = available < length ? available : length;
-
-	if (bytesPerRead != 0 && count > bytesPerRead)
-		count = bytesPerRead;
-	memcpy(buffer, stdinText + stdinPosition, count);
-	stdinPosition += count;
-	return (int64_t) count;
-}
-
-uint64_t writeToStdout(const char *buffer, size_t length) {
-	if (writesFail)
-		return (uint64_t) -1;
-
-	memcpy(stdoutText + stdoutLength, buffer, length);
-	stdoutLength += length;
-	return length;
-}
-
 void setFontColor(uint32_t color) {
 	colors[colorChanges] = color;
-	stdoutLengthWhenColorChanged[colorChanges] = stdoutLength;
+	stdoutLengthWhenColorChanged[colorChanges] = strlen(userlandFakeStdout());
 	colorChanges++;
 }
 
@@ -148,23 +118,17 @@ void testRedFailsWhenItCannotWrite(CuTest *const cuTest) {
 }
 
 inline void givenTheInput(const char *text) {
-	memset(stdinText, 0, sizeof(stdinText));
-	memset(stdoutText, 0, sizeof(stdoutText));
-	stdinLength = strlen(text);
-	memcpy(stdinText, text, stdinLength);
-	stdinPosition = 0;
-	bytesPerRead = 0;
-	stdoutLength = 0;
-	writesFail = false;
+	userlandFakeReset();
+	userlandFakeSetTheStdin(text);
 	colorChanges = NO_COLOR_CHANGES;
 }
 
 inline void givenTheInputIsReadInChunksOfThreeBytes(void) {
-	bytesPerRead = BYTES_PER_READ;
+	userlandFakeSetTheStdinChunkSize(BYTES_PER_READ);
 }
 
 inline void givenTheScreenRejectsWrites(void) {
-	writesFail = true;
+	userlandFakeMakeStdoutFail();
 }
 
 inline void whenRedRuns(void) {
@@ -172,7 +136,7 @@ inline void whenRedRuns(void) {
 }
 
 inline void thenTheScreenShows(CuTest *const cuTest, const char *expected) {
-	CuAssertStrEquals(cuTest, expected, stdoutText);
+	CuAssertStrEquals(cuTest, expected, userlandFakeStdout());
 }
 
 inline void thenTheColorChangedOnlyTo(CuTest *const cuTest, uint32_t expectedColor) {

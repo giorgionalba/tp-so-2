@@ -6,6 +6,7 @@
 #include "process/processDescriptors.h"
 #include "process/processManager.h"
 #include "process/scheduler.h"
+#include "support/BlockerFake.h"
 #include "support/ContextSwitchFake.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
@@ -52,6 +53,7 @@ void testPipeOpenSyscallOfTheSameNameGivesTheSamePipe(CuTest *const cuTest);
 void testPipeOpenSyscallOfDifferentNamesGivesDifferentPipes(CuTest *const cuTest);
 void testPipeOpenSyscallDescriptorIsInheritedByChildren(CuTest *const cuTest);
 void testTwoUnrelatedProcessesShareThePipeByName(CuTest *const cuTest);
+void testPipeOpenSyscallBlocksUntilTheOtherEndOpens(CuTest *const cuTest);
 void testPipeOpenSyscallWithoutNameReturnsError(CuTest *const cuTest);
 void testPipeOpenSyscallWithAnEmptyNameReturnsError(CuTest *const cuTest);
 void testPipeOpenSyscallWithANameThatDoesNotFitReturnsError(CuTest *const cuTest);
@@ -83,6 +85,7 @@ static const Test PipeSyscallsTests[] = {
 	testPipeOpenSyscallOfDifferentNamesGivesDifferentPipes,
 	testPipeOpenSyscallDescriptorIsInheritedByChildren,
 	testTwoUnrelatedProcessesShareThePipeByName,
+	testPipeOpenSyscallBlocksUntilTheOtherEndOpens,
 	testPipeOpenSyscallWithoutNameReturnsError,
 	testPipeOpenSyscallWithAnEmptyNameReturnsError,
 	testPipeOpenSyscallWithANameThatDoesNotFitReturnsError,
@@ -100,6 +103,8 @@ static const size_t TestQuantity = sizeof(PipeSyscallsTests) / sizeof(PipeSyscal
 static PipeRegistryADT pipeRegistry;
 static uint64_t result;
 static int64_t descriptors[2];
+static Pid pipeSharingReader;
+static uint64_t pipeSharingReadDescriptor;
 
 static void fakeIdle(void) {
 }
@@ -112,6 +117,10 @@ static inline void givenAStartedSystem(CuTest *const cuTest);
 static inline void givenAFullDescriptorTable(void);
 static inline void givenOnlyOneFreeDescriptor(void);
 static inline void givenTheRunningProcessIs(Pid pid);
+static inline void givenAWriterIsAlreadyAttachedTo(const char *name);
+static inline void givenAReaderIsAlreadyAttachedTo(const char *name);
+
+static void theReaderOpensThePipeForReading(void);
 
 static inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first, uint64_t second);
 static inline void whenAPipeIsCreated(void);
@@ -210,6 +219,7 @@ void testPipeSyscallThatFailsLeavesTheRegistryUsable(CuTest *const cuTest) {
 
 void testPipeOpenSyscallOpensTheReadEnd(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	givenAWriterIsAlreadyAttachedTo(PIPE_NAME);
 
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
 
@@ -218,6 +228,7 @@ void testPipeOpenSyscallOpensTheReadEnd(CuTest *const cuTest) {
 
 void testPipeOpenSyscallOpensTheWriteEnd(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	givenAReaderIsAlreadyAttachedTo(PIPE_NAME);
 
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_WRITE);
 
@@ -226,6 +237,7 @@ void testPipeOpenSyscallOpensTheWriteEnd(CuTest *const cuTest) {
 
 void testPipeOpenSyscallGivesTheFirstFreeDescriptor(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	givenAWriterIsAlreadyAttachedTo(PIPE_NAME);
 
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
 
@@ -234,6 +246,7 @@ void testPipeOpenSyscallGivesTheFirstFreeDescriptor(CuTest *const cuTest) {
 
 void testPipeOpenSyscallOfTheSameNameGivesTheSamePipe(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	givenAWriterIsAlreadyAttachedTo(PIPE_NAME);
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
 	uint64_t readDescriptor = result;
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_WRITE);
@@ -243,6 +256,8 @@ void testPipeOpenSyscallOfTheSameNameGivesTheSamePipe(CuTest *const cuTest) {
 
 void testPipeOpenSyscallOfDifferentNamesGivesDifferentPipes(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	givenAWriterIsAlreadyAttachedTo(PIPE_NAME);
+	givenAWriterIsAlreadyAttachedTo(OTHER_PIPE_NAME);
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
 	uint64_t first = result;
 	whenThePipeIsOpened(OTHER_PIPE_NAME, PIPE_MODE_READ);
@@ -252,6 +267,7 @@ void testPipeOpenSyscallOfDifferentNamesGivesDifferentPipes(CuTest *const cuTest
 
 void testPipeOpenSyscallDescriptorIsInheritedByChildren(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	givenAWriterIsAlreadyAttachedTo(PIPE_NAME);
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
 	uint64_t descriptor = result;
 
@@ -263,6 +279,7 @@ void testPipeOpenSyscallDescriptorIsInheritedByChildren(CuTest *const cuTest) {
 void testTwoUnrelatedProcessesShareThePipeByName(CuTest *const cuTest) {
 	char received[WRITTEN_TEXT_CAPACITY];
 	givenAStartedSystem(cuTest);
+	givenAReaderIsAlreadyAttachedTo(PIPE_NAME);
 	Pid writer = aChildOfTheShell();
 	Pid reader = aChildOfTheShell();
 	givenTheRunningProcessIs(writer);
@@ -277,6 +294,22 @@ void testTwoUnrelatedProcessesShareThePipeByName(CuTest *const cuTest) {
 
 	CuAssertIntEquals(cuTest, sizeof(WRITTEN_TEXT), bytesRead);
 	CuAssertTrue(cuTest, memcmp(received, WRITTEN_TEXT, sizeof(WRITTEN_TEXT)) == 0);
+}
+
+void testPipeOpenSyscallBlocksUntilTheOtherEndOpens(CuTest *const cuTest) {
+	char received[WRITTEN_TEXT_CAPACITY];
+	givenAStartedSystem(cuTest);
+	Pid writer = aChildOfTheShell();
+	pipeSharingReader = aChildOfTheShell();
+	givenTheRunningProcessIs(writer);
+	blockerFakeOnBlock(theReaderOpensThePipeForReading);
+
+	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_WRITE);
+
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
+	pipe_write(pipeOf(writer, result), WRITTEN_TEXT, sizeof(WRITTEN_TEXT));
+	int64_t bytesRead = pipe_read(pipeOf(pipeSharingReader, pipeSharingReadDescriptor), received, sizeof(received));
+	CuAssertIntEquals(cuTest, sizeof(WRITTEN_TEXT), bytesRead);
 }
 
 void testPipeOpenSyscallWithoutNameReturnsError(CuTest *const cuTest) {
@@ -366,9 +399,11 @@ void testCloseSyscallOfTheReadEndMakesTheWritesFail(CuTest *const cuTest) {
 
 void testCloseSyscallOfTheLastEndReleasesTheNamedPipe(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
+	PipeADT pipe = pipeRegistry_lookup(pipeRegistry, PIPE_NAME);
+	pipe_addReader(pipe);
 	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_WRITE);
 	uint64_t descriptor = result;
-	PipeADT pipe = pipeOf(SHELL_PID, descriptor);
+	pipe_closeReader(pipe);
 
 	whenTheSyscallIsDispatched(SYS_CLOSE, descriptor, NO_ARGUMENT);
 
@@ -415,6 +450,20 @@ inline void givenOnlyOneFreeDescriptor(void) {
 inline void givenTheRunningProcessIs(Pid pid) {
 	while (scheduler_getCurrentPid() != pid)
 		scheduler_yield(ANY_RSP);
+}
+
+inline void givenAWriterIsAlreadyAttachedTo(const char *name) {
+	pipe_addWriter(pipeRegistry_lookup(pipeRegistry, name));
+}
+
+inline void givenAReaderIsAlreadyAttachedTo(const char *name) {
+	pipe_addReader(pipeRegistry_lookup(pipeRegistry, name));
+}
+
+static void theReaderOpensThePipeForReading(void) {
+	givenTheRunningProcessIs(pipeSharingReader);
+	whenThePipeIsOpened(PIPE_NAME, PIPE_MODE_READ);
+	pipeSharingReadDescriptor = result;
 }
 
 inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first, uint64_t second) {

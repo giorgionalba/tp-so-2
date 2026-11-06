@@ -14,6 +14,8 @@ struct PipeCDT {
 	uint64_t writers;
 	WaitQueueADT waitingReaders;
 	WaitQueueADT waitingWriters;
+	WaitQueueADT waitingForAReader;
+	WaitQueueADT waitingForAWriter;
 };
 
 static bool isEmpty(const PipeADT pipe) {
@@ -59,6 +61,22 @@ static bool waitForRoom(PipeADT pipe) {
 	return pipe->readers > 0;
 }
 
+static bool waitForAReader(PipeADT pipe) {
+	while (pipe->readers == 0) {
+		if (!waitQueue_blockCurrent(pipe->waitingForAReader))
+			return false;
+	}
+	return true;
+}
+
+static bool waitForAWriter(PipeADT pipe) {
+	while (pipe->writers == 0) {
+		if (!waitQueue_blockCurrent(pipe->waitingForAWriter))
+			return false;
+	}
+	return true;
+}
+
 static int64_t readWithInterruptsDisabled(PipeADT pipe, char *buffer, uint64_t count) {
 	if (count == 0)
 		return 0;
@@ -92,9 +110,14 @@ PipeADT createPipe(MemoryManagerADT memoryManager, Blocker blocker) {
 
 	pipe->waitingReaders = createWaitQueue(memoryManager, blocker);
 	pipe->waitingWriters = createWaitQueue(memoryManager, blocker);
-	if (pipe->waitingReaders == NULL || pipe->waitingWriters == NULL) {
+	pipe->waitingForAReader = createWaitQueue(memoryManager, blocker);
+	pipe->waitingForAWriter = createWaitQueue(memoryManager, blocker);
+	if (pipe->waitingReaders == NULL || pipe->waitingWriters == NULL
+		|| pipe->waitingForAReader == NULL || pipe->waitingForAWriter == NULL) {
 		destroyWaitQueue(pipe->waitingReaders);
 		destroyWaitQueue(pipe->waitingWriters);
+		destroyWaitQueue(pipe->waitingForAReader);
+		destroyWaitQueue(pipe->waitingForAWriter);
 		freeMemory(memoryManager, pipe);
 		return NULL;
 	}
@@ -113,19 +136,37 @@ void destroyPipe(PipeADT pipe) {
 
 	destroyWaitQueue(pipe->waitingReaders);
 	destroyWaitQueue(pipe->waitingWriters);
+	destroyWaitQueue(pipe->waitingForAReader);
+	destroyWaitQueue(pipe->waitingForAWriter);
 	freeMemory(pipe->memoryManager, pipe);
 }
 
 void pipe_addReader(PipeADT pipe) {
 	InterruptState previousState = saveInterruptStateAndDisable();
 	pipe->readers++;
+	waitQueue_wakeAll(pipe->waitingForAReader);
 	restoreInterruptState(previousState);
 }
 
 void pipe_addWriter(PipeADT pipe) {
 	InterruptState previousState = saveInterruptStateAndDisable();
 	pipe->writers++;
+	waitQueue_wakeAll(pipe->waitingForAWriter);
 	restoreInterruptState(previousState);
+}
+
+bool pipe_waitForAReader(PipeADT pipe) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	bool result = waitForAReader(pipe);
+	restoreInterruptState(previousState);
+	return result;
+}
+
+bool pipe_waitForAWriter(PipeADT pipe) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	bool result = waitForAWriter(pipe);
+	restoreInterruptState(previousState);
+	return result;
 }
 
 void pipe_closeReader(PipeADT pipe) {

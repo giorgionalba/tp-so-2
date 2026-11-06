@@ -21,6 +21,10 @@ void pipe_addReader(PipeADT pipe);
 
 void pipe_addWriter(PipeADT pipe);
 
+bool pipe_waitForAReader(PipeADT pipe);
+
+bool pipe_waitForAWriter(PipeADT pipe);
+
 void pipe_closeReader(PipeADT pipe);
 
 void pipe_closeWriter(PipeADT pipe);

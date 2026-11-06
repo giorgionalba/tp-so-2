@@ -5,6 +5,7 @@
 #include "programs/filter.h"
 #include "programs/loop.h"
 #include "programs/mvar.h"
+#include "programs/pipePrograms.h"
 #include "programs/processPrograms.h"
 #include "programs/programTable.h"
 #include "programs/testPrograms.h"
@@ -38,6 +39,8 @@ static const Program programs[] = {
     {"wc", wc},
     {"filter", filter},
     {"mvar", mvar},
+    {"pread", preadProgram},
+    {"pwrite", pwriteProgram},
 };
 
 #define PROGRAM_COUNT (sizeof(programs) / sizeof(programs[0]))
