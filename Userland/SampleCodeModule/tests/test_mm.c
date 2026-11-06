@@ -7,6 +7,7 @@
 #include <string.h>
 
 #define MAX_BLOCKS 128
+#define MAX_CONSECUTIVE_FAILED_MALLOCS 1000
 
 typedef struct MM_rq {
   void *address;
@@ -39,6 +40,7 @@ uint64_t test_mm(uint64_t argc, char *argv[]) {
   while (1) {
     rq = 0;
     total = 0;
+    uint32_t failedMallocs = 0;
 
     // Request as many blocks as we can
     while (rq < MAX_BLOCKS && total < max_memory) {
@@ -48,6 +50,14 @@ uint64_t test_mm(uint64_t argc, char *argv[]) {
       if (mm_rqs[rq].address) {
         total += mm_rqs[rq].size;
         rq++;
+        failedMallocs = 0;
+      } else if (++failedMallocs == MAX_CONSECUTIVE_FAILED_MALLOCS) {
+        char totalText[DECIMAL_TEXT_CAPACITY];
+        char maxMemoryText[DECIMAL_TEXT_CAPACITY];
+        formatUnsignedDecimal(totalText, DECIMAL_TEXT_CAPACITY, total);
+        formatUnsignedDecimal(maxMemoryText, DECIMAL_TEXT_CAPACITY, max_memory);
+        printf("test_mm: no se pudo reservar mas memoria: se reservaron %s de %s bytes\n", totalText, maxMemoryText);
+        return -1;
       }
     }
 

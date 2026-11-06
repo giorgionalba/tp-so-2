@@ -76,7 +76,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 
 | Test | Parámetros | Descripción |
 | --- | --- | --- |
-| `test_mm` | `<bytes máximos>` | Pide y libera bloques aleatorios y verifica que no se solapen. Solo imprime si hay errores. Si el parámetro supera la memoria libre, no arranca y avisa por qué. |
+| `test_mm` | `<bytes máximos>` | Pide y libera bloques aleatorios y verifica que no se solapen. Solo imprime si hay errores. Si el parámetro supera la memoria libre, no arranca y avisa por qué. Si `malloc` falla 1000 veces seguidas (por ejemplo, con el buddy system, que redondea cada pedido a una potencia de 2), avisa cuánto llegó a reservar y termina. |
 | `test_proc` | `<procesos máximos>` | Crea, bloquea, desbloquea y mata procesos al azar. Solo imprime si hay errores. |
 | `test_prio` | `<valor máximo>` | Tres procesos cuentan hasta el valor, primero con igual prioridad y después con prioridades distintas. |
 | `test_sync` | `<incrementos> <usar semáforos: 1 o 0>` | Pares de procesos incrementan y decrementan una variable global. Con semáforos el resultado final es 0. |
@@ -101,6 +101,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
   - `test_mm 1000000`: no imprime nada mientras no haya errores. `Ctrl + C` lo corta y vuelve el prompt.
   - `test_mm 1000000 &` y después `mem` varias veces: la memoria usada varía mientras el test corre. `ps` lo muestra como `bg`, y `kill <pid>` lo termina.
   - `test_mm 900000000` (más que la memoria libre, según `mem`): no arranca, avisa cuánto se pidió y cuánto hay libre, y vuelve el prompt.
+  - `test_mm 400000000` compilado con `make buddy`: es menos que la memoria libre, pero el buddy redondea cada bloque a una potencia de 2 y no llega. Avisa cuánto llegó a reservar y vuelve el prompt; `mem` muestra que la memoria se liberó.
   - `test_proc 10` y `test_proc 10 &`: igual que `test_mm`. Con `ps` se ven los `endless_loop` que crea y mata.
   - `test_prio 100000000`: en la segunda y la tercera tanda termina primero el proceso de prioridad 2.
   - `test_sync 10000 1 &`: la shell sigue disponible y al rato imprime `Final value: 0`.
@@ -197,7 +198,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 - **Foreground:** la shell no recuperaba el foreground cuando terminaba su hijo directo.
 - **`Ctrl + C`:** dejaba teclas pendientes en el buffer, que leía el siguiente proceso. Ahora se descartan.
 - **Token perdido:** si moría un proceso al que un `post` ya había despertado con el token, el token se perdía y el resto quedaba bloqueado. Ahora se devuelve al semáforo.
-- **`test_mm` con más memoria de la disponible:** los `malloc` grandes fallaban y el test reintentaba en silencio para siempre, parecía colgado. La cátedra lo marcó en la clase de consulta: hay que avisar en vez de reintentar para siempre. Se agregó una validación al principio de `test_mm`, antes del loop, que compara el parámetro contra la memoria libre.
+- **`test_mm` con más memoria de la disponible:** los `malloc` grandes fallaban y el test reintentaba en silencio para siempre, parecía colgado. La cátedra lo marcó en la clase de consulta: hay que avisar en vez de reintentar para siempre. Se agregó una validación al principio de `test_mm`, antes del loop, que compara el parámetro contra la memoria libre. Con el buddy system eso no alcanzaba: al redondear cada pedido a una potencia de 2, un parámetro menor que la memoria libre también podía colgarlo. Por eso además se corta si `malloc` falla 1000 veces seguidas.
 
 ---
 
@@ -207,7 +208,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 - El memory manager propio se basa en el `malloc` de *The C Programming Language* (Kernighan y Ritchie, sección 8.7).
 - Los tests `test_mm`, `test_proc`, `test_prio` y `test_sync` y sus utilidades los provee la cátedra. Se modificaron `test_prio` y `test_mm`:
   - `test_prio`: se completaron las constantes marcadas `TODO` con las prioridades del scheduler (0, 1 y 2), y se agregó `return 0;` al final — la función devuelve `uint64_t` y no tenía `return`, así que `-Wall` daba el warning `control reaches end of non-void function`.
-  - `test_mm`: se agregó, antes del loop infinito, una validación del parámetro contra la memoria libre (`getMemoryStatus`). Si se pide más de la disponible, avisa por qué y termina, en vez de reintentar mallocs fallidos en silencio para siempre. La cátedra lo marcó en la clase de consulta. El resto del archivo no cambió.
+  - `test_mm`: se agregó, antes del loop infinito, una validación del parámetro contra la memoria libre (`getMemoryStatus`). Si se pide más de la disponible, avisa por qué y termina, en vez de reintentar mallocs fallidos en silencio para siempre. La cátedra lo marcó en la clase de consulta. También se agregó, dentro del loop que pide bloques, un corte si `malloc` falla 1000 veces seguidas: avisa cuánto llegó a reservar y termina. El resto del archivo no cambió.
 - Las funciones de `tests/syscall.c` que la cátedra dejó como stubs se reemplazaron por llamadas a nuestras syscalls.
 - Usamos Claude Code (Anthropic) como asistente para revisar código, proponer refactors y escribir tests y documentación. Todo cambio se revisó antes de incorporarlo.
 
