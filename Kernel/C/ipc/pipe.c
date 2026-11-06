@@ -61,20 +61,20 @@ static bool waitForRoom(PipeADT pipe) {
 	return pipe->readers > 0;
 }
 
-static bool waitForAReader(PipeADT pipe) {
-	while (pipe->readers == 0) {
-		if (!waitQueue_blockCurrent(pipe->waitingForAReader))
+static bool waitForEndpoint(const uint64_t *endpointCount, WaitQueueADT waitingForEndpoint) {
+	while (*endpointCount == 0) {
+		if (!waitQueue_blockCurrent(waitingForEndpoint))
 			return false;
 	}
 	return true;
 }
 
+static bool waitForAReader(PipeADT pipe) {
+	return waitForEndpoint(&pipe->readers, pipe->waitingForAReader);
+}
+
 static bool waitForAWriter(PipeADT pipe) {
-	while (pipe->writers == 0) {
-		if (!waitQueue_blockCurrent(pipe->waitingForAWriter))
-			return false;
-	}
-	return true;
+	return waitForEndpoint(&pipe->writers, pipe->waitingForAWriter);
 }
 
 static int64_t readWithInterruptsDisabled(PipeADT pipe, char *buffer, uint64_t count) {
