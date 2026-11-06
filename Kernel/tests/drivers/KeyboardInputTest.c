@@ -4,7 +4,7 @@
 
 #include "drivers/KeyboardInputTest.h"
 #include "drivers/keyboardInput.h"
-#include "lib/queue.h"
+#include "sync/waitQueue.h"
 #include "memory/memoryManager.h"
 #include "support/CpuFake.h"
 #include "support/CuTest.h"
@@ -138,7 +138,7 @@ static void deliverNothingTheFirstTimeThenTheKey(void) {
 }
 
 static void reinitializeThenDeliverTheKey(void) {
-	keyboardInput_init(fakeBlocker, createQueue(waitingReadersMemory));
+	keyboardInput_init(createWaitQueue(waitingReadersMemory, fakeBlocker));
 	deliverTheKey();
 }
 
@@ -436,7 +436,7 @@ inline void givenAKeyboard(CuTest *const cuTest) {
 	readCharacter = 0;
 	actionOnBlock = NULL;
 	waitingReadersMemory = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
-	keyboardInput_init(fakeBlocker, createQueue(waitingReadersMemory));
+	keyboardInput_init(createWaitQueue(waitingReadersMemory, fakeBlocker));
 }
 
 inline void givenThereIsNoMemoryToWait(void) {

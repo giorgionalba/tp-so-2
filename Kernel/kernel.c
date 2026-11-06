@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include "arch/pic.h"
 #include "drivers/keyboardConsole.h"
 #include "drivers/keyboardDriver.h"
 #include "drivers/keyboardInput.h"
@@ -93,7 +92,7 @@ static void initializeKernelServices(void) {
 	initializeSyscalls(kernelMemoryManager, userMemory, keyboardLine, pipeRegistry, semaphoreRegistry);
 	processManager_init(kernelMemoryManager, userMemory, pipeRegistry, semaphoreRegistry);
 	scheduler_init(idleProcess, SHELL_PID);
-	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));
+	keyboardInput_init(createWaitQueue(kernelMemoryManager, schedulerBlocker()));
 	keyboard_setInterruptHandler(interruptTheForeground);
 }
 
@@ -105,9 +104,6 @@ static void haltForever(void) {
 int main() {
 	initializeKernelServices();
 	loadIdtAndEnableInterrupts();
-
-	pic_unmask_keyboard();
-	enable_interrupts();
 
 	vdClear();
 

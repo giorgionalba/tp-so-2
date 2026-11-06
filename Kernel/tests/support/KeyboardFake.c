@@ -4,7 +4,7 @@
 
 #include "drivers/keyboardDriver.h"
 #include "drivers/keyboardInput.h"
-#include "lib/queue.h"
+#include "sync/waitQueue.h"
 #include "memory/memoryManager.h"
 #include "support/KeyboardFake.h"
 
@@ -33,21 +33,25 @@ static bool fakeIsBlocked(int64_t reader) {
 	return true;
 }
 
-static QueueADT createWaitingReadersOverFreshMemory(void) {
+static Blocker keyboardFakeBlocker(void) {
+	return (Blocker){
+		.currentProcess = fakeCurrentReader,
+		.blockCurrentProcess = fakeBlockCurrentReader,
+		.wakeProcess = fakeWakeReader,
+		.isBlocked = fakeIsBlocked};
+}
+
+static WaitQueueADT createWaitingReadersOverFreshMemory(void) {
 	free(memoryForMemoryManager);
 	free(managedMemory);
 	memoryForMemoryManager = malloc(MEMORY_MANAGER_STATE_SIZE);
 	managedMemory = malloc(WAITING_READERS_MEMORY_SIZE);
 	waitingReadersMemory = createMemoryManager(memoryForMemoryManager, managedMemory, WAITING_READERS_MEMORY_SIZE);
-	return createQueue(waitingReadersMemory);
+	return createWaitQueue(waitingReadersMemory, keyboardFakeBlocker());
 }
 
 void keyboardFakeReset(const char *typedInput) {
-	keyboardInput_init((Blocker){
-		.currentProcess = fakeCurrentReader,
-		.blockCurrentProcess = fakeBlockCurrentReader,
-		.wakeProcess = fakeWakeReader,
-		.isBlocked = fakeIsBlocked}, createWaitingReadersOverFreshMemory());
+	keyboardInput_init(createWaitingReadersOverFreshMemory());
 
 	for (; *typedInput != '\0'; typedInput++)
 		keyboardInput_push(*typedInput);
