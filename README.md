@@ -65,6 +65,8 @@ La shell es el proceso `sh`. Todos los comandos son procesos de usuario: la shel
 | `wc` | — | Cuenta las líneas de la entrada estándar e imprime el total al recibir EOF. |
 | `filter` | — | Imprime la entrada estándar sin sus vocales. |
 | `mvar` | `<escritores> <lectores>` | Problema de múltiples lectores y escritores sobre una variable compartida (1 a 26 escritores, 1 a 6 lectores). Crea a los participantes en background y termina enseguida. |
+| `pread` | `<nombre>` | Abre un pipe con nombre para lectura y lo imprime hasta EOF. Si no hay ningún escritor todavía, espera (bloqueado, sin busy waiting) a que alguien abra ese nombre para escritura. |
+| `pwrite` | `<nombre>` | Abre un pipe con nombre para escritura y vuelca en él la entrada estándar. Si no hay ningún lector todavía, espera a que alguien abra ese nombre para lectura. |
 
 `kill`, `nice` y `block` validan sus argumentos como en Unix: si el PID o la prioridad no es un número entero no negativo (por ejemplo `abc` o `12abc`), imprimen `<comando>: <argumento>: invalid pid` o `invalid priority` y no hacen nada.
 
@@ -110,6 +112,10 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
   - `cat | wc` y `Ctrl + D`: `wc` cuenta las líneas que pasaron por el pipe.
   - `cat | red`: la salida pasa por el pipe y sale en rojo.
   - `loop | filter &`: el pipe corre en background y la shell sigue disponible.
+- **Pipes con nombre, entre procesos no relacionados**
+  - `pread canal &`: queda bloqueado esperando a que alguien escriba en "canal". `ps` lo muestra como `bg`, bloqueado en la apertura.
+  - `pwrite canal`: al abrir, despierta al `pread` que esperaba. Lo que se escribe acá aparece del otro lado; `Ctrl + D` termina a `pwrite`.
+  - En el otro orden también funciona: `pwrite canal &` primero y `pread canal` después.
 - **Procesos y scheduling**
   - `loop &` dos veces y después `ps`: hay dos procesos `loop` en background, intercalando sus saludos.
   - `nice <pid> 2` sobre uno de los `loop` y después `ps`: la columna PRIO cambia.
@@ -160,7 +166,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 
 - **Pipes unidireccionales** con un buffer circular de 512 bytes. La lectura y la escritura se bloquean en colas de espera.
 - **Fin de un pipe:** sin escritores, la lectura devuelve EOF (0). Sin lectores, la escritura falla (-1). No se usan señales.
-- **Pipes con nombre** (hasta 16, con nombres de hasta 31 caracteres) para procesos no relacionados, y **pipes anónimos** para la shell. Un pipe se libera cuando no le quedan extremos abiertos.
+- **Pipes con nombre** (hasta 16, con nombres de hasta 31 caracteres) para procesos no relacionados, y **pipes anónimos** para la shell. Abrir un pipe con nombre se bloquea (en una cola de espera propia, sin busy waiting) hasta que exista el extremo contrario, como un FIFO de Unix — así `pread`/`pwrite` funcionan en cualquier orden. Un pipe se libera cuando no le quedan extremos abiertos.
 - **Tabla de file descriptors por proceso** (8 entradas): `read` y `write` resuelven en el kernel si el descriptor apunta a la terminal o a un pipe. Por eso un programa funciona igual conectado a un pipe que ejecutado solo.
 - **Herencia de descriptores:** un proceso hereda los descriptores de su padre, y quien lo crea puede elegir su stdin y su stdout. La shell usa esto para conectar `p1 | p2`.
 

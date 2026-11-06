@@ -35,7 +35,8 @@ static const Test UtilityProgramsTests[] = {
 static const size_t TestQuantity = sizeof(UtilityProgramsTests) / sizeof(UtilityProgramsTests[0]);
 
 static const char *const commandNames[] = {
-	"help", "clear", "echo", "mem", "ps", "kill", "nice", "block", "loop", "cat", "red", "wc", "filter", "mvar"};
+	"help", "clear", "echo", "mem", "ps", "kill", "nice", "block", "loop", "cat", "red", "wc", "filter", "mvar",
+	"pread", "pwrite"};
 static const size_t CommandQuantity = sizeof(commandNames) / sizeof(commandNames[0]);
 
 static int64_t status;

@@ -57,6 +57,12 @@ void testDestroyNullPipeChangesNothing(CuTest *const cuTest);
 void testANewPipeIsUnused(CuTest *const cuTest);
 void testAPipeWithAnOpenEndIsInUse(CuTest *const cuTest);
 void testAPipeWhoseEndsWereAllClosedIsUnused(CuTest *const cuTest);
+void testOpeningForWritingWithAReaderAlreadyPresentDoesNotBlock(CuTest *const cuTest);
+void testOpeningForReadingWithAWriterAlreadyPresentDoesNotBlock(CuTest *const cuTest);
+void testOpeningForWritingBlocksUntilAReaderArrives(CuTest *const cuTest);
+void testOpeningForReadingBlocksUntilAWriterArrives(CuTest *const cuTest);
+void testAWriterThatCannotWaitForAReaderFails(CuTest *const cuTest);
+void testAReaderThatCannotWaitForAWriterFails(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -102,7 +108,13 @@ static const Test PipeTests[] = {
 	testDestroyNullPipeChangesNothing,
 	testANewPipeIsUnused,
 	testAPipeWithAnOpenEndIsInUse,
-	testAPipeWhoseEndsWereAllClosedIsUnused};
+	testAPipeWhoseEndsWereAllClosedIsUnused,
+	testOpeningForWritingWithAReaderAlreadyPresentDoesNotBlock,
+	testOpeningForReadingWithAWriterAlreadyPresentDoesNotBlock,
+	testOpeningForWritingBlocksUntilAReaderArrives,
+	testOpeningForReadingBlocksUntilAWriterArrives,
+	testAWriterThatCannotWaitForAReaderFails,
+	testAReaderThatCannotWaitForAWriterFails};
 static const size_t TestQuantity = sizeof(PipeTests) / sizeof(PipeTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -171,6 +183,14 @@ static void givenAPipeWithAReaderAndAWriter(CuTest *const cuTest) {
 static void givenThereIsNoMemoryToWait(void) {
 	while (allocMemory(memoryManager, 1) != NULL)
 		;
+}
+
+static void theReaderArrives(void) {
+	pipe_addReader(pipe);
+}
+
+static void theWriterArrives(void) {
+	pipe_addWriter(pipe);
 }
 
 CuSuite *getPipeTestSuite(void) {
@@ -596,4 +616,68 @@ void testAPipeWhoseEndsWereAllClosedIsUnused(CuTest *const cuTest) {
 	pipe_closeWriter(pipe);
 
 	CuAssertTrue(cuTest, pipe_isUnused(pipe));
+}
+
+void testOpeningForWritingWithAReaderAlreadyPresentDoesNotBlock(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addReader(pipe);
+	pipe_addWriter(pipe);
+
+	bool connected = pipe_waitForAReader(pipe);
+
+	CuAssertTrue(cuTest, connected);
+	CuAssertIntEquals(cuTest, 0, blockerFakeBlockCalls());
+}
+
+void testOpeningForReadingWithAWriterAlreadyPresentDoesNotBlock(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addWriter(pipe);
+	pipe_addReader(pipe);
+
+	bool connected = pipe_waitForAWriter(pipe);
+
+	CuAssertTrue(cuTest, connected);
+	CuAssertIntEquals(cuTest, 0, blockerFakeBlockCalls());
+}
+
+void testOpeningForWritingBlocksUntilAReaderArrives(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addWriter(pipe);
+	blockerFakeOnBlock(theReaderArrives);
+
+	bool connected = pipe_waitForAReader(pipe);
+
+	CuAssertTrue(cuTest, connected);
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
+}
+
+void testOpeningForReadingBlocksUntilAWriterArrives(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addReader(pipe);
+	blockerFakeOnBlock(theWriterArrives);
+
+	bool connected = pipe_waitForAWriter(pipe);
+
+	CuAssertTrue(cuTest, connected);
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
+}
+
+void testAWriterThatCannotWaitForAReaderFails(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addWriter(pipe);
+	givenThereIsNoMemoryToWait();
+
+	bool connected = pipe_waitForAReader(pipe);
+
+	CuAssertTrue(cuTest, !connected);
+}
+
+void testAReaderThatCannotWaitForAWriterFails(CuTest *const cuTest) {
+	givenAPipe(cuTest);
+	pipe_addReader(pipe);
+	givenThereIsNoMemoryToWait();
+
+	bool connected = pipe_waitForAWriter(pipe);
+
+	CuAssertTrue(cuTest, !connected);
 }

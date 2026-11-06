@@ -33,6 +33,7 @@
 #include "syscalls/TimeSyscallsTest.h"
 #include "userland/CommandLineTest.h"
 #include "userland/FormatterTest.h"
+#include "userland/PipeProgramsTest.h"
 #include "userland/ProcessProgramsTest.h"
 #include "userland/RedTest.h"
 #include "userland/StdlibTest.h"
@@ -77,6 +78,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getRedTestSuite());
 	CuSuiteAddSuite(suite, getUtilityProgramsTestSuite());
 	CuSuiteAddSuite(suite, getProcessProgramsTestSuite());
+	CuSuiteAddSuite(suite, getPipeProgramsTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
 	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());
 #endif

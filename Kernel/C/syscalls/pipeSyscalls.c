@@ -53,6 +53,10 @@ static uint64_t sysPipe(const SyscallArgs *args) {
 	return SYSCALL_SUCCESS;
 }
 
+static bool waitForTheOtherEnd(PipeADT pipe, uint64_t mode) {
+	return mode == PIPE_MODE_READ ? pipe_waitForAWriter(pipe) : pipe_waitForAReader(pipe);
+}
+
 static uint64_t sysPipeOpen(const SyscallArgs *args) {
 	const char *name = (const char *) args->first;
 	if (name == 0 || !isAValidMode(args->second))
@@ -62,6 +66,11 @@ static uint64_t sysPipeOpen(const SyscallArgs *args) {
 	int64_t descriptor = processDescriptors_openPipe(scheduler_getCurrentPid(), pipe, pipeEndOf(args->second), false);
 	if (descriptor < 0) {
 		pipeRegistry_releaseIfUnused(registry, pipe);
+		return SYSCALL_ERROR;
+	}
+
+	if (!waitForTheOtherEnd(pipe, args->second)) {
+		processDescriptors_close(scheduler_getCurrentPid(), (uint64_t) descriptor);
 		return SYSCALL_ERROR;
 	}
 	return (uint64_t) descriptor;
