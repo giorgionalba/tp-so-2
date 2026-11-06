@@ -2,7 +2,8 @@
 #define MEMORY_SYSCALLS_H
 
 #include "memory/memoryManager.h"
+#include "memory/userMemory.h"
 
-void registerMemorySyscalls(MemoryManagerADT memoryManager);
+void registerMemorySyscalls(MemoryManagerADT memoryManager, UserMemoryADT userMemory);
 
 #endif

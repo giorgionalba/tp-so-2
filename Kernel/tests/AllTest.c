@@ -12,6 +12,7 @@
 #include "lib/StringUtilsTest.h"
 #include "memory/BuddyMemoryManagerTest.h"
 #include "memory/MemoryManagerTest.h"
+#include "memory/UserMemoryTest.h"
 #include "process/FileDescriptorTableTest.h"
 #include "process/JobControlTest.h"
 #include "process/ProcessArgumentsTest.h"
@@ -39,6 +40,7 @@
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
 static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getMemoryManagerTestSuite());
+	CuSuiteAddSuite(suite, getUserMemoryTestSuite());
 	CuSuiteAddSuite(suite, getExceptionsTestSuite());
 	CuSuiteAddSuite(suite, getScancodeDecoderTestSuite());
 	CuSuiteAddSuite(suite, getKeyboardInputTestSuite());

@@ -7,6 +7,7 @@
 #include "interrupts/idtLoader.h"
 #include "lib/memUtils.h"
 #include "memory/memoryManager.h"
+#include "memory/userMemory.h"
 #include "moduleLoader.h"
 #include "process/contextSwitch.h"
 #include "process/processManager.h"
@@ -85,11 +86,12 @@ static MemoryManagerADT createKernelMemoryManager(void) {
 
 static void initializeKernelServices(void) {
 	MemoryManagerADT kernelMemoryManager = createKernelMemoryManager();
+	UserMemoryADT userMemory = createUserMemory(kernelMemoryManager);
 	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
 	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
 	keyboardLine = createLineInput(kernelMemoryManager, keyboardConsole());
-	initializeSyscalls(kernelMemoryManager, keyboardLine, pipeRegistry, semaphoreRegistry);
-	processManager_init(kernelMemoryManager, pipeRegistry, semaphoreRegistry);
+	initializeSyscalls(kernelMemoryManager, userMemory, keyboardLine, pipeRegistry, semaphoreRegistry);
+	processManager_init(kernelMemoryManager, userMemory, pipeRegistry, semaphoreRegistry);
 	scheduler_init(idleProcess, SHELL_PID);
 	keyboardInput_init(schedulerBlocker(), createQueue(kernelMemoryManager));
 	keyboard_setInterruptHandler(interruptTheForeground);

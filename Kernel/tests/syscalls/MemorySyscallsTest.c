@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "memory/memoryManager.h"
+#include "memory/userMemory.h"
 #include "support/CuTest.h"
 #include "support/MemoryManagerTestSupport.h"
 #include "syscalls/memorySyscalls.h"
@@ -12,10 +13,13 @@
 #define SIZE_LARGER_THAN_THE_MEMORY (10 * MANAGED_MEMORY_SIZE)
 #define NO_ARGUMENT 0
 #define NULL_ALLOCATION 0
+#define OFFSET_INSIDE_THE_BLOCK 32
 
 void testMallocSyscallReturnsAnAllocation(CuTest *const cuTest);
 void testMallocSyscallReturnsNullWhenMemoryIsExhausted(CuTest *const cuTest);
 void testFreeSyscallReleasesTheAllocation(CuTest *const cuTest);
+void testFreeSyscallIgnoresAnUnknownPointer(CuTest *const cuTest);
+void testFreeSyscallIgnoresAPointerInsideABlock(CuTest *const cuTest);
 void testMemInfoSyscallReportsTheMemoryState(CuTest *const cuTest);
 void testMemInfoSyscallWithoutBufferReturnsError(CuTest *const cuTest);
 
@@ -25,12 +29,16 @@ static const Test MemorySyscallsTests[] = {
 	testMallocSyscallReturnsAnAllocation,
 	testMallocSyscallReturnsNullWhenMemoryIsExhausted,
 	testFreeSyscallReleasesTheAllocation,
+	testFreeSyscallIgnoresAnUnknownPointer,
+	testFreeSyscallIgnoresAPointerInsideABlock,
 	testMemInfoSyscallReportsTheMemoryState,
 	testMemInfoSyscallWithoutBufferReturnsError};
 static const size_t TestQuantity = sizeof(MemorySyscallsTests) / sizeof(MemorySyscallsTests[0]);
 
 static MemoryManagerADT memoryManager;
 static uint64_t result;
+static size_t usedBeforeAllocating;
+static uint8_t unknownMemory[BLOCK_SIZE];
 
 static inline void givenRegisteredMemorySyscalls(CuTest *const cuTest);
 static inline uint64_t givenAnAllocationOf(size_t size);
@@ -69,7 +77,27 @@ void testFreeSyscallReleasesTheAllocation(CuTest *const cuTest) {
 
 	whenTheSyscallIsDispatched(SYS_FREE, allocation);
 
-	CuAssertTrue(cuTest, getMemoryInfo(memoryManager).used == 0);
+	CuAssertTrue(cuTest, getMemoryInfo(memoryManager).used == usedBeforeAllocating);
+}
+
+void testFreeSyscallIgnoresAnUnknownPointer(CuTest *const cuTest) {
+	givenRegisteredMemorySyscalls(cuTest);
+	givenAnAllocationOf(BLOCK_SIZE);
+	size_t usedWithTheAllocation = getMemoryInfo(memoryManager).used;
+
+	whenTheSyscallIsDispatched(SYS_FREE, (uint64_t) unknownMemory);
+
+	CuAssertTrue(cuTest, getMemoryInfo(memoryManager).used == usedWithTheAllocation);
+}
+
+void testFreeSyscallIgnoresAPointerInsideABlock(CuTest *const cuTest) {
+	givenRegisteredMemorySyscalls(cuTest);
+	uint64_t allocation = givenAnAllocationOf(BLOCK_SIZE);
+	size_t usedWithTheAllocation = getMemoryInfo(memoryManager).used;
+
+	whenTheSyscallIsDispatched(SYS_FREE, allocation + OFFSET_INSIDE_THE_BLOCK);
+
+	CuAssertTrue(cuTest, getMemoryInfo(memoryManager).used == usedWithTheAllocation);
 }
 
 void testMemInfoSyscallReportsTheMemoryState(CuTest *const cuTest) {
@@ -95,7 +123,8 @@ void testMemInfoSyscallWithoutBufferReturnsError(CuTest *const cuTest) {
 
 inline void givenRegisteredMemorySyscalls(CuTest *const cuTest) {
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
-	registerMemorySyscalls(memoryManager);
+	registerMemorySyscalls(memoryManager, createUserMemory(memoryManager));
+	usedBeforeAllocating = getMemoryInfo(memoryManager).used;
 }
 
 inline uint64_t givenAnAllocationOf(size_t size) {
