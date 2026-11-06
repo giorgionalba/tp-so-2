@@ -1,4 +1,6 @@
+#include "libc/formatter.h"
 #include "syscall.h"
+#include "syscalls/syscallWrappers.h"
 #include "test_util.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +25,16 @@ uint64_t test_mm(uint64_t argc, char *argv[]) {
 
   if ((max_memory = satoi(argv[0])) <= 0)
     return -1;
+
+  MemoryInfo info;
+  if (getMemoryStatus(&info) == 0 && max_memory > info.free) {
+    char maxMemoryText[DECIMAL_TEXT_CAPACITY];
+    char freeText[DECIMAL_TEXT_CAPACITY];
+    formatUnsignedDecimal(maxMemoryText, DECIMAL_TEXT_CAPACITY, max_memory);
+    formatUnsignedDecimal(freeText, DECIMAL_TEXT_CAPACITY, info.free);
+    printf("test_mm: se pidieron %s bytes, pero solo hay %s libres\n", maxMemoryText, freeText);
+    return -1;
+  }
 
   while (1) {
     rq = 0;
