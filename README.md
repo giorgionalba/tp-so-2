@@ -17,7 +17,7 @@ docker pull agodio/itba-so-multiarch:3.1
 
 ### Compilar
 
-`compile.sh` crea la primera vez un contenedor `tp2-so` con la imagen de la cátedra. Dentro del contenedor compila el Toolchain y ejecuta la regla pedida del Makefile raíz.
+`compile.sh` crea la primera vez un contenedor `tp2-so` con la imagen de la cátedra. Dentro del contenedor ejecuta la regla pedida del Makefile raíz, que también compila el Toolchain.
 
 ```bash
 ./compile.sh          # make all: compila con el memory manager propio
