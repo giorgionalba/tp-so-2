@@ -1,0 +1,7 @@
+#ifndef PROGRAM_STATUS_H
+#define PROGRAM_STATUS_H
+
+#define PROGRAM_SUCCESS 0
+#define PROGRAM_FAILURE (-1)
+
+#endif

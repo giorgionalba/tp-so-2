@@ -21,7 +21,7 @@ int64_t  readFromStdin(char *buffer, size_t length);
 void     clearShell(void);
 uint64_t getTicks(void);
 void     setFontColor(uint32_t color);
-uint64_t getMemoryInfo(MemoryInfo *info);
+uint64_t getMemoryStatus(MemoryInfo *info);
 int64_t  getPid(void);
 int64_t  createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground);
 int64_t  createProcessFrom(const ProcessRequest *request);

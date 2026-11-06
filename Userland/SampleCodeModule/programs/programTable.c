@@ -5,8 +5,10 @@
 #include "programs/filter.h"
 #include "programs/loop.h"
 #include "programs/mvar.h"
+#include "programs/processPrograms.h"
 #include "programs/programTable.h"
 #include "programs/testPrograms.h"
+#include "programs/utilityPrograms.h"
 #include "programs/wc.h"
 
 typedef struct {
@@ -15,6 +17,14 @@ typedef struct {
 } Program;
 
 static const Program programs[] = {
+    {"help", helpProgram},
+    {"clear", clearProgram},
+    {"echo", echoProgram},
+    {"mem", memProgram},
+    {"ps", psProgram},
+    {"kill", killProgram},
+    {"nice", niceProgram},
+    {"block", blockProgram},
     {"test_mm", (ProcessMain) test_mm},
     {"test_proc", (ProcessMain) test_processes},
     {"test_prio", (ProcessMain) test_prio},

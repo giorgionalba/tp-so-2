@@ -33,9 +33,11 @@
 #include "syscalls/TimeSyscallsTest.h"
 #include "userland/CommandLineTest.h"
 #include "userland/FormatterTest.h"
+#include "userland/ProcessProgramsTest.h"
 #include "userland/RedTest.h"
 #include "userland/StdlibTest.h"
 #include "userland/StringTest.h"
+#include "userland/UtilityProgramsTest.h"
 
 // Para sumar una suite nueva: incluir su header y agregar una linea en addAllSuites.
 static void addAllSuites(CuSuite *suite) {
@@ -73,6 +75,8 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getFormatterTestSuite());
 	CuSuiteAddSuite(suite, getCommandLineTestSuite());
 	CuSuiteAddSuite(suite, getRedTestSuite());
+	CuSuiteAddSuite(suite, getUtilityProgramsTestSuite());
+	CuSuiteAddSuite(suite, getProcessProgramsTestSuite());
 #ifdef BUDDY_MEMORY_MANAGER
 	CuSuiteAddSuite(suite, getBuddyMemoryManagerTestSuite());
 #endif

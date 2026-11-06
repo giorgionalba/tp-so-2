@@ -47,18 +47,18 @@ La imagen generada es `Image/x64BareBonesImage.qcow2`.
 
 ### Comandos de la shell
 
-La shell es el proceso `sh`. Los comandos marcados como *built-in* los ejecuta la propia shell. Los demás son procesos de usuario que se crean con la syscall de creación de procesos, y se pueden correr en background y conectar con un pipe.
+La shell es el proceso `sh`. Todos los comandos son procesos de usuario: la shell crea uno por comando con la syscall de creación de procesos (dos si se conectan con un pipe). Por eso cualquier comando se puede correr en background y conectar con un pipe, por ejemplo `ps | wc` o `mem &`.
 
 | Comando | Parámetros | Descripción |
 | --- | --- | --- |
-| `help` | — | Lista los comandos disponibles y, en un apartado propio, los tests de la cátedra. *Built-in.* |
-| `clear` | — | Limpia la pantalla. *Built-in.* |
-| `echo` | `<texto>` | Imprime el texto. *Built-in.* |
-| `mem` | — | Imprime la memoria total, usada y libre. *Built-in.* |
-| `ps` | — | Lista los procesos: nombre, PID, PID del padre, estado, prioridad, stack pointer, base pointer y si está en foreground. *Built-in.* |
-| `kill` | `<pid>` | Mata un proceso. La shell no se puede matar. *Built-in.* |
-| `nice` | `<pid> <prioridad>` | Cambia la prioridad de un proceso (0 a 2). *Built-in.* |
-| `block` | `<pid>` | Alterna un proceso entre bloqueado y listo. *Built-in.* |
+| `help` | — | Lista los comandos disponibles y, en un apartado propio, los tests de la cátedra. |
+| `clear` | — | Limpia la pantalla. |
+| `echo` | `<texto>` | Imprime el texto. |
+| `mem` | — | Imprime la memoria total, usada y libre. |
+| `ps` | — | Lista los procesos: nombre, PID, PID del padre, estado, prioridad, stack pointer, base pointer y si está en foreground. |
+| `kill` | `<pid>` | Mata un proceso. La shell no se puede matar. |
+| `nice` | `<pid> <prioridad>` | Cambia la prioridad de un proceso (0 a 2). |
+| `block` | `<pid>` | Alterna un proceso entre bloqueado y listo. |
 | `loop` | — | Imprime su PID con un saludo cada ~2 segundos, con espera activa. |
 | `cat` | — | Imprime la entrada estándar tal como la recibe, hasta EOF. |
 | `red` | — | Como `cat`, pero imprime en rojo. Sirve para distinguir la salida de cada lado de un pipe. |
@@ -226,8 +226,8 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 │   └── tests/               # Tests unitarios (CuTest)
 ├── Shared/include/          # ABI compartida entre kernel y userland
 ├── Userland/SampleCodeModule/
-│   ├── shell/               # Shell, parser de la línea de comandos y built-ins
-│   ├── programs/            # loop, cat, red, wc, filter, mvar y tabla de programas
+│   ├── shell/               # Shell y parser de la línea de comandos
+│   ├── programs/            # Comandos de la shell y tabla de programas
 │   ├── libc/                # stdio, string y formateo propios
 │   ├── syscalls/            # Wrappers de syscalls
 │   └── tests/               # Tests de la cátedra
