@@ -1,76 +1,43 @@
 #include "process/jobControl.h"
 #include "process/processTable.h"
 
-static Pid foregroundJob;
-
-static bool isForegroundChild(const ProcessControlBlock *process) {
-	return process->pid != SHELL_PID && jobControl_isInTheForeground(process);
+static bool isForegroundChildOfTheShell(const ProcessControlBlock *process) {
+	return jobControl_isInTheForeground(process) && process->parentPid == SHELL_PID;
 }
 
-static bool isMemberOf(const ProcessControlBlock *process, Pid jobId) {
-	return process_isAlive(process) && process->jobId == jobId && process->parentPid == SHELL_PID;
-}
-
-static bool wantsOwnJob(const ProcessRequest *request) {
-	return request->sharesJobWith == OWN_JOB;
-}
-
-static bool canShareTheJobOf(Pid partnerPid, Pid creatorPid) {
-	const ProcessControlBlock *partner = processTable_findAlive(partnerPid);
-	return partner != NULL && partner->parentPid == creatorPid;
-}
-
-static void startOwnJob(ProcessControlBlock *process, const ProcessControlBlock *creator, bool foreground) {
-	bool takesTheForeground = foreground && jobControl_isInTheForeground(creator);
-
-	process->jobId = takesTheForeground && creator->pid != SHELL_PID ? creator->jobId : process->pid;
-	if (takesTheForeground && creator->pid == SHELL_PID)
-		foregroundJob = process->jobId;
-}
-
-static bool hasAnotherMember(Pid jobId, const ProcessControlBlock *leaving) {
+static bool anotherCommandIsInTheForeground(const ProcessControlBlock *leaving) {
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
 		const ProcessControlBlock *process = processTable_at(i);
-		if (process != leaving && isMemberOf(process, jobId))
+		if (process != leaving && isForegroundChildOfTheShell(process))
 			return true;
 	}
 	return false;
 }
 
-static void sendTheJobToTheBackground(Pid jobId) {
+static void sendEveryoneButTheShellToTheBackground(void) {
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
 		ProcessControlBlock *process = processTable_at(i);
-		if (process->state != FREE && process->jobId == jobId)
-			process->jobId = process->pid;
+		if (process->pid != SHELL_PID)
+			process->foreground = false;
 	}
 }
 
 void jobControl_init(ProcessControlBlock *shell) {
-	shell->jobId = SHELL_PID;
-	foregroundJob = SHELL_PID;
-}
-
-bool jobControl_acceptsRequest(const ProcessRequest *request, Pid creatorPid) {
-	return wantsOwnJob(request) || canShareTheJobOf(request->sharesJobWith, creatorPid);
+	shell->foreground = true;
 }
 
 void jobControl_assign(ProcessControlBlock *process, const ProcessRequest *request) {
-	if (wantsOwnJob(request))
-		startOwnJob(process, processTable_find(process->parentPid), request->foreground);
-	else
-		process->jobId = processTable_find(request->sharesJobWith)->jobId;
+	const ProcessControlBlock *creator = processTable_find(process->parentPid);
+	process->foreground = request->foreground && jobControl_isInTheForeground(creator);
 }
 
 void jobControl_leave(const ProcessControlBlock *leaving) {
-	if (!isMemberOf(leaving, foregroundJob) || hasAnotherMember(foregroundJob, leaving))
-		return;
-
-	sendTheJobToTheBackground(foregroundJob);
-	foregroundJob = SHELL_PID;
+	if (isForegroundChildOfTheShell(leaving) && !anotherCommandIsInTheForeground(leaving))
+		sendEveryoneButTheShellToTheBackground();
 }
 
 bool jobControl_isInTheForeground(const ProcessControlBlock *process) {
-	return process_isAlive(process) && process->jobId == foregroundJob;
+	return process_isAlive(process) && process->foreground;
 }
 
 size_t jobControl_collectTheForeground(Pid foreground[]) {
@@ -78,7 +45,7 @@ size_t jobControl_collectTheForeground(Pid foreground[]) {
 
 	for (size_t i = 0; i < MAX_PROCESSES; i++) {
 		const ProcessControlBlock *process = processTable_at(i);
-		if (isForegroundChild(process))
+		if (process->pid != SHELL_PID && jobControl_isInTheForeground(process))
 			foreground[count++] = process->pid;
 	}
 	return count;

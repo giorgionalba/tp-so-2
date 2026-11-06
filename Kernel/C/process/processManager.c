@@ -104,8 +104,6 @@ static bool prepareToRun(ProcessControlBlock *process, const ProcessRequest *req
 static Pid createWithInterruptsDisabled(const ProcessRequest *request) {
 	releaseOrphanZombies();
 	Pid creatorPid = scheduler_getCurrentPid();
-	if (!jobControl_acceptsRequest(request, creatorPid))
-		return INVALID_PID;
 
 	ProcessControlBlock *process = processTable_reserve(nextPid);
 	if (process == NULL)

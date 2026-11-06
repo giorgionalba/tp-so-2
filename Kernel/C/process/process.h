@@ -29,7 +29,7 @@ typedef struct {
 	char **argv;
 	int64_t exitCode;
 	Pid waitingFor;
-	Pid jobId;
+	bool foreground;
 	FileDescriptorTable fileDescriptors;
 } ProcessControlBlock;
 

@@ -480,7 +480,7 @@ inline void whenThePipeIsOpened(const char *name, uint64_t mode) {
 
 inline Pid aChildOfTheShell(void) {
 	givenTheRunningProcessIs(SHELL_PID);
-	return createProcessWithOwnJob(PROCESS_NAME, fakeMain, 0, NULL, false, STDIN, STDOUT);
+	return createTestProcess(PROCESS_NAME, fakeMain, 0, NULL, false, STDIN, STDOUT);
 }
 
 inline PipeADT pipeOf(Pid pid, uint64_t descriptor) {
