@@ -32,4 +32,22 @@ clean:
 	cd Userland; make clean
 	cd Kernel/tests; make clean
 
-.PHONY: toolchain bootloader image kernel userland all clean test buddy
+pull:
+	docker pull agodio/itba-so-multiarch:3.1
+
+docker:
+	./compile.sh all
+
+docker-buddy:
+	./compile.sh buddy
+
+docker-shell:
+	./compile.sh shell
+
+run:
+	./run.sh
+
+gdb:
+	./run.sh gdb
+
+.PHONY: toolchain bootloader image kernel userland all clean test buddy pull docker docker-buddy docker-shell run gdb
