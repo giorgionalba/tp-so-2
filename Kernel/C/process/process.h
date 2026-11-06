@@ -12,7 +12,6 @@ typedef int64_t Pid;
 #define INVALID_PID ((Pid) -1)
 #define SHELL_PID 0
 
-// Un proceso de prioridad p corre p + 1 ticks seguidos antes de ceder la CPU.
 #define PRIORITY_LOWEST 0
 #define PRIORITY_HIGHEST 2
 #define PRIORITY_DEFAULT PRIORITY_LOWEST

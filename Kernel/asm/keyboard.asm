@@ -6,7 +6,6 @@ GLOBAL keyboard_read
 
 section .text
 
-; uint8_t keyboard_read(void);
 keyboard_read:
     push rbp
     mov rbp, rsp
