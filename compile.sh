@@ -17,6 +17,4 @@ if [[ "$1" = "shell" ]]; then
     exec docker exec -it "$CONTAINER" bash
 fi
 
-# El Toolchain se compila dentro del contenedor para que mp.bin coincida con su arquitectura.
-docker exec "$CONTAINER" make -C Toolchain || exit 1
 docker exec "$CONTAINER" make "${1:-all}"

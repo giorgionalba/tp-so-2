@@ -17,7 +17,7 @@ docker pull agodio/itba-so-multiarch:3.1
 
 ### Compilar
 
-`compile.sh` crea la primera vez un contenedor `tp2-so` con la imagen de la cátedra. Dentro del contenedor compila el Toolchain y ejecuta la regla pedida del Makefile raíz.
+`compile.sh` crea la primera vez un contenedor `tp2-so` con la imagen de la cátedra. Dentro del contenedor ejecuta la regla pedida del Makefile raíz, que también compila el Toolchain.
 
 ```bash
 ./compile.sh          # make all: compila con el memory manager propio
@@ -26,6 +26,17 @@ docker pull agodio/itba-so-multiarch:3.1
 ./compile.sh clean    # make clean
 ./compile.sh shell    # terminal dentro del contenedor
 ```
+
+Desde el host también se puede usar el Makefile raíz, con reglas propias para todo lo que no es compilar:
+
+| Regla | Qué hace |
+| --- | --- |
+| `make pull` | Descarga la imagen de la cátedra. |
+| `make docker` | Compila dentro del contenedor (`./compile.sh`). |
+| `make docker-buddy` | Compila con el buddy system dentro del contenedor (`./compile.sh buddy`). |
+| `make docker-shell` | Abre una terminal dentro del contenedor. |
+| `make run` | Ejecuta la imagen en QEMU (`./run.sh`). |
+| `make gdb` | Ejecuta QEMU detenido, esperando a gdb (`./run.sh gdb`). |
 
 Las reglas `make`, `make all` y `make buddy` solo compilan. Al cambiar de memory manager no hace falta `make clean`: el Makefile del kernel detecta el cambio y recompila.
 
