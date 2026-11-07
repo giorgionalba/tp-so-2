@@ -9,8 +9,6 @@
 
 void jobControl_init(ProcessControlBlock *shell);
 
-bool jobControl_acceptsRequest(const ProcessRequest *request, Pid creatorPid);
-
 void jobControl_assign(ProcessControlBlock *process, const ProcessRequest *request);
 
 void jobControl_leave(const ProcessControlBlock *leaving);

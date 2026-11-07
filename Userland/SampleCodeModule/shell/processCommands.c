@@ -27,7 +27,7 @@ void shell_reapFinishedChildren(void) {
     }
 }
 
-static int64_t spawn(const Command *command, bool foreground, uint64_t stdinFd, uint64_t stdoutFd, int64_t sharesJobWith) {
+static int64_t spawn(const Command *command, bool foreground, uint64_t stdinFd, uint64_t stdoutFd) {
     ProcessRequest request = {
         .name = command->name,
         .main = findProgram(command->name),
@@ -36,7 +36,6 @@ static int64_t spawn(const Command *command, bool foreground, uint64_t stdinFd, 
         .foreground = foreground,
         .stdinFd = stdinFd,
         .stdoutFd = stdoutFd,
-        .sharesJobWith = sharesJobWith,
     };
     return createProcessFrom(&request);
 }
@@ -45,7 +44,7 @@ bool shell_launchProgram(const Command *command, bool inBackground) {
     if (findProgram(command->name) == NULL)
         return false;
 
-    int64_t pid = spawn(command, !inBackground, STDIN, STDOUT, OWN_JOB);
+    int64_t pid = spawn(command, !inBackground, STDIN, STDOUT);
     if (pid < 0)
         printError("could not create the process\n");
     else if (inBackground)
@@ -73,11 +72,11 @@ static void discardProcess(int64_t pid) {
 static bool startPipeline(const CommandLine *line, const int64_t descriptors[PIPE_ENDS], int64_t pids[MAX_PIPELINE_COMMANDS]) {
     bool foreground = !line->inBackground;
 
-    pids[READER_INDEX] = spawn(&line->commands[READER_INDEX], foreground, (uint64_t)descriptors[PIPE_READ_INDEX], STDOUT, OWN_JOB);
+    pids[READER_INDEX] = spawn(&line->commands[READER_INDEX], foreground, (uint64_t)descriptors[PIPE_READ_INDEX], STDOUT);
     if (pids[READER_INDEX] < 0)
         return false;
 
-    pids[WRITER_INDEX] = spawn(&line->commands[WRITER_INDEX], foreground, STDIN, (uint64_t)descriptors[PIPE_WRITE_INDEX], pids[READER_INDEX]);
+    pids[WRITER_INDEX] = spawn(&line->commands[WRITER_INDEX], foreground, STDIN, (uint64_t)descriptors[PIPE_WRITE_INDEX]);
     if (pids[WRITER_INDEX] >= 0)
         return true;
 

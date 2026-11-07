@@ -225,11 +225,11 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 }
 
 inline void givenASiblingCreated(void) {
-	siblingPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
+	siblingPid = createTestProcess(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, BACKGROUND, STDIN, STDOUT);
 }
 
 inline void givenAChildRunning(bool foreground) {
-	failingPid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
+	failingPid = createTestProcess(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != failingPid)
 		scheduler_yield(ANY_RSP);
 	contextSwitchFakeReset();

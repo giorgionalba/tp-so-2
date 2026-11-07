@@ -53,7 +53,6 @@ void testShellInTheForegroundReadsWhatIsTyped(CuTest *const cuTest);
 void testForegroundChildReadsWhatIsTyped(CuTest *const cuTest);
 void testBackgroundChildReadsEndOfFile(CuTest *const cuTest);
 void testBackgroundChildDoesNotConsumeTheKeyboard(CuTest *const cuTest);
-void testShellReadsEndOfFileWhileAChildHoldsTheForeground(CuTest *const cuTest);
 void testReadingFromStdoutReturnsError(CuTest *const cuTest);
 void testEndOfTransmissionAloneReadsEndOfFile(CuTest *const cuTest);
 void testEndOfTransmissionStopsTheReadAfterWhatWasTyped(CuTest *const cuTest);
@@ -91,7 +90,6 @@ static const Test IoSyscallsTests[] = {
 	testForegroundChildReadsWhatIsTyped,
 	testBackgroundChildReadsEndOfFile,
 	testBackgroundChildDoesNotConsumeTheKeyboard,
-	testShellReadsEndOfFileWhileAChildHoldsTheForeground,
 	testReadingFromStdoutReturnsError,
 	testEndOfTransmissionAloneReadsEndOfFile,
 	testEndOfTransmissionStopsTheReadAfterWhatWasTyped,
@@ -196,15 +194,6 @@ void testBackgroundChildDoesNotConsumeTheKeyboard(CuTest *const cuTest) {
 	whenTheRunningProcessReads(STDIN);
 
 	CuAssertTrue(cuTest, keyboardFakeNextCharacter() == TYPED_CHARACTER);
-}
-
-void testShellReadsEndOfFileWhileAChildHoldsTheForeground(CuTest *const cuTest) {
-	givenAStartedSystemWithTypedInput(cuTest);
-	createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, FOREGROUND, STDIN, STDOUT);
-
-	whenTheRunningProcessReads(STDIN);
-
-	thenItReadEndOfFile(cuTest);
 }
 
 void testReadingFromStdoutReturnsError(CuTest *const cuTest) {
@@ -529,7 +518,7 @@ inline void givenAStartedSystemWithInput(CuTest *const cuTest, const char *typed
 }
 
 inline Pid givenAChildRunning(bool foreground) {
-	Pid pid = createProcessWithOwnJob(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
+	Pid pid = createTestProcess(PROCESS_NAME, fakeMain, NO_ARGUMENTS, NULL, foreground, STDIN, STDOUT);
 	while (scheduler_getCurrentPid() != pid)
 		scheduler_yield(ANY_RSP);
 	return pid;

@@ -10,27 +10,22 @@
 #define FIRST_PID 1
 #define SECOND_PID 2
 #define THIRD_PID 3
-#define UNKNOWN_PID 42
 #define FOREGROUND true
 #define BACKGROUND false
 #define NO_PROCESSES 0
 #define ONE_PROCESS 1
 
 void testTheShellStartsInTheForeground(CuTest *const cuTest);
-void testAForegroundChildOfTheShellTakesTheForeground(CuTest *const cuTest);
+void testAForegroundChildOfTheShellIsInTheForeground(CuTest *const cuTest);
+void testTheShellStaysInTheForegroundWhileACommandRuns(CuTest *const cuTest);
 void testABackgroundChildOfTheShellLeavesTheShellInTheForeground(CuTest *const cuTest);
 void testAForegroundChildOfABackgroundProcessStaysInTheBackground(CuTest *const cuTest);
-void testAForegroundChildOfAForegroundProcessJoinsItsJob(CuTest *const cuTest);
-void testAProcessSharingAJobJoinsIt(CuTest *const cuTest);
-void testARequestForAnOwnJobIsAccepted(CuTest *const cuTest);
-void testSharingTheJobOfAChildOfTheCreatorIsAccepted(CuTest *const cuTest);
-void testSharingTheJobOfAnUnknownPidIsRejected(CuTest *const cuTest);
-void testSharingTheJobOfAZombieIsRejected(CuTest *const cuTest);
-void testSharingTheJobOfAProcessWithAnotherCreatorIsRejected(CuTest *const cuTest);
-void testTheShellTakesTheForegroundBackWhenTheJobEnds(CuTest *const cuTest);
-void testTheJobKeepsTheForegroundWhileAnotherMemberIsAlive(CuTest *const cuTest);
-void testDescendantsGoToTheBackgroundWhenTheJobEnds(CuTest *const cuTest);
-void testEndingABackgroundJobKeepsTheForeground(CuTest *const cuTest);
+void testAForegroundChildOfAForegroundProcessIsInTheForeground(CuTest *const cuTest);
+void testACommandKeepsTheForegroundWhileAnotherCommandEnds(CuTest *const cuTest);
+void testDescendantsKeepTheForegroundWhileAnotherCommandIsAlive(CuTest *const cuTest);
+void testDescendantsGoToTheBackgroundWhenTheLastCommandEnds(CuTest *const cuTest);
+void testEndingADescendantKeepsTheForeground(CuTest *const cuTest);
+void testEndingABackgroundProcessKeepsTheForeground(CuTest *const cuTest);
 void testAZombieIsNotInTheForeground(CuTest *const cuTest);
 void testCollectingTheForegroundGivesItsProcesses(CuTest *const cuTest);
 void testCollectingTheForegroundLeavesOutTheShell(CuTest *const cuTest);
@@ -39,36 +34,28 @@ typedef void (*Test)(CuTest *const cuTest);
 
 static const Test JobControlTests[] = {
 	testTheShellStartsInTheForeground,
-	testAForegroundChildOfTheShellTakesTheForeground,
+	testAForegroundChildOfTheShellIsInTheForeground,
+	testTheShellStaysInTheForegroundWhileACommandRuns,
 	testABackgroundChildOfTheShellLeavesTheShellInTheForeground,
 	testAForegroundChildOfABackgroundProcessStaysInTheBackground,
-	testAForegroundChildOfAForegroundProcessJoinsItsJob,
-	testAProcessSharingAJobJoinsIt,
-	testARequestForAnOwnJobIsAccepted,
-	testSharingTheJobOfAChildOfTheCreatorIsAccepted,
-	testSharingTheJobOfAnUnknownPidIsRejected,
-	testSharingTheJobOfAZombieIsRejected,
-	testSharingTheJobOfAProcessWithAnotherCreatorIsRejected,
-	testTheShellTakesTheForegroundBackWhenTheJobEnds,
-	testTheJobKeepsTheForegroundWhileAnotherMemberIsAlive,
-	testDescendantsGoToTheBackgroundWhenTheJobEnds,
-	testEndingABackgroundJobKeepsTheForeground,
+	testAForegroundChildOfAForegroundProcessIsInTheForeground,
+	testACommandKeepsTheForegroundWhileAnotherCommandEnds,
+	testDescendantsKeepTheForegroundWhileAnotherCommandIsAlive,
+	testDescendantsGoToTheBackgroundWhenTheLastCommandEnds,
+	testEndingADescendantKeepsTheForeground,
+	testEndingABackgroundProcessKeepsTheForeground,
 	testAZombieIsNotInTheForeground,
 	testCollectingTheForegroundGivesItsProcesses,
 	testCollectingTheForegroundLeavesOutTheShell};
 static const size_t TestQuantity = sizeof(JobControlTests) / sizeof(JobControlTests[0]);
 
 static ProcessControlBlock *shell;
-static bool accepted;
 static Pid collected[MAX_PROCESSES];
 static size_t collectedCount;
 
 static inline void givenTheShellInTheForeground(void);
-static inline ProcessControlBlock *givenAProcessWithItsOwnJob(Pid pid, Pid parentPid, bool foreground);
-static inline ProcessControlBlock *givenAProcessSharingTheJobOf(Pid pid, Pid parentPid, Pid partnerPid);
+static inline ProcessControlBlock *givenAProcess(Pid pid, Pid parentPid, bool foreground);
 
-static inline void whenTheShellAsksForAnOwnJob(void);
-static inline void whenTheShellAsksToShareTheJobOf(Pid partnerPid);
 static inline void whenItEnds(ProcessControlBlock *process);
 static inline void whenTheForegroundIsCollected(void);
 
@@ -87,19 +74,26 @@ void testTheShellStartsInTheForeground(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, jobControl_isInTheForeground(shell));
 }
 
-void testAForegroundChildOfTheShellTakesTheForeground(CuTest *const cuTest) {
+void testAForegroundChildOfTheShellIsInTheForeground(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
 
-	ProcessControlBlock *child = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *child = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
 
 	CuAssertTrue(cuTest, jobControl_isInTheForeground(child));
-	CuAssertTrue(cuTest, !jobControl_isInTheForeground(shell));
+}
+
+void testTheShellStaysInTheForegroundWhileACommandRuns(CuTest *const cuTest) {
+	givenTheShellInTheForeground();
+
+	givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+
+	CuAssertTrue(cuTest, jobControl_isInTheForeground(shell));
 }
 
 void testABackgroundChildOfTheShellLeavesTheShellInTheForeground(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
 
-	ProcessControlBlock *child = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, BACKGROUND);
+	ProcessControlBlock *child = givenAProcess(FIRST_PID, SHELL_PID, BACKGROUND);
 
 	CuAssertTrue(cuTest, !jobControl_isInTheForeground(child));
 	CuAssertTrue(cuTest, jobControl_isInTheForeground(shell));
@@ -107,113 +101,68 @@ void testABackgroundChildOfTheShellLeavesTheShellInTheForeground(CuTest *const c
 
 void testAForegroundChildOfABackgroundProcessStaysInTheBackground(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, BACKGROUND);
+	givenAProcess(FIRST_PID, SHELL_PID, BACKGROUND);
 
-	ProcessControlBlock *grandchild = givenAProcessWithItsOwnJob(SECOND_PID, FIRST_PID, FOREGROUND);
+	ProcessControlBlock *grandchild = givenAProcess(SECOND_PID, FIRST_PID, FOREGROUND);
 
 	CuAssertTrue(cuTest, !jobControl_isInTheForeground(grandchild));
-	CuAssertTrue(cuTest, grandchild->jobId == SECOND_PID);
 }
 
-void testAForegroundChildOfAForegroundProcessJoinsItsJob(CuTest *const cuTest) {
+void testAForegroundChildOfAForegroundProcessIsInTheForeground(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	ProcessControlBlock *child = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
+	givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
 
-	ProcessControlBlock *grandchild = givenAProcessWithItsOwnJob(SECOND_PID, FIRST_PID, FOREGROUND);
+	ProcessControlBlock *grandchild = givenAProcess(SECOND_PID, FIRST_PID, FOREGROUND);
 
-	CuAssertTrue(cuTest, grandchild->jobId == child->jobId);
 	CuAssertTrue(cuTest, jobControl_isInTheForeground(grandchild));
 }
 
-void testAProcessSharingAJobJoinsIt(CuTest *const cuTest) {
+void testACommandKeepsTheForegroundWhileAnotherCommandEnds(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	ProcessControlBlock *partner = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, BACKGROUND);
-
-	ProcessControlBlock *member = givenAProcessSharingTheJobOf(SECOND_PID, SHELL_PID, FIRST_PID);
-
-	CuAssertTrue(cuTest, member->jobId == partner->jobId);
-}
-
-void testARequestForAnOwnJobIsAccepted(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-
-	whenTheShellAsksForAnOwnJob();
-
-	CuAssertTrue(cuTest, accepted);
-}
-
-void testSharingTheJobOfAChildOfTheCreatorIsAccepted(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-	givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, BACKGROUND);
-
-	whenTheShellAsksToShareTheJobOf(FIRST_PID);
-
-	CuAssertTrue(cuTest, accepted);
-}
-
-void testSharingTheJobOfAnUnknownPidIsRejected(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-
-	whenTheShellAsksToShareTheJobOf(UNKNOWN_PID);
-
-	CuAssertTrue(cuTest, !accepted);
-}
-
-void testSharingTheJobOfAZombieIsRejected(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-	ProcessControlBlock *partner = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, BACKGROUND);
-	whenItEnds(partner);
-
-	whenTheShellAsksToShareTheJobOf(FIRST_PID);
-
-	CuAssertTrue(cuTest, !accepted);
-}
-
-void testSharingTheJobOfAProcessWithAnotherCreatorIsRejected(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-	givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, BACKGROUND);
-	givenAProcessWithItsOwnJob(SECOND_PID, FIRST_PID, BACKGROUND);
-
-	whenTheShellAsksToShareTheJobOf(SECOND_PID);
-
-	CuAssertTrue(cuTest, !accepted);
-}
-
-void testTheShellTakesTheForegroundBackWhenTheJobEnds(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-	ProcessControlBlock *child = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
-
-	whenItEnds(child);
-
-	CuAssertTrue(cuTest, jobControl_isInTheForeground(shell));
-}
-
-void testTheJobKeepsTheForegroundWhileAnotherMemberIsAlive(CuTest *const cuTest) {
-	givenTheShellInTheForeground();
-	ProcessControlBlock *first = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
-	ProcessControlBlock *second = givenAProcessSharingTheJobOf(SECOND_PID, SHELL_PID, FIRST_PID);
+	ProcessControlBlock *first = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *second = givenAProcess(SECOND_PID, SHELL_PID, FOREGROUND);
 
 	whenItEnds(first);
 
 	CuAssertTrue(cuTest, jobControl_isInTheForeground(second));
-	CuAssertTrue(cuTest, !jobControl_isInTheForeground(shell));
 }
 
-void testDescendantsGoToTheBackgroundWhenTheJobEnds(CuTest *const cuTest) {
+void testDescendantsKeepTheForegroundWhileAnotherCommandIsAlive(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	ProcessControlBlock *child = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
-	ProcessControlBlock *grandchild = givenAProcessWithItsOwnJob(SECOND_PID, FIRST_PID, FOREGROUND);
+	ProcessControlBlock *first = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+	givenAProcess(SECOND_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *grandchild = givenAProcess(THIRD_PID, FIRST_PID, FOREGROUND);
+
+	whenItEnds(first);
+
+	CuAssertTrue(cuTest, jobControl_isInTheForeground(grandchild));
+}
+
+void testDescendantsGoToTheBackgroundWhenTheLastCommandEnds(CuTest *const cuTest) {
+	givenTheShellInTheForeground();
+	ProcessControlBlock *child = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *grandchild = givenAProcess(SECOND_PID, FIRST_PID, FOREGROUND);
 
 	whenItEnds(child);
 
 	CuAssertTrue(cuTest, !jobControl_isInTheForeground(grandchild));
-	CuAssertTrue(cuTest, grandchild->jobId == SECOND_PID);
+	CuAssertTrue(cuTest, jobControl_isInTheForeground(shell));
 }
 
-void testEndingABackgroundJobKeepsTheForeground(CuTest *const cuTest) {
+void testEndingADescendantKeepsTheForeground(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	ProcessControlBlock *foregroundChild = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
-	ProcessControlBlock *backgroundChild = givenAProcessWithItsOwnJob(SECOND_PID, SHELL_PID, BACKGROUND);
+	ProcessControlBlock *child = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *grandchild = givenAProcess(SECOND_PID, FIRST_PID, FOREGROUND);
+
+	whenItEnds(grandchild);
+
+	CuAssertTrue(cuTest, jobControl_isInTheForeground(child));
+}
+
+void testEndingABackgroundProcessKeepsTheForeground(CuTest *const cuTest) {
+	givenTheShellInTheForeground();
+	ProcessControlBlock *foregroundChild = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *backgroundChild = givenAProcess(SECOND_PID, SHELL_PID, BACKGROUND);
 
 	whenItEnds(backgroundChild);
 
@@ -222,7 +171,7 @@ void testEndingABackgroundJobKeepsTheForeground(CuTest *const cuTest) {
 
 void testAZombieIsNotInTheForeground(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	ProcessControlBlock *child = givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
+	ProcessControlBlock *child = givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
 
 	child->state = ZOMBIE;
 
@@ -231,8 +180,8 @@ void testAZombieIsNotInTheForeground(CuTest *const cuTest) {
 
 void testCollectingTheForegroundGivesItsProcesses(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	givenAProcessWithItsOwnJob(FIRST_PID, SHELL_PID, FOREGROUND);
-	givenAProcessWithItsOwnJob(SECOND_PID, SHELL_PID, BACKGROUND);
+	givenAProcess(FIRST_PID, SHELL_PID, FOREGROUND);
+	givenAProcess(SECOND_PID, SHELL_PID, BACKGROUND);
 
 	whenTheForegroundIsCollected();
 
@@ -242,7 +191,7 @@ void testCollectingTheForegroundGivesItsProcesses(CuTest *const cuTest) {
 
 void testCollectingTheForegroundLeavesOutTheShell(CuTest *const cuTest) {
 	givenTheShellInTheForeground();
-	givenAProcessWithItsOwnJob(THIRD_PID, SHELL_PID, BACKGROUND);
+	givenAProcess(THIRD_PID, SHELL_PID, BACKGROUND);
 
 	whenTheForegroundIsCollected();
 
@@ -257,32 +206,13 @@ inline void givenTheShellInTheForeground(void) {
 	jobControl_init(shell);
 }
 
-static ProcessControlBlock *givenAProcessWith(Pid pid, Pid parentPid, const ProcessRequest *request) {
+inline ProcessControlBlock *givenAProcess(Pid pid, Pid parentPid, bool foreground) {
+	ProcessRequest request = {.foreground = foreground};
 	ProcessControlBlock *process = processTable_reserve(pid);
 	process->parentPid = parentPid;
 	process->state = READY;
-	jobControl_assign(process, request);
+	jobControl_assign(process, &request);
 	return process;
-}
-
-inline ProcessControlBlock *givenAProcessWithItsOwnJob(Pid pid, Pid parentPid, bool foreground) {
-	ProcessRequest request = {.foreground = foreground, .sharesJobWith = OWN_JOB};
-	return givenAProcessWith(pid, parentPid, &request);
-}
-
-inline ProcessControlBlock *givenAProcessSharingTheJobOf(Pid pid, Pid parentPid, Pid partnerPid) {
-	ProcessRequest request = {.foreground = BACKGROUND, .sharesJobWith = partnerPid};
-	return givenAProcessWith(pid, parentPid, &request);
-}
-
-inline void whenTheShellAsksForAnOwnJob(void) {
-	ProcessRequest request = {.sharesJobWith = OWN_JOB};
-	accepted = jobControl_acceptsRequest(&request, SHELL_PID);
-}
-
-inline void whenTheShellAsksToShareTheJobOf(Pid partnerPid) {
-	ProcessRequest request = {.sharesJobWith = partnerPid};
-	accepted = jobControl_acceptsRequest(&request, SHELL_PID);
 }
 
 inline void whenItEnds(ProcessControlBlock *process) {
