@@ -57,7 +57,7 @@ void testNiceSyscallAboveTheHighestReturnsError(CuTest *const cuTest);
 void testNiceSyscallDoesNotWrapAroundThePriority(CuTest *const cuTest);
 void testNiceSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
 void testBlockSyscallBlocksTheTarget(CuTest *const cuTest);
-void testUnblockSyscallReadiesTheTarget(CuTest *const cuTest);
+void testUnblockSyscallUnblocksTheTarget(CuTest *const cuTest);
 void testBlockSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
 void testBlockSyscallOfTheShellReturnsError(CuTest *const cuTest);
 void testUnblockSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest);
@@ -94,7 +94,7 @@ static const Test ProcessSyscallsTests[] = {
 	testNiceSyscallDoesNotWrapAroundThePriority,
 	testNiceSyscallOfAnUnknownPidReturnsError,
 	testBlockSyscallBlocksTheTarget,
-	testUnblockSyscallReadiesTheTarget,
+	testUnblockSyscallUnblocksTheTarget,
 	testBlockSyscallOfAnUnknownPidReturnsError,
 	testBlockSyscallOfTheShellReturnsError,
 	testUnblockSyscallOfAnUnknownPidReturnsError,
@@ -346,10 +346,10 @@ void testBlockSyscallBlocksTheTarget(CuTest *const cuTest) {
 	whenTheSyscallIsDispatched(SYS_BLOCK, (uint64_t) pid, NO_ARGUMENT);
 
 	thenTheResultIsSuccess(cuTest);
-	CuAssertTrue(cuTest, processTable_find(pid)->state == BLOCKED);
+	CuAssertTrue(cuTest, processTable_find(pid)->blockedByUser);
 }
 
-void testUnblockSyscallReadiesTheTarget(CuTest *const cuTest) {
+void testUnblockSyscallUnblocksTheTarget(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	Pid pid = givenACreatedProcess();
 	whenTheSyscallIsDispatched(SYS_BLOCK, (uint64_t) pid, NO_ARGUMENT);
@@ -357,7 +357,7 @@ void testUnblockSyscallReadiesTheTarget(CuTest *const cuTest) {
 	whenTheSyscallIsDispatched(SYS_UNBLOCK, (uint64_t) pid, NO_ARGUMENT);
 
 	thenTheResultIsSuccess(cuTest);
-	CuAssertTrue(cuTest, processTable_find(pid)->state == READY);
+	CuAssertTrue(cuTest, !processTable_find(pid)->blockedByUser);
 }
 
 void testBlockSyscallOfAnUnknownPidReturnsError(CuTest *const cuTest) {

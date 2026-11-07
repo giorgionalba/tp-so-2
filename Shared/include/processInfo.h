@@ -25,6 +25,7 @@ typedef struct {
 	uint64_t stackPointer;
 	uint64_t basePointer;
 	bool foreground;
+	bool blockedByUser;
 } ProcessInfo;
 
 #endif

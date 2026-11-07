@@ -115,6 +115,11 @@ void testBlockingAZombieFails(CuTest *const cuTest);
 void testUnblockingTheShellFails(CuTest *const cuTest);
 void testUnblockingAnUnknownPidFails(CuTest *const cuTest);
 void testUnblockingAZombieFails(CuTest *const cuTest);
+void testBlockingAWaitingProcessKeepsItWaiting(CuTest *const cuTest);
+void testUnblockingAWaitingProcessKeepsItWaiting(CuTest *const cuTest);
+void testABlockedProcessDoesNotRunWhenItsResourceArrives(CuTest *const cuTest);
+void testABlockedProcessWhoseResourceArrivedRunsOnceUnblocked(CuTest *const cuTest);
+void testListMarksAProcessBlockedByTheUser(CuTest *const cuTest);
 void testListReportsTheShellAndTheCreatedProcesses(CuTest *const cuTest);
 void testListDescribesACreatedProcess(CuTest *const cuTest);
 void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest);
@@ -259,6 +264,11 @@ static const Test ProcessManagerTests[] = {
 	testUnblockingTheShellFails,
 	testUnblockingAnUnknownPidFails,
 	testUnblockingAZombieFails,
+	testBlockingAWaitingProcessKeepsItWaiting,
+	testUnblockingAWaitingProcessKeepsItWaiting,
+	testABlockedProcessDoesNotRunWhenItsResourceArrives,
+	testABlockedProcessWhoseResourceArrivedRunsOnceUnblocked,
+	testListMarksAProcessBlockedByTheUser,
 	testListReportsTheShellAndTheCreatedProcesses,
 	testListDescribesACreatedProcess,
 	testListMarksOnlyTheShellAsForeground,
@@ -371,6 +381,7 @@ static inline void givenAStartedSystem(CuTest *const cuTest);
 static inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySize);
 static inline void givenAFullProcessTable(void);
 static inline void givenTheCreatedProcessRunning(void);
+static inline void givenTheCreatedProcessWaitsForAResource(void);
 static inline void givenAPipe(void);
 static inline void givenAPipeAttachedTo(Pid pid, uint64_t fd, PipeEnd end);
 static inline void *givenMemoryAllocatedBy(Pid pid);
@@ -381,6 +392,7 @@ static inline void whenAProcessIsCreated(void);
 static inline void whenAForegroundProcessIsCreated(void);
 static inline void whenTheTimerInterrupts(void);
 static inline void whenTheRunningProcessExits(void);
+static inline void whenTheResourceWakesTheCreatedProcess(void);
 
 static inline void thenCreationFailedWithoutUsingMemory(CuTest *const cuTest);
 static inline void thenItHasTheStandardDescriptors(CuTest *const cuTest, Pid pid);
@@ -916,7 +928,7 @@ void testBlockingTheRunningProcessForcesAContextSwitch(CuTest *const cuTest) {
 	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
 	CuAssertIntEquals(cuTest, 1, contextSwitchFakeForcedSwitches());
 	CuAssertTrue(cuTest, !contextSwitchFakeInterruptsWereEnabled());
-	CuAssertTrue(cuTest, processTable_find(createdPid)->state == BLOCKED);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->blockedByUser);
 }
 
 void testBlockingTheShellFails(CuTest *const cuTest) {
@@ -962,6 +974,68 @@ void testUnblockingAZombieFails(CuTest *const cuTest) {
 
 	CuAssertIntEquals(cuTest, CONTROL_ERROR, processManager_unblock(createdPid));
 	CuAssertTrue(cuTest, processTable_find(createdPid)->state == ZOMBIE);
+}
+
+void testBlockingAWaitingProcessKeepsItWaiting(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenTheCreatedProcessWaitsForAResource();
+
+	int result = processManager_block(createdPid);
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == BLOCKED);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->blockedByUser);
+}
+
+void testUnblockingAWaitingProcessKeepsItWaiting(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenTheCreatedProcessWaitsForAResource();
+	processManager_block(createdPid);
+
+	int result = processManager_unblock(createdPid);
+	whenTheTimerInterrupts();
+
+	CuAssertIntEquals(cuTest, CONTROL_SUCCESS, result);
+	CuAssertTrue(cuTest, processTable_find(createdPid)->state == BLOCKED);
+	CuAssertTrue(cuTest, createdContext == (ProcessContext *) SHELL_RSP);
+}
+
+void testABlockedProcessDoesNotRunWhenItsResourceArrives(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenTheCreatedProcessWaitsForAResource();
+	processManager_block(createdPid);
+
+	whenTheResourceWakesTheCreatedProcess();
+	whenTheTimerInterrupts();
+
+	CuAssertTrue(cuTest, createdContext == (ProcessContext *) SHELL_RSP);
+}
+
+void testABlockedProcessWhoseResourceArrivedRunsOnceUnblocked(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	givenTheCreatedProcessWaitsForAResource();
+	processManager_block(createdPid);
+	whenTheResourceWakesTheCreatedProcess();
+
+	processManager_unblock(createdPid);
+	whenTheTimerInterrupts();
+
+	CuAssertTrue(cuTest, createdContext != (ProcessContext *) SHELL_RSP);
+}
+
+void testListMarksAProcessBlockedByTheUser(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_block(createdPid);
+
+	processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, !listing[0].blockedByUser);
+	CuAssertTrue(cuTest, listing[1].blockedByUser);
 }
 
 void testListReportsTheShellAndTheCreatedProcesses(CuTest *const cuTest) {
@@ -1588,6 +1662,14 @@ inline void thenTheUserMemoryInUseIs(CuTest *const cuTest, size_t used) {
 inline void givenTheCreatedProcessRunning(void) {
 	whenAProcessIsCreated();
 	whenTheTimerInterrupts();
+}
+
+inline void givenTheCreatedProcessWaitsForAResource(void) {
+	scheduler_block(createdPid);
+}
+
+inline void whenTheResourceWakesTheCreatedProcess(void) {
+	scheduler_unblock(createdPid);
 }
 
 inline void whenAProcessIsCreated(void) {

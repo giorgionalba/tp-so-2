@@ -40,6 +40,9 @@ void testIdleKeepsRunningWhileNobodyIsReady(CuTest *const cuTest);
 void testUnblockedProcessRunsAfterTheIdle(CuTest *const cuTest);
 void testBlockedProcessIsSkipped(CuTest *const cuTest);
 void testBlockingAnUnknownPidFails(CuTest *const cuTest);
+void testProcessBlockedByUserIsSkipped(CuTest *const cuTest);
+void testIdleRunsWhenEveryProcessIsBlockedByUser(CuTest *const cuTest);
+void testWakingAProcessBlockedByUserDoesNotScheduleIt(CuTest *const cuTest);
 void testTerminatedProcessIsNeverScheduledAgain(CuTest *const cuTest);
 void testTerminatingTheRunningProcessSwitchesOnTheNextTick(CuTest *const cuTest);
 void testTerminatingAnUnknownPidFails(CuTest *const cuTest);
@@ -83,6 +86,9 @@ static const Test SchedulerTests[] = {
 	testUnblockedProcessRunsAfterTheIdle,
 	testBlockedProcessIsSkipped,
 	testBlockingAnUnknownPidFails,
+	testProcessBlockedByUserIsSkipped,
+	testIdleRunsWhenEveryProcessIsBlockedByUser,
+	testWakingAProcessBlockedByUserDoesNotScheduleIt,
 	testTerminatedProcessIsNeverScheduledAgain,
 	testTerminatingTheRunningProcessSwitchesOnTheNextTick,
 	testTerminatingAnUnknownPidFails,
@@ -116,6 +122,7 @@ static inline void givenAReservedProcess(Pid pid, uint8_t priority, uint64_t rsp
 static inline void givenAReadyProcess(Pid pid, uint64_t rsp);
 static inline void givenAReadyProcessWithPriority(Pid pid, uint8_t priority, uint64_t rsp);
 static inline void givenABlockedProcess(Pid pid);
+static inline void givenAProcessBlockedByUser(Pid pid);
 static inline void givenATerminatedProcess(Pid pid);
 
 static inline void whenTheTimerInterrupts(uint64_t rsp);
@@ -324,6 +331,39 @@ void testBlockingAnUnknownPidFails(CuTest *const cuTest) {
 
 	CuAssertIntEquals(cuTest, -1, scheduler_block(UNKNOWN_PID));
 	CuAssertIntEquals(cuTest, -1, scheduler_unblock(UNKNOWN_PID));
+}
+
+void testProcessBlockedByUserIsSkipped(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenAReadyProcess(2, SECOND_RSP);
+	givenAProcessBlockedByUser(1);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheNextRspIs(cuTest, SECOND_RSP);
+}
+
+void testIdleRunsWhenEveryProcessIsBlockedByUser(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAProcessBlockedByUser(0);
+
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheIdleIsRunning(cuTest);
+}
+
+void testWakingAProcessBlockedByUserDoesNotScheduleIt(CuTest *const cuTest) {
+	givenAStartedScheduler();
+	givenAReadyProcess(1, FIRST_RSP);
+	givenABlockedProcess(0);
+	givenABlockedProcess(1);
+	givenAProcessBlockedByUser(1);
+
+	scheduler_unblock(1);
+	whenTheTimerInterrupts(SHELL_RSP);
+
+	thenTheIdleIsRunning(cuTest);
 }
 
 void testTerminatedProcessIsNeverScheduledAgain(CuTest *const cuTest) {
@@ -543,6 +583,10 @@ inline void givenAReservedProcess(Pid pid, uint8_t priority, uint64_t rsp) {
 
 inline void givenABlockedProcess(Pid pid) {
 	scheduler_block(pid);
+}
+
+inline void givenAProcessBlockedByUser(Pid pid) {
+	processTable_find(pid)->blockedByUser = true;
 }
 
 inline void givenATerminatedProcess(Pid pid) {

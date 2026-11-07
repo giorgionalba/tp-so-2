@@ -105,6 +105,10 @@ int scheduler_terminate(Pid pid) {
 	return 0;
 }
 
+static bool isRunnable(const ProcessControlBlock *process) {
+	return process->state == READY && !process->blockedByUser;
+}
+
 Pid scheduler_getCurrentPid(void) {
 	return current == NULL ? INVALID_PID : current->pid;
 }
@@ -133,7 +137,7 @@ uint64_t schedule(uint64_t rsp) {
 	for (size_t offset = 1; offset <= MAX_PROCESSES; offset++) {
 		size_t candidate = (currentIndex + offset) % MAX_PROCESSES;
 		ProcessControlBlock *process = processTable_at(candidate);
-		if (process->state == READY) {
+		if (isRunnable(process)) {
 			currentIndex = candidate;
 			current = process;
 			break;

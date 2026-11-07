@@ -208,20 +208,22 @@ static int killTheForegroundWithInterruptsDisabled(void) {
 }
 
 static int blockWithInterruptsDisabled(Pid pid) {
-	if (findControllable(pid) == NULL)
+	ProcessControlBlock *process = findControllable(pid);
+	if (process == NULL)
 		return CONTROL_ERROR;
 
-	scheduler_block(pid);
+	process->blockedByUser = true;
 	if (pid == scheduler_getCurrentPid())
 		forceContextSwitch();
 	return CONTROL_SUCCESS;
 }
 
 static int unblockWithInterruptsDisabled(Pid pid) {
-	if (findControllable(pid) == NULL)
+	ProcessControlBlock *process = findControllable(pid);
+	if (process == NULL)
 		return CONTROL_ERROR;
 
-	scheduler_unblock(pid);
+	process->blockedByUser = false;
 	return CONTROL_SUCCESS;
 }
 
@@ -245,6 +247,7 @@ static ProcessInfo describeForListing(const ProcessControlBlock *process) {
 		.stackPointer = process->rsp,
 		.basePointer = basePointerOf(process),
 		.foreground = jobControl_isInTheForeground(process),
+		.blockedByUser = process->blockedByUser,
 	};
 	copyString(info.name, process->name, PROCESS_NAME_CAPACITY);
 	return info;

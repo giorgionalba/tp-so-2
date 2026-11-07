@@ -29,6 +29,7 @@ typedef struct {
 	int64_t exitCode;
 	Pid waitingFor;
 	bool foreground;
+	bool blockedByUser;
 	FileDescriptorTable fileDescriptors;
 } ProcessControlBlock;
 
