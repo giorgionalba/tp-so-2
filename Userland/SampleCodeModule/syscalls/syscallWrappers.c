@@ -58,6 +58,10 @@ int64_t getPid(void) {
     return (int64_t)int80(SYS_GETPID, 0, 0, 0);
 }
 
+static void processStart(ProcessMain main, uint64_t argc, char *argv[]) {
+    exitProcess(main(argc, argv));
+}
+
 int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *argv[], bool foreground) {
     ProcessRequest request = {
         .name = name,
@@ -72,7 +76,13 @@ int64_t createProcess(const char *name, ProcessMain main, uint64_t argc, char *a
 }
 
 int64_t createProcessFrom(const ProcessRequest *request) {
-    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)request, 0, 0);
+    ProcessRequest startedByUserland = *request;
+    startedByUserland.entry = processStart;
+    return (int64_t)int80(SYS_CREATE_PROCESS, (uint64_t)&startedByUserland, 0, 0);
+}
+
+void exitProcess(int64_t exitCode) {
+    int80(SYS_EXIT, (uint64_t)exitCode, 0, 0);
 }
 
 int64_t killProcess(int64_t pid) {
