@@ -32,6 +32,9 @@ static Output standardError;
 static Input standardInput;
 static size_t stdinChunkSize;
 static bool stdoutShouldFail;
+static size_t stdoutByteLimit;
+static int64_t currentPid;
+static uint64_t currentTicks;
 static ProcessInfo listedProcesses[MAX_PROCESSES];
 static size_t listedCount;
 static MemoryInfo memoryStatus;
@@ -66,6 +69,9 @@ void userlandFakeReset(void) {
 	memset(&standardInput, 0, sizeof(standardInput));
 	stdinChunkSize = 0;
 	stdoutShouldFail = false;
+	stdoutByteLimit = SIZE_MAX;
+	currentPid = 0;
+	currentTicks = 0;
 	listedCount = 0;
 	memoryStatus = (MemoryInfo) {0, 0, 0};
 	memoryStatusIsReadable = true;
@@ -109,6 +115,14 @@ void userlandFakeSetTheStdinChunkSize(size_t size) {
 
 void userlandFakeMakeStdoutFail(void) {
 	stdoutShouldFail = true;
+}
+
+void userlandFakeMakeStdoutFailOnceItHoldsBytes(size_t bytes) {
+	stdoutByteLimit = bytes;
+}
+
+void userlandFakeSetThePid(int64_t pid) {
+	currentPid = pid;
 }
 
 void userlandFakeMakeOpenPipeFail(void) {
@@ -223,11 +237,19 @@ int64_t readFromStdin(char *buffer, size_t length) {
 }
 
 uint64_t writeToStdout(const char *buffer, size_t length) {
-	if (stdoutShouldFail)
+	if (stdoutShouldFail || standardOutput.length >= stdoutByteLimit)
 		return (uint64_t) -1;
 
 	append(&standardOutput, buffer, length);
 	return length;
+}
+
+int64_t getPid(void) {
+	return currentPid;
+}
+
+uint64_t getTicks(void) {
+	return currentTicks++;
 }
 
 int64_t openPipe(const char *name, PipeMode mode) {

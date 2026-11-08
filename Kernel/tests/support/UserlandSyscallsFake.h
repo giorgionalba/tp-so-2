@@ -38,6 +38,10 @@ void userlandFakeSetTheStdinChunkSize(size_t size);
 
 void userlandFakeMakeStdoutFail(void);
 
+void userlandFakeMakeStdoutFailOnceItHoldsBytes(size_t bytes);
+
+void userlandFakeSetThePid(int64_t pid);
+
 void userlandFakeMakeOpenPipeFail(void);
 
 void userlandFakeSetThePipeContent(const char *text);
