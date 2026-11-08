@@ -15,6 +15,7 @@
 void testWaitTakesAnAvailableToken(CuTest *const cuTest);
 void testWaitBlocksUntilThereIsAPost(CuTest *const cuTest);
 void testPostWithoutWaitersLeavesATokenForTheNextWait(CuTest *const cuTest);
+void testPostToAWaiterLeavesNoTokenForTheNextWait(CuTest *const cuTest);
 void testTheTokenOfAKilledWokenProcessIsNotLost(CuTest *const cuTest);
 void testTheTokenOfAKilledWokenProcessGoesToTheNextWaiter(CuTest *const cuTest);
 void testKillingAProcessThatOnlyWaitsCreatesNoToken(CuTest *const cuTest);
@@ -25,6 +26,7 @@ static const Test SemaphoreTests[] = {
 	testWaitTakesAnAvailableToken,
 	testWaitBlocksUntilThereIsAPost,
 	testPostWithoutWaitersLeavesATokenForTheNextWait,
+	testPostToAWaiterLeavesNoTokenForTheNextWait,
 	testTheTokenOfAKilledWokenProcessIsNotLost,
 	testTheTokenOfAKilledWokenProcessGoesToTheNextWaiter,
 	testKillingAProcessThatOnlyWaitsCreatesNoToken};
@@ -117,6 +119,15 @@ void testPostWithoutWaitersLeavesATokenForTheNextWait(CuTest *const cuTest) {
 	whenTheSecondProcessWaits();
 
 	CuAssertTrue(cuTest, !secondProcessHadToBlock);
+}
+
+void testPostToAWaiterLeavesNoTokenForTheNextWait(CuTest *const cuTest) {
+	givenASemaphoreWith(cuTest, NO_TOKENS);
+	whenTheFirstProcessWaits(aPostArrives);
+
+	whenTheSecondProcessWaits();
+
+	CuAssertTrue(cuTest, secondProcessHadToBlock);
 }
 
 void testTheTokenOfAKilledWokenProcessIsNotLost(CuTest *const cuTest) {
