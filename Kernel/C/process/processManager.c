@@ -26,10 +26,6 @@ static UserMemoryADT userMemory;
 static SemaphoreRegistryADT semaphoreRegistry;
 static Pid nextPid;
 
-static void startProcess(ProcessMain main, uint64_t argc, char **argv) {
-	processManager_exitCurrent(main(argc, argv));
-}
-
 static void describe(ProcessControlBlock *process, const char *name, Pid parentPid) {
 	copyString(process->name, name, PROCESS_NAME_CAPACITY);
 	process->parentPid = parentPid;
@@ -71,10 +67,10 @@ static void releaseOrphanZombies(void) {
 	}
 }
 
-static uint64_t buildStartContext(ProcessControlBlock *process, ProcessMain main) {
+static uint64_t buildStartContext(ProcessControlBlock *process, const ProcessRequest *request) {
 	EntryCall call = {
-		.entryPoint = (uint64_t) startProcess,
-		.firstArgument = (uint64_t) main,
+		.entryPoint = (uint64_t) request->entry,
+		.firstArgument = (uint64_t) request->main,
 		.secondArgument = process->argc,
 		.thirdArgument = (uint64_t) process->argv,
 	};
@@ -92,7 +88,7 @@ static bool prepareToRun(ProcessControlBlock *process, const ProcessRequest *req
 		return false;
 	}
 
-	process->rsp = buildStartContext(process, request->main);
+	process->rsp = buildStartContext(process, request);
 	if (scheduler_admit(process->pid) != 0) {
 		processDescriptors_closeAll(process);
 		releaseProcess(process);
@@ -279,7 +275,7 @@ void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory
 }
 
 Pid processManager_create(const ProcessRequest *request) {
-	if (request == NULL || request->name == NULL || request->main == NULL)
+	if (request == NULL || request->name == NULL || request->entry == NULL || request->main == NULL)
 		return INVALID_PID;
 
 	InterruptState previousState = saveInterruptStateAndDisable();

@@ -493,6 +493,7 @@ inline void givenTheRunningProcessIs(Pid pid) {
 inline ProcessRequest givenARequest(bool foreground) {
 	return (ProcessRequest){
 		.name = PROCESS_NAME,
+		.entry = fakeProcessEntry,
 		.main = fakeMain,
 		.argc = TWO_ARGUMENTS,
 		.argv = arguments,

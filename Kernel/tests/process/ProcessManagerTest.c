@@ -65,10 +65,11 @@ void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest);
 void testFailedCreationDoesNotConsumeAPid(CuTest *const cuTest);
 void testCreatedProcessRunsOnTheNextTick(CuTest *const cuTest);
 void testCreatedProcessReceivesItsMainAndArguments(CuTest *const cuTest);
-void testCreatedProcessStartsThroughTheWrapper(CuTest *const cuTest);
+void testCreatedProcessStartsAtTheRequestedEntry(CuTest *const cuTest);
 void testCreatedProcessStackFollowsTheAbi(CuTest *const cuTest);
 void testCreationWithoutNameFails(CuTest *const cuTest);
 void testCreationWithoutMainFails(CuTest *const cuTest);
+void testCreationWithoutEntryFails(CuTest *const cuTest);
 void testCreationWithMissingArgvFails(CuTest *const cuTest);
 void testCreationWithoutMemoryFails(CuTest *const cuTest);
 void testCreationWhenTheTableIsFullFails(CuTest *const cuTest);
@@ -209,10 +210,11 @@ static const Test ProcessManagerTests[] = {
 	testFailedCreationDoesNotConsumeAPid,
 	testCreatedProcessRunsOnTheNextTick,
 	testCreatedProcessReceivesItsMainAndArguments,
-	testCreatedProcessStartsThroughTheWrapper,
+	testCreatedProcessStartsAtTheRequestedEntry,
 	testCreatedProcessStackFollowsTheAbi,
 	testCreationWithoutNameFails,
 	testCreationWithoutMainFails,
+	testCreationWithoutEntryFails,
 	testCreationWithMissingArgvFails,
 	testCreationWithoutMemoryFails,
 	testCreationWhenTheTableIsFullFails,
@@ -458,14 +460,13 @@ void testCreatedProcessReceivesItsMainAndArguments(CuTest *const cuTest) {
 	CuAssertPtrEquals(cuTest, NULL, receivedArguments[TWO_ARGUMENTS]);
 }
 
-void testCreatedProcessStartsThroughTheWrapper(CuTest *const cuTest) {
+void testCreatedProcessStartsAtTheRequestedEntry(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	whenAProcessIsCreated();
 
 	whenTheTimerInterrupts();
 
-	CuAssertTrue(cuTest, createdContext->rip != 0);
-	CuAssertTrue(cuTest, createdContext->rip != (uint64_t) fakeMain);
+	CuAssertTrue(cuTest, createdContext->rip == (uint64_t) fakeProcessEntry);
 }
 
 void testCreatedProcessStackFollowsTheAbi(CuTest *const cuTest) {
@@ -489,6 +490,23 @@ void testCreationWithoutMainFails(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 
 	createdPid = createTestProcess(PROCESS_NAME, NULL, TWO_ARGUMENTS, arguments, BACKGROUND, STDIN, STDOUT);
+
+	thenCreationFailedWithoutUsingMemory(cuTest);
+}
+
+void testCreationWithoutEntryFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	ProcessRequest request = {
+		.name = PROCESS_NAME,
+		.main = fakeMain,
+		.argc = TWO_ARGUMENTS,
+		.argv = arguments,
+		.foreground = BACKGROUND,
+		.stdinFd = STDIN,
+		.stdoutFd = STDOUT,
+	};
+
+	createdPid = processManager_create(&request);
 
 	thenCreationFailedWithoutUsingMemory(cuTest);
 }
