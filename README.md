@@ -83,14 +83,14 @@ La shell es el proceso `sh`. Todos los comandos son procesos de usuario: la shel
 
 ### Tests de la cátedra
 
-Se ejecutan como procesos de usuario, en foreground o en background (agregando `&`). `test_mm` y `test_proc` son ciclos infinitos: se cortan con `Ctrl + C` en foreground o con `kill <pid>` en background.
+Se ejecutan como procesos de usuario, en foreground o en background (agregando `&`). `test_mm` y `test_proc` son ciclos infinitos: se cortan con `Ctrl + C` en foreground o con `kill <pid>` en background. `kill` mata solo a ese proceso: los hijos de `test_proc`, `test_prio` y `test_sync` quedan huérfanos y siguen corriendo.
 
 | Test | Parámetros | Descripción |
 | --- | --- | --- |
 | `test_mm` | `<bytes máximos>` | Pide y libera bloques aleatorios y verifica que no se solapen. Solo imprime si hay errores. Si el parámetro supera la memoria libre, no arranca y avisa por qué. |
 | `test_proc` | `<procesos máximos>` | Crea, bloquea, desbloquea y mata procesos al azar. Solo imprime si hay errores. |
 | `test_prio` | `<valor máximo>` | Tres procesos cuentan hasta el valor, primero con igual prioridad y después con prioridades distintas. |
-| `test_sync` | `<incrementos> <usar semáforos: 1 o 0>` | Pares de procesos incrementan y decrementan una variable global. Con semáforos el resultado final es 0. |
+| `test_sync` | `<incrementos> <usar semáforos: 1 o 0>` | Pares de procesos incrementan y decrementan una variable global. Con semáforos el resultado final es 0. Crea siempre 2 pares: el test de la cátedra fija la cantidad y no recibe ese parámetro. |
 
 ### Caracteres especiales
 
@@ -112,7 +112,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
   - `test_mm 1000000`: no imprime nada mientras no haya errores. `Ctrl + C` lo corta y vuelve el prompt.
   - `test_mm 1000000 &` y después `mem` varias veces: la memoria usada varía mientras el test corre. `ps` lo muestra como `bg`, y `kill <pid>` lo termina.
   - `test_mm 900000000` (más que la memoria libre, según `mem`): no arranca, avisa cuánto se pidió y cuánto hay libre, y vuelve el prompt.
-  - `test_proc 10` y `test_proc 10 &`: igual que `test_mm`. Con `ps` se ven los `endless_loop` que crea y mata.
+  - `test_proc 10` y `test_proc 10 &`: igual que `test_mm`. Con `ps` se ven los `endless_loop` que crea y mata. Después de `kill <pid>` sobre `test_proc`, sus `endless_loop` siguen en `ps`.
   - `test_prio 100000000`: en la segunda y la tercera tanda termina primero el proceso de prioridad 2.
   - `test_sync 10000 1 &`: la shell sigue disponible y al rato imprime `Final value: 0`.
 - **Pipes y EOF**
@@ -197,6 +197,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 - Prioridades de 0 a 2. A mayor número, más CPU (es al revés que el `nice` de Unix).
 - No hay protección de memoria entre procesos: todos comparten el mismo espacio de direcciones.
 - Si un proceso muere en medio de una sección crítica, es decir entre su `wait` y su `post`, el semáforo no recupera ese `post`.
+- `kill` mata solo al proceso indicado. Sus hijos quedan huérfanos y siguen corriendo (por ejemplo, los `endless_loop` de `test_proc`); se ven con `ps` y se matan con `kill`.
 
 ---
 
@@ -204,7 +205,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 
 - **EOI del PIC:** si una interrupción terminaba en un cambio de contexto, el EOI no llegaba a enviarse y el PIC dejaba de mandar interrupciones. Se envía el EOI antes de despachar la interrupción.
 - **Alineación en el buddy system:** las asignaciones no quedaban alineadas a 16 bytes. Se alinearon.
-- **Lectores de stdin:** con varios procesos esperando el teclado no se despertaba a todos. Ahora se encolan y se despiertan todos, en orden.
+- **Lectores de stdin:** con varios procesos esperando el teclado, algunos quedaban sin despertar. Ahora los lectores esperan en una cola y cada tecla despierta al primero que sigue esperando.
 - **Foreground:** la shell no recuperaba el foreground cuando terminaba su hijo directo.
 - **`Ctrl + C`:** dejaba teclas pendientes en el buffer, que leía el siguiente proceso. Ahora se descartan.
 - **Token perdido:** si moría un proceso al que un `post` ya había despertado con el token, el token se perdía y el resto quedaba bloqueado. Ahora se devuelve al semáforo.
@@ -219,6 +220,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 - Los tests `test_mm`, `test_proc`, `test_prio` y `test_sync` y sus utilidades los provee la cátedra. Se modificaron `test_prio` y `test_mm`:
   - `test_prio`: se completaron las constantes marcadas `TODO` con las prioridades del scheduler (0, 1 y 2), y se agregó `return 0;` al final — la función devuelve `uint64_t` y no tenía `return`, así que `-Wall` daba el warning `control reaches end of non-void function`.
   - `test_mm`: se agregó, antes del loop infinito, una validación del parámetro contra la memoria libre (`getMemoryStatus`). Si se pide más de la disponible, avisa por qué y termina, en vez de reintentar mallocs fallidos en silencio para siempre. La cátedra lo marcó en la clase de consulta. El resto del archivo no cambió.
+- `test_sync` se dejó como lo provee la cátedra: toma 2 parámetros (incrementos y si usa semáforos) y siempre crea 2 pares de procesos, aunque la consigna menciona 3 parámetros. La cátedra confirmó por mail que se puede dejar así, siempre que `help` indique bien los parámetros.
 - Las funciones de `tests/syscall.c` que la cátedra dejó como stubs se reemplazaron por llamadas a nuestras syscalls.
 - Usamos Claude Code (Anthropic) como asistente para revisar código, proponer refactors y escribir tests y documentación. Todo cambio se revisó antes de incorporarlo.
 
