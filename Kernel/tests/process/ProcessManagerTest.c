@@ -59,6 +59,7 @@
 #define FOREGROUND true
 #define BACKGROUND false
 #define USER_BLOCK_SIZE 100
+#define RED 0xFF0000
 
 void testFirstCreatedProcessGetsPidOne(CuTest *const cuTest);
 void testCreatedProcessesGetConsecutivePids(CuTest *const cuTest);
@@ -129,6 +130,10 @@ void testListWithoutCapacityListsNothing(CuTest *const cuTest);
 void testListLeavesOutReleasedProcesses(CuTest *const cuTest);
 void testListKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 void testListMarksAForegroundChild(CuTest *const cuTest);
+void testANewProcessUsesTheDefaultColor(CuTest *const cuTest);
+void testSettingTheColorChangesOnlyThatProcess(CuTest *const cuTest);
+void testAChildDoesNotInheritTheColorOfItsCreator(CuTest *const cuTest);
+void testSettingTheColorOfAZombieFails(CuTest *const cuTest);
 void testForegroundChildOfTheShellIsInTheForeground(CuTest *const cuTest);
 void testTheShellStaysInTheForegroundWhileItsChildRuns(CuTest *const cuTest);
 void testBackgroundChildLeavesTheShellInTheForeground(CuTest *const cuTest);
@@ -279,6 +284,10 @@ static const Test ProcessManagerTests[] = {
 	testListLeavesOutReleasedProcesses,
 	testListKeepsTheInterruptStateAsItWas,
 	testListMarksAForegroundChild,
+	testANewProcessUsesTheDefaultColor,
+	testSettingTheColorChangesOnlyThatProcess,
+	testAChildDoesNotInheritTheColorOfItsCreator,
+	testSettingTheColorOfAZombieFails,
 	testForegroundChildOfTheShellIsInTheForeground,
 	testTheShellStaysInTheForegroundWhileItsChildRuns,
 	testBackgroundChildLeavesTheShellInTheForeground,
@@ -1137,6 +1146,44 @@ void testListMarksAForegroundChild(CuTest *const cuTest) {
 	processManager_list(listing, LISTING_CAPACITY);
 
 	CuAssertTrue(cuTest, listing[1].foreground);
+}
+
+void testANewProcessUsesTheDefaultColor(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	whenAProcessIsCreated();
+
+	CuAssertTrue(cuTest, processManager_fontColorOf(createdPid) == DEFAULT_FONT_COLOR);
+}
+
+void testSettingTheColorChangesOnlyThatProcess(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+
+	int result = processManager_setFontColor(createdPid, RED);
+
+	CuAssertIntEquals(cuTest, 0, result);
+	CuAssertTrue(cuTest, processManager_fontColorOf(createdPid) == RED);
+	CuAssertTrue(cuTest, processManager_fontColorOf(SHELL_PID) == DEFAULT_FONT_COLOR);
+}
+
+void testAChildDoesNotInheritTheColorOfItsCreator(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	processManager_setFontColor(SHELL_PID, RED);
+
+	whenAProcessIsCreated();
+
+	CuAssertTrue(cuTest, processManager_fontColorOf(createdPid) == DEFAULT_FONT_COLOR);
+}
+
+void testSettingTheColorOfAZombieFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	processManager_kill(createdPid);
+
+	int result = processManager_setFontColor(createdPid, RED);
+
+	CuAssertTrue(cuTest, result != 0);
 }
 
 void testForegroundChildOfTheShellIsInTheForeground(CuTest *const cuTest) {

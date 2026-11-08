@@ -215,21 +215,25 @@ void vdDelete(void) {
     vdClearCharCell(vdCellX(cursor.column), vdCellY(cursor.row));
 }
 
-int vdPutChar(unsigned char c) {
+int vdPutCharInColor(unsigned char c, uint32_t color) {
     if (c == '\n') { vdNewLine(); return 1; }
     if (c == '\r') { textCursor_returnToLineStart(vdCursor()); return 1; }
     if (c == '\b') { vdDelete(); return -1; }
     if (c == '\t') {
-        for (int i = 0; i < TAB_WIDTH; i++) vdPutChar(' ');
+        for (int i = 0; i < TAB_WIDTH; i++) vdPutCharInColor(' ', color);
         return TAB_WIDTH;
     }
     if (c < FIRST_PRINTABLE_CHARACTER) return 0;
 
     vdApplyLineBreak(textCursor_makeRoomForGlyph(vdCursor()));
 
-    vdDrawGlyphAt(vdGetGlyph(c), fontColor, vdCellX(cursor.column), vdCellY(cursor.row));
+    vdDrawGlyphAt(vdGetGlyph(c), color, vdCellX(cursor.column), vdCellY(cursor.row));
     textCursor_advance(vdCursor());
     return 1;
+}
+
+int vdPutChar(unsigned char c) {
+    return vdPutCharInColor(c, fontColor);
 }
 
 int vdPrint(const char *str) {

@@ -41,4 +41,6 @@ typedef enum {
 	PIPE_MODE_WRITE
 } PipeMode;
 
+#define DEFAULT_FONT_COLOR 0xFFFFFF
+
 #endif

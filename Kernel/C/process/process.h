@@ -30,6 +30,7 @@ typedef struct {
 	Pid waitingFor;
 	bool foreground;
 	bool blockedByUser;
+	uint32_t fontColor;
 	FileDescriptorTable fileDescriptors;
 } ProcessControlBlock;
 

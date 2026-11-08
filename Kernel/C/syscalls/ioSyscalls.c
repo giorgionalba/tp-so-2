@@ -7,6 +7,7 @@
 #include "syscalls/syscallDispatcher.h"
 
 #define END_OF_FILE 0
+#define SYSCALL_SUCCESS 0
 
 static uint64_t sysRead(const SyscallArgs *args);
 static uint64_t sysWrite(const SyscallArgs *args);
@@ -28,8 +29,9 @@ static IoTarget currentProcessTargetOf(uint64_t fd) {
 }
 
 static uint64_t writeToScreen(const char *buffer, uint64_t count) {
+	uint32_t color = processManager_fontColorOf(scheduler_getCurrentPid());
 	for (uint64_t i = 0; i < count; i++)
-		vdPutChar(buffer[i]);
+		vdPutCharInColor(buffer[i], color);
 
 	return count;
 }
@@ -85,6 +87,5 @@ static uint64_t sysClear(const SyscallArgs *args) {
 }
 
 static uint64_t sysSetFontColor(const SyscallArgs *args) {
-	vdChangeFontColor((uint32_t) args->first);
-	return 0;
+	return processManager_setFontColor(scheduler_getCurrentPid(), (uint32_t) args->first) == 0 ? SYSCALL_SUCCESS : SYSCALL_ERROR;
 }
