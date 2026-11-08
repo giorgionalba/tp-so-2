@@ -13,7 +13,7 @@
 #include "processAbi.h"
 #include "processInfo.h"
 
-void processManager_init(MemoryManagerADT memoryManager, UserMemoryADT userMemory, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry);
+void processManager_init(MemoryManagerADT memoryManager, UserMemoryADT userMemory, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry, uint64_t shellStackBase);
 
 Pid processManager_create(const ProcessRequest *request);
 

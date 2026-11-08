@@ -263,7 +263,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
 	keyboardFakeReset(NO_TYPED_INPUT);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), createPipeRegistryOverFreshMemory(cuTest), createSemaphoreRegistryOverFreshMemory(cuTest));
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), createPipeRegistryOverFreshMemory(cuTest), createSemaphoreRegistryOverFreshMemory(cuTest), TEST_SHELL_STACK_BASE);
 	scheduler_init(fakeIdle, SHELL_PID);
 }
 

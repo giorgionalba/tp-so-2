@@ -124,6 +124,7 @@ void testABlockedProcessWhoseResourceArrivedRunsOnceUnblocked(CuTest *const cuTe
 void testListMarksAProcessBlockedByTheUser(CuTest *const cuTest);
 void testListReportsTheShellAndTheCreatedProcesses(CuTest *const cuTest);
 void testListDescribesACreatedProcess(CuTest *const cuTest);
+void testListReportsTheBaseOfTheShellStack(CuTest *const cuTest);
 void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest);
 void testListDoesNotExceedTheCapacity(CuTest *const cuTest);
 void testListWithoutCapacityListsNothing(CuTest *const cuTest);
@@ -274,6 +275,7 @@ static const Test ProcessManagerTests[] = {
 	testListMarksAProcessBlockedByTheUser,
 	testListReportsTheShellAndTheCreatedProcesses,
 	testListDescribesACreatedProcess,
+	testListReportsTheBaseOfTheShellStack,
 	testListMarksOnlyTheShellAsForeground,
 	testListDoesNotExceedTheCapacity,
 	testListWithoutCapacityListsNothing,
@@ -1084,6 +1086,15 @@ void testListDescribesACreatedProcess(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, listing[1].stackPointer < listing[1].basePointer);
 }
 
+void testListReportsTheBaseOfTheShellStack(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	processManager_list(listing, LISTING_CAPACITY);
+
+	CuAssertTrue(cuTest, listing[0].pid == SHELL_PID);
+	CuAssertTrue(cuTest, listing[0].basePointer == TEST_SHELL_STACK_BASE);
+}
+
 void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
 	whenAProcessIsCreated();
@@ -1516,7 +1527,7 @@ inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySiz
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
 	userMemoryManager = createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE);
 	userMemory = createUserMemory(userMemoryManager, NO_RESERVED_MEMORY);
-	processManager_init(memoryManager, userMemory, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
+	processManager_init(memoryManager, userMemory, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest), TEST_SHELL_STACK_BASE);
 	scheduler_init(fakeIdle, SHELL_PID);
 	createdPid = INVALID_PID;
 	createdContext = NULL;
