@@ -241,7 +241,7 @@ void testEndOfTransmissionIsConsumed(CuTest *const cuTest) {
 
 void testReadFailsWhenTheReaderCannotWaitForAKey(CuTest *const cuTest) {
 	givenAStartedSystemWithInput(cuTest, NO_TYPED_INPUT);
-	keyboardFakeExhaustTheMemoryForWaitingReaders();
+	keyboardFakeLeaveTheReaderWithoutAWaitNode();
 
 	whenTheRunningProcessReads(STDIN);
 

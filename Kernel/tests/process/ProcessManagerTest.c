@@ -18,6 +18,7 @@
 #include "support/ProcessTestSupport.h"
 #include "support/PipeRegistryTestSupport.h"
 #include "support/SemaphoreRegistryTestSupport.h"
+#include "sync/waitList.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define MEMORY_SMALLER_THAN_A_STACK 0x1000
@@ -162,6 +163,7 @@ void testPipeOfADescriptorWithoutPipeIsNull(CuTest *const cuTest);
 void testPipeOfAnUnknownProcessIsNull(CuTest *const cuTest);
 void testExitingClosesThePipeEndsOfTheProcess(CuTest *const cuTest);
 void testKillingAProcessClosesItsPipeEnds(CuTest *const cuTest);
+void testKillingAWaitingProcessTakesItOutOfItsWaitList(CuTest *const cuTest);
 void testATerminatedProcessKeepsNoPipe(CuTest *const cuTest);
 void testTheReaderGetsEndOfFileAfterTheOnlyWriterExits(CuTest *const cuTest);
 void testKillingTheOnlyWriterWakesTheBlockedReader(CuTest *const cuTest);
@@ -312,6 +314,7 @@ static const Test ProcessManagerTests[] = {
 	testPipeOfAnUnknownProcessIsNull,
 	testExitingClosesThePipeEndsOfTheProcess,
 	testKillingAProcessClosesItsPipeEnds,
+	testKillingAWaitingProcessTakesItOutOfItsWaitList,
 	testATerminatedProcessKeepsNoPipe,
 	testTheReaderGetsEndOfFileAfterTheOnlyWriterExits,
 	testKillingTheOnlyWriterWakesTheBlockedReader,
@@ -1442,6 +1445,18 @@ void testKillingAProcessClosesItsPipeEnds(CuTest *const cuTest) {
 	processManager_kill(createdPid);
 
 	CuAssertTrue(cuTest, wasReleased(pipe));
+}
+
+void testKillingAWaitingProcessTakesItOutOfItsWaitList(CuTest *const cuTest) {
+	WaitList waiting;
+	givenAStartedSystem(cuTest);
+	whenAProcessIsCreated();
+	waitList_init(&waiting);
+	waitList_append(&waiting, processTable_waitNodeOf(createdPid));
+
+	processManager_kill(createdPid);
+
+	CuAssertTrue(cuTest, waitList_isEmpty(&waiting));
 }
 
 void testATerminatedProcessKeepsNoPipe(CuTest *const cuTest) {

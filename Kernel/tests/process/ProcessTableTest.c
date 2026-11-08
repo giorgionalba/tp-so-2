@@ -25,6 +25,9 @@ void testFindAliveReturnsABlockedProcess(CuTest *const cuTest);
 void testFindAliveIgnoresANewProcess(CuTest *const cuTest);
 void testFindAliveIgnoresAZombie(CuTest *const cuTest);
 void testFindAliveOfAnUnknownPidReturnsNothing(CuTest *const cuTest);
+void testWaitNodeOfGivesTheNodeOfTheProcess(CuTest *const cuTest);
+void testWaitNodeOfAnUnknownPidIsNothing(CuTest *const cuTest);
+void testAReservedProcessIsNotWaiting(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -42,7 +45,10 @@ static const Test ProcessTableTests[] = {
 	testFindAliveReturnsABlockedProcess,
 	testFindAliveIgnoresANewProcess,
 	testFindAliveIgnoresAZombie,
-	testFindAliveOfAnUnknownPidReturnsNothing};
+	testFindAliveOfAnUnknownPidReturnsNothing,
+	testWaitNodeOfGivesTheNodeOfTheProcess,
+	testWaitNodeOfAnUnknownPidIsNothing,
+	testAReservedProcessIsNotWaiting};
 static const size_t TestQuantity = sizeof(ProcessTableTests) / sizeof(ProcessTableTests[0]);
 
 static ProcessControlBlock *reserved;
@@ -171,6 +177,26 @@ void testFindAliveOfAnUnknownPidReturnsNothing(CuTest *const cuTest) {
 	givenAProcessIn(READY);
 
 	CuAssertPtrEquals(cuTest, NULL, processTable_findAlive(UNKNOWN_PID));
+}
+
+void testWaitNodeOfGivesTheNodeOfTheProcess(CuTest *const cuTest) {
+	givenAProcessIn(READY);
+
+	CuAssertPtrEquals(cuTest, &reserved->waitNode, processTable_waitNodeOf(FIRST_PID));
+}
+
+void testWaitNodeOfAnUnknownPidIsNothing(CuTest *const cuTest) {
+	givenAProcessIn(READY);
+
+	CuAssertPtrEquals(cuTest, NULL, processTable_waitNodeOf(UNKNOWN_PID));
+}
+
+void testAReservedProcessIsNotWaiting(CuTest *const cuTest) {
+	givenAnEmptyTable();
+
+	whenAPidIsReserved(FIRST_PID);
+
+	CuAssertPtrEquals(cuTest, NULL, reserved->waitNode.list);
 }
 
 inline void givenAnEmptyTable(void) {

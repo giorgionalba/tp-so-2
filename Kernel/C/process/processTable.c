@@ -30,6 +30,11 @@ ProcessControlBlock *processTable_findAlive(Pid pid) {
 	return process != NULL && process_isAlive(process) ? process : NULL;
 }
 
+WaitNode *processTable_waitNodeOf(Pid pid) {
+	ProcessControlBlock *process = processTable_find(pid);
+	return process == NULL ? NULL : &process->waitNode;
+}
+
 ProcessControlBlock *processTable_at(size_t index) {
 	return index < MAX_PROCESSES ? &table[index] : NULL;
 }

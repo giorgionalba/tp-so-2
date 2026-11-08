@@ -155,6 +155,7 @@ static void finish(ProcessControlBlock *process, int64_t exitCode) {
 	process->exitCode = exitCode;
 	processDescriptors_closeAll(process);
 	semaphoreRegistry_releaseAll(semaphoreRegistry, process->pid);
+	waitList_detach(&process->waitNode);
 	userMemory_releaseAll(userMemory, process->pid);
 	jobControl_leave(process);
 	orphanChildrenOf(process->pid);

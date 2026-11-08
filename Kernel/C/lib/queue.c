@@ -84,20 +84,6 @@ void *dequeue(QueueADT queue) {
 	return element;
 }
 
-bool moveFirstToQueue(QueueADT source, QueueADT destination, void **element) {
-	if (isQueueEmpty(source))
-		return false;
-
-	Node *node = source->first;
-	source->first = node->next;
-	if (source->last == node)
-		source->last = NULL;
-
-	*element = node->element;
-	append(destination, node);
-	return true;
-}
-
 bool removeFromQueue(QueueADT queue, void *element) {
 	Node *previous = NULL;
 

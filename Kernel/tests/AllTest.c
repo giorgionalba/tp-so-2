@@ -24,6 +24,7 @@
 #include "support/CuTest.h"
 #include "sync/SemaphoreTest.h"
 #include "sync/SpinlockTest.h"
+#include "sync/WaitListTest.h"
 #include "sync/WaitQueueTest.h"
 #include "syscalls/IoSyscallsTest.h"
 #include "syscalls/MemorySyscallsTest.h"
@@ -65,6 +66,7 @@ static void addAllSuites(CuSuite *suite) {
 	CuSuiteAddSuite(suite, getIoSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getPipeSyscallsTestSuite());
 	CuSuiteAddSuite(suite, getSpinlockTestSuite());
+	CuSuiteAddSuite(suite, getWaitListTestSuite());
 	CuSuiteAddSuite(suite, getWaitQueueTestSuite());
 	CuSuiteAddSuite(suite, getSemaphoreTestSuite());
 	CuSuiteAddSuite(suite, getPipeTestSuite());

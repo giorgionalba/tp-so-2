@@ -19,6 +19,7 @@ void testPostToAWaiterLeavesNoTokenForTheNextWait(CuTest *const cuTest);
 void testTheTokenOfAKilledWokenProcessIsNotLost(CuTest *const cuTest);
 void testTheTokenOfAKilledWokenProcessGoesToTheNextWaiter(CuTest *const cuTest);
 void testKillingAProcessThatOnlyWaitsCreatesNoToken(CuTest *const cuTest);
+void testWaitStillBlocksUntilAPostWhenThereIsNoMemory(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -29,10 +30,12 @@ static const Test SemaphoreTests[] = {
 	testPostToAWaiterLeavesNoTokenForTheNextWait,
 	testTheTokenOfAKilledWokenProcessIsNotLost,
 	testTheTokenOfAKilledWokenProcessGoesToTheNextWaiter,
-	testKillingAProcessThatOnlyWaitsCreatesNoToken};
+	testKillingAProcessThatOnlyWaitsCreatesNoToken,
+	testWaitStillBlocksUntilAPostWhenThereIsNoMemory};
 static const size_t TestQuantity = sizeof(SemaphoreTests) / sizeof(SemaphoreTests[0]);
 
 static SemaphoreADT semaphore;
+static MemoryManagerADT memoryManager;
 static bool secondProcessHadToBlock;
 
 static void aPostArrives(void) {
@@ -69,8 +72,13 @@ static void givenASemaphoreWith(CuTest *const cuTest, uint64_t initialValue) {
 	cpuFakeReset(true);
 	blockerFakeReset(FIRST_PROCESS);
 	secondProcessHadToBlock = false;
-	MemoryManagerADT memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
+	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
 	semaphore = createSemaphore(memoryManager, blockerFake(), initialValue);
+}
+
+static void givenThereIsNoMemory(void) {
+	while (allocMemory(memoryManager, 1) != NULL)
+		;
 }
 
 static void whenTheFirstProcessWaits(BlockAction actionWhileBlocked) {
@@ -155,4 +163,14 @@ void testKillingAProcessThatOnlyWaitsCreatesNoToken(CuTest *const cuTest) {
 	whenTheSecondProcessWaits();
 
 	CuAssertTrue(cuTest, secondProcessHadToBlock);
+}
+
+void testWaitStillBlocksUntilAPostWhenThereIsNoMemory(CuTest *const cuTest) {
+	givenASemaphoreWith(cuTest, NO_TOKENS);
+	givenThereIsNoMemory();
+
+	whenTheFirstProcessWaits(aPostArrives);
+
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
+	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
 }

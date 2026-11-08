@@ -5,7 +5,7 @@
 
 void keyboardFakeReset(const char *typedInput);
 
-void keyboardFakeExhaustTheMemoryForWaitingReaders(void);
+void keyboardFakeLeaveTheReaderWithoutAWaitNode(void);
 
 char keyboardFakeNextCharacter(void);
 

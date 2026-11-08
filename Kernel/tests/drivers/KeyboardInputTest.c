@@ -40,6 +40,7 @@ void testAReaderWokenWithoutAKeyWaitsOnlyOnce(CuTest *const cuTest);
 void testReadingFailsWhenTheReaderCannotWait(CuTest *const cuTest);
 void testAReaderThatCannotWaitIsNotBlocked(CuTest *const cuTest);
 void testInterruptsAreEnabledAgainAfterAFailedRead(CuTest *const cuTest);
+void testAKeyboardReaderStillWaitsWhenThereIsNoMemory(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 typedef void (*BlockAction)(void);
@@ -66,7 +67,8 @@ static const Test KeyboardInputTests[] = {
 	testAReaderWokenWithoutAKeyWaitsOnlyOnce,
 	testReadingFailsWhenTheReaderCannotWait,
 	testAReaderThatCannotWaitIsNotBlocked,
-	testInterruptsAreEnabledAgainAfterAFailedRead};
+	testInterruptsAreEnabledAgainAfterAFailedRead,
+	testAKeyboardReaderStillWaitsWhenThereIsNoMemory};
 static const size_t TestQuantity = sizeof(KeyboardInputTests) / sizeof(KeyboardInputTests[0]);
 
 static int blockCalls;
@@ -82,6 +84,9 @@ static char readCharacter;
 static char keyToDeliver;
 static BlockAction actionOnBlock;
 static MemoryManagerADT waitingReadersMemory;
+static int64_t readerWithoutAWaitNode;
+static WaitNode readerWaitNode;
+static WaitNode secondReaderWaitNode;
 
 static int64_t fakeCurrentReader(void) {
 	return currentReader;
@@ -105,11 +110,18 @@ static bool fakeIsBlocked(int64_t reader) {
 	return reader != readerThatIsNotBlocked;
 }
 
+static WaitNode *fakeWaitNodeOf(int64_t reader) {
+	if (reader == readerWithoutAWaitNode)
+		return NULL;
+	return reader == SECOND_READER ? &secondReaderWaitNode : &readerWaitNode;
+}
+
 static const Blocker fakeBlocker = {
 	.currentProcess = fakeCurrentReader,
 	.blockCurrentProcess = fakeBlockCurrentReader,
 	.wakeProcess = fakeWakeReader,
-	.isBlocked = fakeIsBlocked};
+	.isBlocked = fakeIsBlocked,
+	.waitNodeOf = fakeWaitNodeOf};
 
 static char nextCharacter(void) {
 	char character = 0;
@@ -178,7 +190,8 @@ static char keyNumber(int index) {
 }
 
 static inline void givenAKeyboard(CuTest *const cuTest);
-static inline void givenThereIsNoMemoryToWait(void);
+static inline void givenTheReaderCannotWait(void);
+static inline void givenThereIsNoMemory(void);
 static inline void givenTwoReadersWaitAndTwoKeysArrive(void);
 static inline void givenTwoReadersWaitAndTheKeysArriveOneByOne(void);
 static inline void givenTheFirstOfTwoWaitingReadersStopsBeingBlocked(void);
@@ -396,7 +409,7 @@ void testAReaderWokenWithoutAKeyWaitsOnlyOnce(CuTest *const cuTest) {
 
 void testReadingFailsWhenTheReaderCannotWait(CuTest *const cuTest) {
 	givenAKeyboard(cuTest);
-	givenThereIsNoMemoryToWait();
+	givenTheReaderCannotWait();
 
 	whenTheReaderReads();
 
@@ -405,7 +418,7 @@ void testReadingFailsWhenTheReaderCannotWait(CuTest *const cuTest) {
 
 void testAReaderThatCannotWaitIsNotBlocked(CuTest *const cuTest) {
 	givenAKeyboard(cuTest);
-	givenThereIsNoMemoryToWait();
+	givenTheReaderCannotWait();
 
 	whenTheReaderReads();
 
@@ -414,11 +427,23 @@ void testAReaderThatCannotWaitIsNotBlocked(CuTest *const cuTest) {
 
 void testInterruptsAreEnabledAgainAfterAFailedRead(CuTest *const cuTest) {
 	givenAKeyboard(cuTest);
-	givenThereIsNoMemoryToWait();
+	givenTheReaderCannotWait();
 
 	whenTheReaderReads();
 
 	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
+}
+
+void testAKeyboardReaderStillWaitsWhenThereIsNoMemory(CuTest *const cuTest) {
+	givenAKeyboard(cuTest);
+	givenThereIsNoMemory();
+	givenAKeyArrivesWhileTheReaderIsBlocked('k');
+
+	whenTheReaderReads();
+
+	CuAssertTrue(cuTest, readSucceeded);
+	CuAssertIntEquals(cuTest, 1, blockCalls);
+	CuAssertTrue(cuTest, readCharacter == 'k');
 }
 
 inline void givenAKeyboard(CuTest *const cuTest) {
@@ -431,6 +456,9 @@ inline void givenAKeyboard(CuTest *const cuTest) {
 		wokenReaders[i] = NO_READER;
 	currentReader = READER;
 	readerThatIsNotBlocked = NO_READER;
+	readerWithoutAWaitNode = NO_READER;
+	readerWaitNode = (WaitNode) {0};
+	secondReaderWaitNode = (WaitNode) {0};
 	interruptsEnabledWhileBlocked = true;
 	readSucceeded = false;
 	readCharacter = 0;
@@ -439,7 +467,11 @@ inline void givenAKeyboard(CuTest *const cuTest) {
 	keyboardInput_init(createWaitQueue(waitingReadersMemory, fakeBlocker));
 }
 
-inline void givenThereIsNoMemoryToWait(void) {
+inline void givenTheReaderCannotWait(void) {
+	readerWithoutAWaitNode = READER;
+}
+
+inline void givenThereIsNoMemory(void) {
 	while (allocMemory(waitingReadersMemory, SMALLEST_ALLOCATION) != NULL)
 		;
 }

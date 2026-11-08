@@ -6,6 +6,7 @@
 
 #include "process/fileDescriptorTable.h"
 #include "processInfo.h"
+#include "sync/waitList.h"
 
 typedef int64_t Pid;
 
@@ -31,6 +32,7 @@ typedef struct {
 	bool foreground;
 	bool blockedByUser;
 	FileDescriptorTable fileDescriptors;
+	WaitNode waitNode;
 } ProcessControlBlock;
 
 static inline bool process_isAlive(const ProcessControlBlock *process) {

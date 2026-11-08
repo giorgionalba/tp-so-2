@@ -1,13 +1,12 @@
 #include <stddef.h>
 
-#include "lib/queue.h"
-#include "sync/processElement.h"
+#include "sync/waitList.h"
 #include "sync/waitQueue.h"
 
 struct WaitQueueCDT {
 	MemoryManagerADT memoryManager;
-	QueueADT waiting;
-	QueueADT woken;
+	WaitList waiting;
+	WaitList woken;
 	Blocker blocker;
 };
 
@@ -16,89 +15,100 @@ WaitQueueADT createWaitQueue(MemoryManagerADT memoryManager, Blocker blocker) {
 	if (waitQueue == NULL)
 		return NULL;
 
-	waitQueue->waiting = createQueue(memoryManager);
-	waitQueue->woken = createQueue(memoryManager);
-	if (waitQueue->waiting == NULL || waitQueue->woken == NULL) {
-		destroyQueue(waitQueue->waiting);
-		destroyQueue(waitQueue->woken);
-		freeMemory(memoryManager, waitQueue);
-		return NULL;
-	}
-
+	waitList_init(&waitQueue->waiting);
+	waitList_init(&waitQueue->woken);
 	waitQueue->memoryManager = memoryManager;
 	waitQueue->blocker = blocker;
 	return waitQueue;
+}
+
+static void detachAll(WaitList *list) {
+	while (waitList_takeFirst(list) != NULL)
+		;
 }
 
 void destroyWaitQueue(WaitQueueADT waitQueue) {
 	if (waitQueue == NULL)
 		return;
 
-	destroyQueue(waitQueue->waiting);
-	destroyQueue(waitQueue->woken);
+	detachAll(&waitQueue->waiting);
+	detachAll(&waitQueue->woken);
 	freeMemory(waitQueue->memoryManager, waitQueue);
 }
 
-static void *currentProcessElement(WaitQueueADT waitQueue) {
-	return processAsQueueElement(waitQueue->blocker.currentProcess());
+static WaitNode *enqueueTheCurrentProcess(WaitQueueADT waitQueue) {
+	int64_t process = waitQueue->blocker.currentProcess();
+	WaitNode *node = waitQueue->blocker.waitNodeOf(process);
+	if (node == NULL)
+		return NULL;
+
+	node->process = process;
+	waitList_append(&waitQueue->waiting, node);
+	return node;
 }
 
-static bool wakeIfBlocked(WaitQueueADT waitQueue, void *element) {
-	int64_t process = queueElementAsProcess(element);
-	if (!waitQueue->blocker.isBlocked(process))
+static bool wakeIfBlocked(WaitQueueADT waitQueue, const WaitNode *node) {
+	if (!waitQueue->blocker.isBlocked(node->process))
 		return false;
 
-	waitQueue->blocker.wakeProcess(process);
+	waitQueue->blocker.wakeProcess(node->process);
 	return true;
 }
 
 bool waitQueue_blockCurrent(WaitQueueADT waitQueue) {
-	void *process = currentProcessElement(waitQueue);
-	if (!enqueue(waitQueue->waiting, process))
+	WaitNode *node = enqueueTheCurrentProcess(waitQueue);
+	if (node == NULL)
 		return false;
 
 	waitQueue->blocker.blockCurrentProcess();
-	removeFromQueue(waitQueue->waiting, process);
+	waitList_detach(node);
 	return true;
 }
 
 bool waitQueue_blockUntilWoken(WaitQueueADT waitQueue) {
-	void *process = currentProcessElement(waitQueue);
-	if (!enqueue(waitQueue->waiting, process))
+	WaitNode *node = enqueueTheCurrentProcess(waitQueue);
+	if (node == NULL)
 		return false;
 
-	while (isInQueue(waitQueue->waiting, process))
+	while (waitList_holds(&waitQueue->waiting, node))
 		waitQueue->blocker.blockCurrentProcess();
 
-	removeFromQueue(waitQueue->woken, process);
+	waitList_detach(node);
 	return true;
 }
 
 bool waitQueue_wakeOne(WaitQueueADT waitQueue) {
-	void *process;
-	if (!moveFirstToQueue(waitQueue->waiting, waitQueue->woken, &process))
+	WaitNode *node = waitList_takeFirst(&waitQueue->waiting);
+	if (node == NULL)
 		return false;
 
-	wakeIfBlocked(waitQueue, process);
+	waitList_append(&waitQueue->woken, node);
+	wakeIfBlocked(waitQueue, node);
 	return true;
 }
 
 bool waitQueue_wakeFirstBlocked(WaitQueueADT waitQueue) {
-	while (!isQueueEmpty(waitQueue->waiting)) {
-		if (wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting)))
+	WaitNode *node;
+	while ((node = waitList_takeFirst(&waitQueue->waiting)) != NULL) {
+		if (wakeIfBlocked(waitQueue, node))
 			return true;
 	}
 	return false;
 }
 
 void waitQueue_wakeAll(WaitQueueADT waitQueue) {
-	while (!isQueueEmpty(waitQueue->waiting))
-		wakeIfBlocked(waitQueue, dequeue(waitQueue->waiting));
+	WaitNode *node;
+	while ((node = waitList_takeFirst(&waitQueue->waiting)) != NULL)
+		wakeIfBlocked(waitQueue, node);
 }
 
 bool waitQueue_forget(WaitQueueADT waitQueue, int64_t process) {
-	void *element = processAsQueueElement(process);
+	WaitNode *node = waitQueue->blocker.waitNodeOf(process);
+	if (node == NULL)
+		return false;
 
-	removeFromQueue(waitQueue->waiting, element);
-	return removeFromQueue(waitQueue->woken, element);
+	bool wasWoken = waitList_holds(&waitQueue->woken, node);
+	if (wasWoken || waitList_holds(&waitQueue->waiting, node))
+		waitList_detach(node);
+	return wasWoken;
 }

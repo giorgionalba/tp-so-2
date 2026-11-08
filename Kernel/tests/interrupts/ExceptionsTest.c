@@ -217,7 +217,7 @@ void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest) {
 
 void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTest) {
 	givenAStartedSystem(cuTest);
-	keyboardFakeExhaustTheMemoryForWaitingReaders();
+	keyboardFakeLeaveTheReaderWithoutAWaitNode();
 
 	whenTheRunningProcessDividesByZero();
 

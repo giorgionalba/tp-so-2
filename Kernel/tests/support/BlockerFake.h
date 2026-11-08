@@ -20,6 +20,8 @@ void blockerFakeOnBlock(BlockAction action);
 
 void blockerFakeMarkAsNotBlocked(int64_t process);
 
+void blockerFakeLeaveWithoutAWaitNode(int64_t process);
+
 int blockerFakeBlockCalls(void);
 
 int blockerFakeWakeCalls(void);

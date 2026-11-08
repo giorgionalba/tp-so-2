@@ -10,6 +10,7 @@
 #include "moduleLoader.h"
 #include "process/contextSwitch.h"
 #include "process/processManager.h"
+#include "process/processTable.h"
 #include "process/scheduler.h"
 #include "syscalls/syscallHandlers.h"
 
@@ -69,7 +70,8 @@ static Blocker schedulerBlocker(void) {
 		.currentProcess = scheduler_getCurrentPid,
 		.blockCurrentProcess = blockTheCurrentProcess,
 		.wakeProcess = wakeTheProcess,
-		.isBlocked = scheduler_isBlocked};
+		.isBlocked = scheduler_isBlocked,
+		.waitNodeOf = processTable_waitNodeOf};
 }
 
 static void interruptTheForeground(void) {

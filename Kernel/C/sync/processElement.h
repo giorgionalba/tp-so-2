@@ -7,8 +7,4 @@ static inline void *processAsQueueElement(int64_t process) {
 	return (void *) (intptr_t) process;
 }
 
-static inline int64_t queueElementAsProcess(void *element) {
-	return (int64_t) (intptr_t) element;
-}
-
 #endif

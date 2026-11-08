@@ -44,6 +44,7 @@ void testClosingOneOfTwoReadersKeepsTheWritesWorking(CuTest *const cuTest);
 void testAReaderThatCannotWaitFails(CuTest *const cuTest);
 void testAWriterThatCannotWaitFails(CuTest *const cuTest);
 void testAPipeUserThatCannotWaitIsNotBlocked(CuTest *const cuTest);
+void testAPipeReaderStillWaitsWhenThereIsNoMemory(CuTest *const cuTest);
 void testThePipeReaderBlocksWithInterruptsDisabled(CuTest *const cuTest);
 void testInterruptsAreEnabledAgainAfterReadingFromAPipe(CuTest *const cuTest);
 void testInterruptsAreEnabledAgainAfterWritingToAPipe(CuTest *const cuTest);
@@ -96,6 +97,7 @@ static const Test PipeTests[] = {
 	testAReaderThatCannotWaitFails,
 	testAWriterThatCannotWaitFails,
 	testAPipeUserThatCannotWaitIsNotBlocked,
+	testAPipeReaderStillWaitsWhenThereIsNoMemory,
 	testThePipeReaderBlocksWithInterruptsDisabled,
 	testInterruptsAreEnabledAgainAfterReadingFromAPipe,
 	testInterruptsAreEnabledAgainAfterWritingToAPipe,
@@ -180,9 +182,13 @@ static void givenAPipeWithAReaderAndAWriter(CuTest *const cuTest) {
 	pipe_addWriter(pipe);
 }
 
-static void givenThereIsNoMemoryToWait(void) {
+static void givenThereIsNoMemory(void) {
 	while (allocMemory(memoryManager, 1) != NULL)
 		;
+}
+
+static void givenTheCallerCannotWait(void) {
+	blockerFakeLeaveWithoutAWaitNode(READER_PROCESS);
 }
 
 static void theReaderArrives(void) {
@@ -473,7 +479,7 @@ void testClosingOneOfTwoReadersKeepsTheWritesWorking(CuTest *const cuTest) {
 
 void testAReaderThatCannotWaitFails(CuTest *const cuTest) {
 	givenAPipeWithAReaderAndAWriter(cuTest);
-	givenThereIsNoMemoryToWait();
+	givenTheCallerCannotWait();
 
 	int64_t bytesRead = readBytes(PIPE_CAPACITY);
 
@@ -483,7 +489,7 @@ void testAReaderThatCannotWaitFails(CuTest *const cuTest) {
 void testAWriterThatCannotWaitFails(CuTest *const cuTest) {
 	givenAPipeWithAReaderAndAWriter(cuTest);
 	fillThePipe();
-	givenThereIsNoMemoryToWait();
+	givenTheCallerCannotWait();
 
 	int64_t written = writeBytes(bigData, 1);
 
@@ -492,11 +498,22 @@ void testAWriterThatCannotWaitFails(CuTest *const cuTest) {
 
 void testAPipeUserThatCannotWaitIsNotBlocked(CuTest *const cuTest) {
 	givenAPipeWithAReaderAndAWriter(cuTest);
-	givenThereIsNoMemoryToWait();
+	givenTheCallerCannotWait();
 
 	readBytes(PIPE_CAPACITY);
 
 	CuAssertIntEquals(cuTest, 0, blockerFakeBlockCalls());
+}
+
+void testAPipeReaderStillWaitsWhenThereIsNoMemory(CuTest *const cuTest) {
+	givenAPipeWithAReaderAndAWriter(cuTest);
+	givenThereIsNoMemory();
+	blockerFakeOnBlock(theWriterWritesSomeBytes);
+
+	int64_t bytesRead = readBytes(PIPE_CAPACITY);
+
+	CuAssertIntEquals(cuTest, SOME_BYTES_LENGTH, bytesRead);
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
 }
 
 void testThePipeReaderBlocksWithInterruptsDisabled(CuTest *const cuTest) {
@@ -564,7 +581,7 @@ void testPipesAreIndependent(CuTest *const cuTest) {
 
 void testCreatePipeFailsWhenMemoryIsExhausted(CuTest *const cuTest) {
 	givenAPipe(cuTest);
-	givenThereIsNoMemoryToWait();
+	givenThereIsNoMemory();
 
 	PipeADT created = createPipe(memoryManager, blockerFake());
 
@@ -665,7 +682,7 @@ void testOpeningForReadingBlocksUntilAWriterArrives(CuTest *const cuTest) {
 void testAWriterThatCannotWaitForAReaderFails(CuTest *const cuTest) {
 	givenAPipe(cuTest);
 	pipe_addWriter(pipe);
-	givenThereIsNoMemoryToWait();
+	givenTheCallerCannotWait();
 
 	bool connected = pipe_waitForAReader(pipe);
 
@@ -675,7 +692,7 @@ void testAWriterThatCannotWaitForAReaderFails(CuTest *const cuTest) {
 void testAReaderThatCannotWaitForAWriterFails(CuTest *const cuTest) {
 	givenAPipe(cuTest);
 	pipe_addReader(pipe);
-	givenThereIsNoMemoryToWait();
+	givenTheCallerCannotWait();
 
 	bool connected = pipe_waitForAWriter(pipe);
 

@@ -16,7 +16,7 @@ void testAllTheWaitingProcessesAreWokenInArrivalOrder(CuTest *const cuTest);
 void testWakeAllOnAnEmptyQueueWakesNobody(CuTest *const cuTest);
 void testAProcessThatIsNoLongerBlockedIsNotWoken(CuTest *const cuTest);
 void testAProcessIsWokenOnlyOncePerWakeAll(CuTest *const cuTest);
-void testBlockingFailsWhenThereIsNoMemoryToWait(CuTest *const cuTest);
+void testBlockingFailsWhenTheProcessHasNoWaitNode(CuTest *const cuTest);
 void testAProcessThatCannotWaitIsNotBlocked(CuTest *const cuTest);
 void testCreateWaitQueueFailsWhenMemoryIsExhausted(CuTest *const cuTest);
 void testDestroyWaitQueueReturnsAllItsMemory(CuTest *const cuTest);
@@ -32,6 +32,9 @@ void testWakeFirstBlockedOnAnEmptyQueueWakesNobody(CuTest *const cuTest);
 void testWakeFirstBlockedWakesOnlyTheFirstWaitingProcess(CuTest *const cuTest);
 void testWakeFirstBlockedSkipsAProcessThatIsNoLongerBlocked(CuTest *const cuTest);
 void testWakeFirstBlockedWakesAProcessOnlyOnce(CuTest *const cuTest);
+void testBlockingStillBlocksWhenThereIsNoMemory(CuTest *const cuTest);
+void testWaitingUntilWokenStillWorksWhenThereIsNoMemory(CuTest *const cuTest);
+void testDestroyingAQueueTakesOutItsWaitingProcesses(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -42,7 +45,7 @@ static const Test WaitQueueTests[] = {
 	testWakeAllOnAnEmptyQueueWakesNobody,
 	testAProcessThatIsNoLongerBlockedIsNotWoken,
 	testAProcessIsWokenOnlyOncePerWakeAll,
-	testBlockingFailsWhenThereIsNoMemoryToWait,
+	testBlockingFailsWhenTheProcessHasNoWaitNode,
 	testAProcessThatCannotWaitIsNotBlocked,
 	testCreateWaitQueueFailsWhenMemoryIsExhausted,
 	testDestroyWaitQueueReturnsAllItsMemory,
@@ -57,7 +60,10 @@ static const Test WaitQueueTests[] = {
 	testWakeFirstBlockedOnAnEmptyQueueWakesNobody,
 	testWakeFirstBlockedWakesOnlyTheFirstWaitingProcess,
 	testWakeFirstBlockedSkipsAProcessThatIsNoLongerBlocked,
-	testWakeFirstBlockedWakesAProcessOnlyOnce};
+	testWakeFirstBlockedWakesAProcessOnlyOnce,
+	testBlockingStillBlocksWhenThereIsNoMemory,
+	testWaitingUntilWokenStillWorksWhenThereIsNoMemory,
+	testDestroyingAQueueTakesOutItsWaitingProcesses};
 static const size_t TestQuantity = sizeof(WaitQueueTests) / sizeof(WaitQueueTests[0]);
 
 static WaitQueueADT waitQueue;
@@ -65,6 +71,7 @@ static MemoryManagerADT memoryManager;
 static bool firstWakeResult;
 static bool secondWakeResult;
 static bool forgetResult;
+static bool detachedWhenDestroyed;
 
 static void everyoneIsWoken(void) {
 	waitQueue_wakeAll(waitQueue);
@@ -122,6 +129,11 @@ static void theProcessIsWokenAndKilledBeforeResuming(void) {
 	forgetResult = waitQueue_forget(waitQueue, FIRST_PROCESS);
 }
 
+static void theQueueIsDestroyed(void) {
+	destroyWaitQueue(waitQueue);
+	detachedWhenDestroyed = blockerFake().waitNodeOf(FIRST_PROCESS)->list == NULL;
+}
+
 static void theWaitingProcessIsKilled(void) {
 	forgetResult = waitQueue_forget(waitQueue, FIRST_PROCESS);
 }
@@ -131,6 +143,7 @@ static void givenAWaitQueue(CuTest *const cuTest) {
 	firstWakeResult = false;
 	secondWakeResult = false;
 	forgetResult = false;
+	detachedWhenDestroyed = false;
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
 	waitQueue = createWaitQueue(memoryManager, blockerFake());
 }
@@ -138,6 +151,10 @@ static void givenAWaitQueue(CuTest *const cuTest) {
 static void givenThereIsNoMemory(void) {
 	while (allocMemory(memoryManager, 1) != NULL)
 		;
+}
+
+static void givenTheProcessHasNoWaitNode(void) {
+	blockerFakeLeaveWithoutAWaitNode(FIRST_PROCESS);
 }
 
 CuSuite *getWaitQueueTestSuite(void) {
@@ -206,9 +223,9 @@ void testAProcessIsWokenOnlyOncePerWakeAll(CuTest *const cuTest) {
 	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
 }
 
-void testBlockingFailsWhenThereIsNoMemoryToWait(CuTest *const cuTest) {
+void testBlockingFailsWhenTheProcessHasNoWaitNode(CuTest *const cuTest) {
 	givenAWaitQueue(cuTest);
-	givenThereIsNoMemory();
+	givenTheProcessHasNoWaitNode();
 
 	bool blocked = waitQueue_blockCurrent(waitQueue);
 
@@ -217,7 +234,7 @@ void testBlockingFailsWhenThereIsNoMemoryToWait(CuTest *const cuTest) {
 
 void testAProcessThatCannotWaitIsNotBlocked(CuTest *const cuTest) {
 	givenAWaitQueue(cuTest);
-	givenThereIsNoMemory();
+	givenTheProcessHasNoWaitNode();
 
 	waitQueue_blockCurrent(waitQueue);
 
@@ -357,4 +374,34 @@ void testWakeFirstBlockedWakesAProcessOnlyOnce(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, firstWakeResult);
 	CuAssertTrue(cuTest, !secondWakeResult);
 	CuAssertIntEquals(cuTest, 1, blockerFakeWakeCalls());
+}
+
+void testBlockingStillBlocksWhenThereIsNoMemory(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+	givenThereIsNoMemory();
+
+	bool blocked = waitQueue_blockCurrent(waitQueue);
+
+	CuAssertTrue(cuTest, blocked);
+	CuAssertIntEquals(cuTest, 1, blockerFakeBlockCalls());
+}
+
+void testWaitingUntilWokenStillWorksWhenThereIsNoMemory(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+	givenThereIsNoMemory();
+	blockerFakeOnBlock(theProcessIsWokenOnlyAfterSomeBlocks);
+
+	bool waited = waitQueue_blockUntilWoken(waitQueue);
+
+	CuAssertTrue(cuTest, waited);
+	CuAssertIntEquals(cuTest, BLOCKS_BEFORE_BEING_WOKEN, blockerFakeBlockCalls());
+}
+
+void testDestroyingAQueueTakesOutItsWaitingProcesses(CuTest *const cuTest) {
+	givenAWaitQueue(cuTest);
+	blockerFakeOnBlock(theQueueIsDestroyed);
+
+	waitQueue_blockCurrent(waitQueue);
+
+	CuAssertTrue(cuTest, detachedWhenDestroyed);
 }
