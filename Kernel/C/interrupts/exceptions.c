@@ -1,7 +1,6 @@
 #include "drivers/keyboardInput.h"
 #include "drivers/videoDriver.h"
 #include "interrupts/exceptions.h"
-#include "interrupts/interrupts.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "process/processManager.h"
@@ -63,7 +62,6 @@ static bool shellFailed(void) {
 }
 
 void exceptionDispatcher(uint64_t exceptionId) {
-    _sti();
     showException(exceptionId);
     if (shellFailed()) {
         waitForEnter();

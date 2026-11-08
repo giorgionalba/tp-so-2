@@ -17,6 +17,7 @@
 #include "support/PipeRegistryTestSupport.h"
 #include "support/SemaphoreRegistryTestSupport.h"
 #include "support/UserMemoryTestSupport.h"
+#include "support/VideoFake.h"
 
 #define PROCESS_MEMORY_SIZE 0x40000
 #define ANY_RSP 0x3000
@@ -46,6 +47,9 @@ void testFailingShellIsNotTerminated(CuTest *const cuTest);
 void testFailingShellReadsUntilEnterAndDiscardsTheRest(CuTest *const cuTest);
 void testFailingShellDoesNotForceAContextSwitch(CuTest *const cuTest);
 void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTest);
+void testFailingChildIsReportedWithInterruptsDisabled(CuTest *const cuTest);
+void testFailingShellIsReportedWithInterruptsDisabled(CuTest *const cuTest);
+void testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -62,7 +66,10 @@ static const Test ExceptionsTests[] = {
 	testFailingShellIsNotTerminated,
 	testFailingShellReadsUntilEnterAndDiscardsTheRest,
 	testFailingShellDoesNotForceAContextSwitch,
-	testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead};
+	testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead,
+	testFailingChildIsReportedWithInterruptsDisabled,
+	testFailingShellIsReportedWithInterruptsDisabled,
+	testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter};
 static const size_t TestQuantity = sizeof(ExceptionsTests) / sizeof(ExceptionsTests[0]);
 
 static Pid failingPid;
@@ -80,6 +87,7 @@ static int64_t fakeMain(uint64_t argc, char *argv[]) {
 static inline void givenAStartedSystem(CuTest *const cuTest);
 static inline void givenAChildRunning(bool foreground);
 static inline void givenASiblingCreated(void);
+static inline void givenTheInterruptGateDisabledTheInterrupts(void);
 
 static inline void whenTheRunningProcessDividesByZero(void);
 static inline void whenTheRunningProcessRaises(uint64_t exceptionId);
@@ -214,6 +222,41 @@ void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTes
 	whenTheRunningProcessDividesByZero();
 
 	CuAssertTrue(cuTest, processTable_find(SHELL_PID)->state == RUNNING);
+}
+
+void testFailingChildIsReportedWithInterruptsDisabled(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+	givenTheInterruptGateDisabledTheInterrupts();
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, videoFakePrintCalls() > 0);
+	CuAssertTrue(cuTest, !videoFakePrintedWithInterruptsEnabled());
+}
+
+void testFailingShellIsReportedWithInterruptsDisabled(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenTheInterruptGateDisabledTheInterrupts();
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, videoFakePrintCalls() > 0);
+	CuAssertTrue(cuTest, !videoFakePrintedWithInterruptsEnabled());
+}
+
+void testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenTheInterruptGateDisabledTheInterrupts();
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, !cpuFakeInterruptsEnabled());
+}
+
+inline void givenTheInterruptGateDisabledTheInterrupts(void) {
+	cpuFakeReset(false);
+	videoFakeReset();
 }
 
 inline void givenAStartedSystem(CuTest *const cuTest) {
