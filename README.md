@@ -193,6 +193,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 
 - Máximo de 64 procesos vivos o zombies a la vez.
 - Máximo de 8 file descriptors por proceso, 16 pipes y 16 semáforos con nombre.
+- Los últimos 4 MiB de memoria quedan reservados para el kernel: el `malloc` de un programa falla antes de ocuparlos. Así la shell sigue pudiendo crear procesos, como `kill`, aunque un programa intente ocupar toda la memoria. Un `test_mm` que no entra sin tocar la reserva sigue reintentando sin imprimir nada, y se corta con `Ctrl + C` o `kill`.
 - El pipe de la shell conecta como máximo 2 programas.
 - Prioridades de 0 a 2. A mayor número, más CPU (es al revés que el `nice` de Unix).
 - No hay protección de memoria entre procesos: todos comparten el mismo espacio de direcciones.

@@ -29,6 +29,7 @@ static void *const kernelHeapStartAddress = (void *)0x600000;
 
 static const uint16_t *const totalRamMiBAddress = (uint16_t *)0x5020;
 static const uint64_t BytesPerMiB = 0x100000;
+static const uint64_t KernelReservedMiB = 4;
 
 static LineInputADT keyboardLine;
 
@@ -85,7 +86,7 @@ static MemoryManagerADT createKernelMemoryManager(void) {
 
 static void initializeKernelServices(void) {
 	MemoryManagerADT kernelMemoryManager = createKernelMemoryManager();
-	UserMemoryADT userMemory = createUserMemory(kernelMemoryManager);
+	UserMemoryADT userMemory = createUserMemory(kernelMemoryManager, KernelReservedMiB * BytesPerMiB);
 	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
 	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
 	keyboardLine = createLineInput(kernelMemoryManager, keyboardConsole());

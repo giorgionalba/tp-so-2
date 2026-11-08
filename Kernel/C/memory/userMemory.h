@@ -9,7 +9,7 @@
 
 typedef struct UserMemoryCDT *UserMemoryADT;
 
-UserMemoryADT createUserMemory(MemoryManagerADT memoryManager);
+UserMemoryADT createUserMemory(MemoryManagerADT memoryManager, size_t reservedBytes);
 
 void *userMemory_alloc(UserMemoryADT userMemory, int64_t owner, size_t size);
 

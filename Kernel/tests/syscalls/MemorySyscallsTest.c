@@ -5,6 +5,7 @@
 #include "memory/userMemory.h"
 #include "support/CuTest.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/UserMemoryTestSupport.h"
 #include "syscalls/memorySyscalls.h"
 #include "syscalls/MemorySyscallsTest.h"
 #include "syscalls/syscallDispatcher.h"
@@ -123,7 +124,7 @@ void testMemInfoSyscallWithoutBufferReturnsError(CuTest *const cuTest) {
 
 inline void givenRegisteredMemorySyscalls(CuTest *const cuTest) {
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
-	registerMemorySyscalls(memoryManager, createUserMemory(memoryManager));
+	registerMemorySyscalls(memoryManager, createUserMemory(memoryManager, NO_RESERVED_MEMORY));
 	usedBeforeAllocating = getMemoryInfo(memoryManager).used;
 }
 
