@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -17,9 +18,15 @@
 #define NO_PARENT (-1)
 #define SHELL_STACK_POINTER 0x1000
 #define SHELL_BASE_POINTER 0x2000
+#define BLOCKED_BY_USER true
+#define NOT_BLOCKED_BY_USER false
 
 void testPsPrintsTheHeaderAndEveryProcess(CuTest *const cuTest);
 void testPsPrintsEveryColumnOfAProcess(CuTest *const cuTest);
+void testPsShowsAProcessBlockedByTheUserAsBlocked(CuTest *const cuTest);
+void testPsShowsAWaitingProcessBlockedByTheUserAsBlocked(CuTest *const cuTest);
+void testPsShowsAWaitingProcessAsWaiting(CuTest *const cuTest);
+void testPsShowsAKilledProcessBlockedByTheUserAsZombie(CuTest *const cuTest);
 void testKillWithoutArgumentsShowsTheUsage(CuTest *const cuTest);
 void testKillWithAnInvalidPidFails(CuTest *const cuTest);
 void testKillKillsTheGivenProcess(CuTest *const cuTest);
@@ -30,7 +37,8 @@ void testNiceChangesThePriority(CuTest *const cuTest);
 void testNiceReportsWhenThePriorityCannotChange(CuTest *const cuTest);
 void testBlockWithoutArgumentsShowsTheUsage(CuTest *const cuTest);
 void testBlockBlocksAReadyProcess(CuTest *const cuTest);
-void testBlockUnblocksABlockedProcess(CuTest *const cuTest);
+void testBlockUnblocksAProcessBlockedByTheUser(CuTest *const cuTest);
+void testBlockBlocksAWaitingProcess(CuTest *const cuTest);
 void testBlockReportsWhenTheProcessCannotChange(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
@@ -38,6 +46,10 @@ typedef void (*Test)(CuTest *const cuTest);
 static const Test ProcessProgramsTests[] = {
 	testPsPrintsTheHeaderAndEveryProcess,
 	testPsPrintsEveryColumnOfAProcess,
+	testPsShowsAProcessBlockedByTheUserAsBlocked,
+	testPsShowsAWaitingProcessBlockedByTheUserAsBlocked,
+	testPsShowsAWaitingProcessAsWaiting,
+	testPsShowsAKilledProcessBlockedByTheUserAsZombie,
 	testKillWithoutArgumentsShowsTheUsage,
 	testKillWithAnInvalidPidFails,
 	testKillKillsTheGivenProcess,
@@ -48,7 +60,8 @@ static const Test ProcessProgramsTests[] = {
 	testNiceReportsWhenThePriorityCannotChange,
 	testBlockWithoutArgumentsShowsTheUsage,
 	testBlockBlocksAReadyProcess,
-	testBlockUnblocksABlockedProcess,
+	testBlockUnblocksAProcessBlockedByTheUser,
+	testBlockBlocksAWaitingProcess,
 	testBlockReportsWhenTheProcessCannotChange};
 static const size_t TestQuantity = sizeof(ProcessProgramsTests) / sizeof(ProcessProgramsTests[0]);
 
@@ -58,7 +71,7 @@ static char notANumber[] = "abc";
 static int64_t status;
 
 static inline void givenTheProcesses(void);
-static inline void givenTheTargetIsIn(ProcessState state);
+static inline void givenTheTarget(ProcessState state, bool blockedByUser);
 
 static inline void thenNoProcessWasTouched(CuTest *const cuTest);
 static inline void thenTheLastCallWas(CuTest *const cuTest, ProcessCall call, int64_t pid);
@@ -90,6 +103,38 @@ void testPsPrintsEveryColumnOfAProcess(CuTest *const cuTest) {
 
 	CuAssertPtrNotNull(cuTest, strstr(userlandFakeStdout(),
 		"0    -     0     RUNNING  fg  0x0000000000001000  0x0000000000002000  sh\n"));
+}
+
+void testPsShowsAProcessBlockedByTheUserAsBlocked(CuTest *const cuTest) {
+	givenTheTarget(READY, BLOCKED_BY_USER);
+
+	psProgram(NO_ARGUMENTS, NULL);
+
+	CuAssertPtrNotNull(cuTest, strstr(userlandFakeStdout(), "7    0     0     BLOCKED  bg"));
+}
+
+void testPsShowsAWaitingProcessBlockedByTheUserAsBlocked(CuTest *const cuTest) {
+	givenTheTarget(BLOCKED, BLOCKED_BY_USER);
+
+	psProgram(NO_ARGUMENTS, NULL);
+
+	CuAssertPtrNotNull(cuTest, strstr(userlandFakeStdout(), "7    0     0     BLOCKED  bg"));
+}
+
+void testPsShowsAWaitingProcessAsWaiting(CuTest *const cuTest) {
+	givenTheTarget(BLOCKED, NOT_BLOCKED_BY_USER);
+
+	psProgram(NO_ARGUMENTS, NULL);
+
+	CuAssertPtrNotNull(cuTest, strstr(userlandFakeStdout(), "7    0     0     WAITING  bg"));
+}
+
+void testPsShowsAKilledProcessBlockedByTheUserAsZombie(CuTest *const cuTest) {
+	givenTheTarget(ZOMBIE, BLOCKED_BY_USER);
+
+	psProgram(NO_ARGUMENTS, NULL);
+
+	CuAssertPtrNotNull(cuTest, strstr(userlandFakeStdout(), "7    0     0     ZOMBIE   bg"));
 }
 
 void testKillWithoutArgumentsShowsTheUsage(CuTest *const cuTest) {
@@ -189,7 +234,7 @@ void testBlockWithoutArgumentsShowsTheUsage(CuTest *const cuTest) {
 }
 
 void testBlockBlocksAReadyProcess(CuTest *const cuTest) {
-	givenTheTargetIsIn(READY);
+	givenTheTarget(READY, NOT_BLOCKED_BY_USER);
 	char *arguments[] = {targetPid};
 
 	status = blockProgram(ONE_ARGUMENT, arguments);
@@ -198,8 +243,8 @@ void testBlockBlocksAReadyProcess(CuTest *const cuTest) {
 	thenTheLastCallWas(cuTest, BLOCK_CALL, TARGET_PID);
 }
 
-void testBlockUnblocksABlockedProcess(CuTest *const cuTest) {
-	givenTheTargetIsIn(BLOCKED);
+void testBlockUnblocksAProcessBlockedByTheUser(CuTest *const cuTest) {
+	givenTheTarget(READY, BLOCKED_BY_USER);
 	char *arguments[] = {targetPid};
 
 	status = blockProgram(ONE_ARGUMENT, arguments);
@@ -208,8 +253,18 @@ void testBlockUnblocksABlockedProcess(CuTest *const cuTest) {
 	thenTheLastCallWas(cuTest, UNBLOCK_CALL, TARGET_PID);
 }
 
+void testBlockBlocksAWaitingProcess(CuTest *const cuTest) {
+	givenTheTarget(BLOCKED, NOT_BLOCKED_BY_USER);
+	char *arguments[] = {targetPid};
+
+	status = blockProgram(ONE_ARGUMENT, arguments);
+
+	CuAssertIntEquals(cuTest, PROGRAM_SUCCESS, (int) status);
+	thenTheLastCallWas(cuTest, BLOCK_CALL, TARGET_PID);
+}
+
 void testBlockReportsWhenTheProcessCannotChange(CuTest *const cuTest) {
-	givenTheTargetIsIn(READY);
+	givenTheTarget(READY, NOT_BLOCKED_BY_USER);
 	userlandFakeMakeProcessCallsFail();
 	char *arguments[] = {targetPid};
 
@@ -229,8 +284,8 @@ inline void givenTheProcesses(void) {
 	userlandFakeListTheProcesses(processes, sizeof(processes) / sizeof(processes[0]));
 }
 
-inline void givenTheTargetIsIn(ProcessState state) {
-	ProcessInfo target = {.pid = TARGET_PID, .parentPid = 0, .name = "loop", .state = state};
+inline void givenTheTarget(ProcessState state, bool blockedByUser) {
+	ProcessInfo target = {.pid = TARGET_PID, .parentPid = 0, .name = "loop", .state = state, .blockedByUser = blockedByUser};
 	userlandFakeReset();
 	userlandFakeListTheProcesses(&target, 1);
 }

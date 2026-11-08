@@ -28,6 +28,8 @@
 #define ADDRESS_WIDTH 20
 
 static const char *const stateNames[] = {"FREE", "NEW", "READY", "RUNNING", "BLOCKED", "ZOMBIE"};
+static const char *const blockedByUserName = "BLOCKED";
+static const char *const waitingName = "WAITING";
 
 static size_t decimalDigits(uint64_t number) {
     size_t digits = 1;
@@ -60,6 +62,18 @@ static void printAddressColumn(uint64_t address, size_t columnWidth) {
     printPadding(strlen(HEX_PREFIX) + HEX64_DIGITS, columnWidth);
 }
 
+static bool isAlive(const ProcessInfo *process) {
+    return process->state == READY || process->state == RUNNING || process->state == BLOCKED;
+}
+
+static const char *displayedState(const ProcessInfo *process) {
+    if (isAlive(process) && process->blockedByUser)
+        return blockedByUserName;
+    if (process->state == BLOCKED)
+        return waitingName;
+    return stateNames[process->state];
+}
+
 static void printProcessHeader(void) {
     printTextColumn("PID", PID_WIDTH);
     printTextColumn("PPID", PPID_WIDTH);
@@ -78,7 +92,7 @@ static void printProcess(const ProcessInfo *process) {
     else
         printNumberColumn((uint64_t)process->parentPid, PPID_WIDTH);
     printNumberColumn(process->priority, PRIORITY_WIDTH);
-    printTextColumn(stateNames[process->state], STATE_WIDTH);
+    printTextColumn(displayedState(process), STATE_WIDTH);
     printTextColumn(process->foreground ? "fg" : "bg", FOREGROUND_WIDTH);
     printAddressColumn(process->stackPointer, ADDRESS_WIDTH);
     printAddressColumn(process->basePointer, ADDRESS_WIDTH);
@@ -86,13 +100,13 @@ static void printProcess(const ProcessInfo *process) {
     printString("\n");
 }
 
-static bool isBlocked(int64_t pid) {
+static bool isBlockedByUser(int64_t pid) {
     ProcessInfo listing[MAX_PROCESSES];
     uint64_t listed = listProcesses(listing, MAX_PROCESSES);
 
     for (uint64_t i = 0; i < listed; i++) {
         if (listing[i].pid == pid)
-            return listing[i].state == BLOCKED;
+            return listing[i].blockedByUser;
     }
     return false;
 }
@@ -166,7 +180,7 @@ int64_t blockProgram(uint64_t argc, char *argv[]) {
         || !parseArgument("block", argv[PID_ARGUMENT], PID_DESCRIPTION, &pid))
         return PROGRAM_FAILURE;
 
-    int64_t result = isBlocked((int64_t)pid) ? unblockProcess((int64_t)pid) : blockProcess((int64_t)pid);
+    int64_t result = isBlockedByUser((int64_t)pid) ? unblockProcess((int64_t)pid) : blockProcess((int64_t)pid);
     if (result < 0)
         return reportFailure("block: could not change that process\n");
     return PROGRAM_SUCCESS;
