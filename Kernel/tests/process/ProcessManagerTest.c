@@ -126,6 +126,11 @@ void testListMarksAProcessBlockedByTheUser(CuTest *const cuTest);
 void testListReportsTheShellAndTheCreatedProcesses(CuTest *const cuTest);
 void testListDescribesACreatedProcess(CuTest *const cuTest);
 void testListReportsTheBaseOfTheShellStack(CuTest *const cuTest);
+void testPreparingTheShellGivesItAStack(CuTest *const cuTest);
+void testPreparingTheShellFailsWithoutMemoryForItsStack(CuTest *const cuTest);
+void testTheShellStartsAtItsEntryPointWithInterruptsEnabled(CuTest *const cuTest);
+void testTheShellStackIsAlignedAsAfterACall(CuTest *const cuTest);
+void testTheShellRestartsAtTheStackPointerItStartedWith(CuTest *const cuTest);
 void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest);
 void testListDoesNotExceedTheCapacity(CuTest *const cuTest);
 void testListWithoutCapacityListsNothing(CuTest *const cuTest);
@@ -285,6 +290,11 @@ static const Test ProcessManagerTests[] = {
 	testListReportsTheShellAndTheCreatedProcesses,
 	testListDescribesACreatedProcess,
 	testListReportsTheBaseOfTheShellStack,
+	testPreparingTheShellGivesItAStack,
+	testPreparingTheShellFailsWithoutMemoryForItsStack,
+	testTheShellStartsAtItsEntryPointWithInterruptsEnabled,
+	testTheShellStackIsAlignedAsAfterACall,
+	testTheShellRestartsAtTheStackPointerItStartedWith,
 	testListMarksOnlyTheShellAsForeground,
 	testListDoesNotExceedTheCapacity,
 	testListWithoutCapacityListsNothing,
@@ -1104,12 +1114,63 @@ void testListDescribesACreatedProcess(CuTest *const cuTest) {
 }
 
 void testListReportsTheBaseOfTheShellStack(CuTest *const cuTest) {
+	uint64_t context;
 	givenAStartedSystem(cuTest);
+	processManager_prepareShell(fakeIdle, &context);
 
 	processManager_list(listing, LISTING_CAPACITY);
 
 	CuAssertTrue(cuTest, listing[0].pid == SHELL_PID);
-	CuAssertTrue(cuTest, listing[0].basePointer == TEST_SHELL_STACK_BASE);
+	CuAssertTrue(cuTest, listing[0].stackPointer == context);
+	CuAssertTrue(cuTest, listing[0].basePointer > context);
+}
+
+void testPreparingTheShellGivesItAStack(CuTest *const cuTest) {
+	uint64_t context;
+	givenAStartedSystem(cuTest);
+
+	bool prepared = processManager_prepareShell(fakeIdle, &context);
+
+	const ProcessControlBlock *shell = processTable_find(SHELL_PID);
+	CuAssertTrue(cuTest, prepared);
+	CuAssertTrue(cuTest, context > (uint64_t) shell->stack);
+	CuAssertTrue(cuTest, context < shell->stackBase);
+}
+
+void testPreparingTheShellFailsWithoutMemoryForItsStack(CuTest *const cuTest) {
+	uint64_t context;
+	givenAStartedSystemWithMemory(cuTest, MEMORY_SMALLER_THAN_A_STACK);
+
+	CuAssertTrue(cuTest, !processManager_prepareShell(fakeIdle, &context));
+}
+
+void testTheShellStartsAtItsEntryPointWithInterruptsEnabled(CuTest *const cuTest) {
+	uint64_t context;
+	givenAStartedSystem(cuTest);
+
+	processManager_prepareShell(fakeIdle, &context);
+
+	const ProcessContext *shellContext = (const ProcessContext *) context;
+	CuAssertTrue(cuTest, shellContext->rip == (uint64_t) fakeIdle);
+	CuAssertTrue(cuTest, shellContext->rflags == RFLAGS_INTERRUPTS_ENABLED);
+}
+
+void testTheShellStackIsAlignedAsAfterACall(CuTest *const cuTest) {
+	uint64_t context;
+	givenAStartedSystem(cuTest);
+
+	processManager_prepareShell(fakeIdle, &context);
+
+	CuAssertTrue(cuTest, ((const ProcessContext *) context)->rsp % STACK_ALIGNMENT == ALIGNMENT_AFTER_A_CALL);
+}
+
+void testTheShellRestartsAtTheStackPointerItStartedWith(CuTest *const cuTest) {
+	uint64_t context;
+	givenAStartedSystem(cuTest);
+
+	processManager_prepareShell(fakeIdle, &context);
+
+	CuAssertTrue(cuTest, processManager_shellInitialStackPointer() == ((const ProcessContext *) context)->rsp);
 }
 
 void testListMarksOnlyTheShellAsForeground(CuTest *const cuTest) {
@@ -1614,7 +1675,7 @@ inline void givenAStartedSystemWithMemory(CuTest *const cuTest, size_t memorySiz
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
 	userMemoryManager = createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE);
 	userMemory = createUserMemory(userMemoryManager, NO_RESERVED_MEMORY);
-	processManager_init(memoryManager, userMemory, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest), TEST_SHELL_STACK_BASE);
+	processManager_init(memoryManager, userMemory, pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	createdPid = INVALID_PID;
 	createdContext = NULL;

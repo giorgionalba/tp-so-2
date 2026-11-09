@@ -39,6 +39,8 @@ typedef struct {
 	uint64_t thirdArgument;
 } EntryCall;
 
+uint64_t initialStackPointer(void *stack, size_t stackSize);
+
 uint64_t buildInitialContext(void *stack, size_t stackSize, const EntryCall *call);
 
 #endif
