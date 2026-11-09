@@ -18,6 +18,7 @@ LOADERSRC=loader.asm
 
 LOADEROBJECT=$(patsubst %.asm,$(OBJDIR)/%.o,$(LOADERSRC))
 STATICLIBS=
+DEPFLAGS=-MMD -MP
 
 all: $(KERNEL)
 
@@ -36,7 +37,7 @@ $(KERNEL): $(LOADEROBJECT) $(OBJECTS) $(STATICLIBS) $(OBJECTS_ASM) $(MEMORY_MANA
 
 $(OBJDIR)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(GCC) $(GCCFLAGS) -I. -IC -I../Shared/include -c $< -o $@
+	$(GCC) $(GCCFLAGS) $(DEPFLAGS) -I. -IC -I../Shared/include -c $< -o $@
 
 
 $(OBJDIR)/%.o: %.asm
@@ -47,3 +48,5 @@ clean:
 	rm -rf $(OBJDIR) asm/*.o C/*/*.o *.o *.bin *.elf
 
 .PHONY: all buddy clean FORCE
+
+-include $(OBJECTS:.o=.d)
