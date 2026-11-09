@@ -11,6 +11,7 @@ typedef struct UserBlock {
 struct UserMemoryCDT {
 	MemoryManagerADT memoryManager;
 	UserBlock *first;
+	size_t reservedBytes;
 };
 
 static void *payloadOf(UserBlock *block) {
@@ -19,6 +20,10 @@ static void *payloadOf(UserBlock *block) {
 
 static bool fitsWithTheHeader(size_t size) {
 	return size <= SIZE_MAX - BLOCK_HEADER_SIZE;
+}
+
+static bool isEatingTheReserve(const UserMemoryADT userMemory) {
+	return getMemoryInfo(userMemory->memoryManager).free < userMemory->reservedBytes;
 }
 
 static void linkFirst(UserMemoryADT userMemory, UserBlock *block) {
@@ -51,13 +56,14 @@ static UserBlock *findOwnedBlock(UserMemoryADT userMemory, int64_t owner, const 
 	return NULL;
 }
 
-UserMemoryADT createUserMemory(MemoryManagerADT memoryManager) {
+UserMemoryADT createUserMemory(MemoryManagerADT memoryManager, size_t reservedBytes) {
 	UserMemoryADT userMemory = allocMemory(memoryManager, sizeof(struct UserMemoryCDT));
 	if (userMemory == NULL)
 		return NULL;
 
 	userMemory->memoryManager = memoryManager;
 	userMemory->first = NULL;
+	userMemory->reservedBytes = reservedBytes;
 	return userMemory;
 }
 
@@ -68,6 +74,11 @@ void *userMemory_alloc(UserMemoryADT userMemory, int64_t owner, size_t size) {
 	UserBlock *block = allocMemory(userMemory->memoryManager, BLOCK_HEADER_SIZE + size);
 	if (block == NULL)
 		return NULL;
+
+	if (isEatingTheReserve(userMemory)) {
+		freeMemory(userMemory->memoryManager, block);
+		return NULL;
+	}
 
 	block->owner = owner;
 	linkFirst(userMemory, block);
@@ -91,4 +102,13 @@ void userMemory_releaseAll(UserMemoryADT userMemory, int64_t owner) {
 			release(userMemory, block);
 		block = next;
 	}
+}
+
+MemoryInfo userMemory_getInfo(const UserMemoryADT userMemory) {
+	MemoryInfo info = getMemoryInfo(userMemory->memoryManager);
+	size_t reservedAndFree = info.free < userMemory->reservedBytes ? info.free : userMemory->reservedBytes;
+
+	info.total -= reservedAndFree;
+	info.free -= reservedAndFree;
+	return info;
 }

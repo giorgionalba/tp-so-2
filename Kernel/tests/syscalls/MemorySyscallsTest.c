@@ -5,6 +5,7 @@
 #include "memory/userMemory.h"
 #include "support/CuTest.h"
 #include "support/MemoryManagerTestSupport.h"
+#include "support/UserMemoryTestSupport.h"
 #include "syscalls/memorySyscalls.h"
 #include "syscalls/MemorySyscallsTest.h"
 #include "syscalls/syscallDispatcher.h"
@@ -14,6 +15,7 @@
 #define NO_ARGUMENT 0
 #define NULL_ALLOCATION 0
 #define OFFSET_INSIDE_THE_BLOCK 32
+#define RESERVED_BYTES (MANAGED_MEMORY_SIZE / 4)
 
 void testMallocSyscallReturnsAnAllocation(CuTest *const cuTest);
 void testMallocSyscallReturnsNullWhenMemoryIsExhausted(CuTest *const cuTest);
@@ -22,6 +24,7 @@ void testFreeSyscallIgnoresAnUnknownPointer(CuTest *const cuTest);
 void testFreeSyscallIgnoresAPointerInsideABlock(CuTest *const cuTest);
 void testMemInfoSyscallReportsTheMemoryState(CuTest *const cuTest);
 void testMemInfoSyscallWithoutBufferReturnsError(CuTest *const cuTest);
+void testMemInfoSyscallDoesNotCountTheReserveAsFree(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -32,7 +35,8 @@ static const Test MemorySyscallsTests[] = {
 	testFreeSyscallIgnoresAnUnknownPointer,
 	testFreeSyscallIgnoresAPointerInsideABlock,
 	testMemInfoSyscallReportsTheMemoryState,
-	testMemInfoSyscallWithoutBufferReturnsError};
+	testMemInfoSyscallWithoutBufferReturnsError,
+	testMemInfoSyscallDoesNotCountTheReserveAsFree};
 static const size_t TestQuantity = sizeof(MemorySyscallsTests) / sizeof(MemorySyscallsTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -41,6 +45,7 @@ static size_t usedBeforeAllocating;
 static uint8_t unknownMemory[BLOCK_SIZE];
 
 static inline void givenRegisteredMemorySyscalls(CuTest *const cuTest);
+static inline void givenRegisteredMemorySyscallsReserving(CuTest *const cuTest, size_t reservedBytes);
 static inline uint64_t givenAnAllocationOf(size_t size);
 
 static inline void whenTheSyscallIsDispatched(Syscall number, uint64_t first);
@@ -121,9 +126,22 @@ void testMemInfoSyscallWithoutBufferReturnsError(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, result == SYSCALL_ERROR);
 }
 
+void testMemInfoSyscallDoesNotCountTheReserveAsFree(CuTest *const cuTest) {
+	givenRegisteredMemorySyscallsReserving(cuTest, RESERVED_BYTES);
+	MemoryInfo info;
+
+	whenTheSyscallIsDispatched(SYS_MEM_INFO, (uint64_t) &info);
+
+	CuAssertTrue(cuTest, info.free == getMemoryInfo(memoryManager).free - RESERVED_BYTES);
+}
+
 inline void givenRegisteredMemorySyscalls(CuTest *const cuTest) {
+	givenRegisteredMemorySyscallsReserving(cuTest, NO_RESERVED_MEMORY);
+}
+
+inline void givenRegisteredMemorySyscallsReserving(CuTest *const cuTest, size_t reservedBytes) {
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
-	registerMemorySyscalls(memoryManager, createUserMemory(memoryManager));
+	registerMemorySyscalls(createUserMemory(memoryManager, reservedBytes));
 	usedBeforeAllocating = getMemoryInfo(memoryManager).used;
 }
 

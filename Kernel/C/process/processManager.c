@@ -46,6 +46,7 @@ static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *
 		return false;
 	}
 
+	process->stackBase = (uint64_t) process->stack + PROCESS_STACK_SIZE;
 	process->argc = argc;
 	return true;
 }
@@ -232,10 +233,6 @@ static int runWithInterruptsDisabled(int (*operation)(Pid), Pid pid) {
 	return result;
 }
 
-static uint64_t basePointerOf(const ProcessControlBlock *process) {
-	return process->stack == NULL ? 0 : (uint64_t) process->stack + PROCESS_STACK_SIZE;
-}
-
 static ProcessInfo describeForListing(const ProcessControlBlock *process) {
 	ProcessInfo info = {
 		.pid = process->pid,
@@ -243,7 +240,7 @@ static ProcessInfo describeForListing(const ProcessControlBlock *process) {
 		.state = process->state,
 		.priority = process->priority,
 		.stackPointer = process->rsp,
-		.basePointer = basePointerOf(process),
+		.basePointer = process->stackBase,
 		.foreground = jobControl_isInTheForeground(process),
 		.blockedByUser = process->blockedByUser,
 	};
@@ -280,7 +277,7 @@ static uint32_t fontColorWithInterruptsDisabled(Pid pid) {
 	return process == NULL ? DEFAULT_FONT_COLOR : process->fontColor;
 }
 
-void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores) {
+void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores, uint64_t shellStackBase) {
 	memoryManager = manager;
 	userMemory = processesMemory;
 	processDescriptors_init(pipes);
@@ -289,6 +286,7 @@ void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory
 	processTable_init();
 	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
 	describe(shell, SHELL_NAME, INVALID_PID);
+	shell->stackBase = shellStackBase;
 	fileDescriptorTable_init(&shell->fileDescriptors);
 	jobControl_init(shell);
 }

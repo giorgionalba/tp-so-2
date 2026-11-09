@@ -578,7 +578,7 @@ inline void givenAStartedSystemWithInput(CuTest *const cuTest, const char *typed
 	videoFakeReset();
 	blockerFakeReset(SHELL_PID);
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest), TEST_SHELL_STACK_BASE);
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerIoSyscalls(createLineInput(createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE), keyboardConsole()));
 	readCharacter = UNTOUCHED_CHARACTER;

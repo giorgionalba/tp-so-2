@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include "memory/memoryManager.h"
 #include "process/scheduler.h"
 #include "syscalls/memorySyscalls.h"
 #include "syscalls/syscallDispatcher.h"
@@ -8,11 +7,9 @@ static uint64_t sysMalloc(const SyscallArgs *args);
 static uint64_t sysFree(const SyscallArgs *args);
 static uint64_t sysMemInfo(const SyscallArgs *args);
 
-static MemoryManagerADT managedMemory;
 static UserMemoryADT processesMemory;
 
-void registerMemorySyscalls(MemoryManagerADT memoryManager, UserMemoryADT userMemory) {
-	managedMemory = memoryManager;
+void registerMemorySyscalls(UserMemoryADT userMemory) {
 	processesMemory = userMemory;
 	registerSyscall(SYS_MALLOC, sysMalloc);
 	registerSyscall(SYS_FREE, sysFree);
@@ -36,6 +33,6 @@ static uint64_t sysMemInfo(const SyscallArgs *args) {
 	if (info == 0)
 		return SYSCALL_ERROR;
 
-	*info = getMemoryInfo(managedMemory);
+	*info = userMemory_getInfo(processesMemory);
 	return 0;
 }
