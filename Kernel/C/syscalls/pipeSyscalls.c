@@ -6,8 +6,6 @@
 #include "syscalls/pipeSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
 
-#define SYSCALL_SUCCESS 0
-
 static uint64_t sysPipe(const SyscallArgs *args);
 static uint64_t sysPipeOpen(const SyscallArgs *args);
 static uint64_t sysClose(const SyscallArgs *args);

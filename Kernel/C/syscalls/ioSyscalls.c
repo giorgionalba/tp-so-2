@@ -7,7 +7,6 @@
 #include "syscalls/syscallDispatcher.h"
 
 #define END_OF_FILE 0
-#define SYSCALL_SUCCESS 0
 
 static uint64_t sysRead(const SyscallArgs *args);
 static uint64_t sysWrite(const SyscallArgs *args);

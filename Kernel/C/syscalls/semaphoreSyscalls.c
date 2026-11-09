@@ -6,8 +6,6 @@
 #include "syscalls/semaphoreSyscalls.h"
 #include "syscalls/syscallDispatcher.h"
 
-#define SYSCALL_SUCCESS 0
-
 static uint64_t sysSemOpen(const SyscallArgs *args);
 static uint64_t sysSemWait(const SyscallArgs *args);
 static uint64_t sysSemPost(const SyscallArgs *args);
