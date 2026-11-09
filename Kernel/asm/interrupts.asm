@@ -5,6 +5,7 @@ GLOBAL picSlaveMask
 GLOBAL _irq00Handler
 GLOBAL _irq01Handler
 GLOBAL _rescheduleHandler
+GLOBAL startContext
 
 GLOBAL _exception00Handler
 GLOBAL _exception06Handler
@@ -14,7 +15,7 @@ GLOBAL _syscallHandler
 
 EXTERN irqDispatcher
 EXTERN exceptionDispatcher
-EXTERN getStackBase
+EXTERN processManager_shellInitialStackPointer
 EXTERN syscallDispatcher
 EXTERN schedule
 EXTERN scheduler_yield
@@ -126,7 +127,7 @@ SECTION .text
 	mov rdi, %1
 	call exceptionDispatcher
 	popState
-	call getStackBase
+	call processManager_shellInitialStackPointer
 	mov [rsp + IRET_RSP_OFFSET], rax
 	mov rax, SAMPLE_CODE_MODULE_ADDRESS
 	mov [rsp + IRET_RIP_OFFSET], rax
@@ -180,6 +181,12 @@ _rescheduleHandler:
 	mov rdi, rsp
 	call scheduler_yield
 	mov rsp, rax
+	popState
+	iretq
+
+startContext:
+	cli
+	mov rsp, rdi
 	popState
 	iretq
 

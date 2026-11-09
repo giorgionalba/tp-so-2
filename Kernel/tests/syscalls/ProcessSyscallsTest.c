@@ -476,7 +476,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
 	pipeRegistry = createPipeRegistryOverFreshMemory(cuTest);
-	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest), TEST_SHELL_STACK_BASE);
+	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), pipeRegistry, createSemaphoreRegistryOverFreshMemory(cuTest));
 	scheduler_init(fakeIdle, SHELL_PID);
 	registerProcessSyscalls();
 }

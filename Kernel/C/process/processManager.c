@@ -15,6 +15,7 @@
 
 #define PROCESS_STACK_SIZE 0x4000
 #define SHELL_NAME "sh"
+#define NO_ARGUMENTS 0
 #define FIRST_CREATED_PID (SHELL_PID + 1)
 #define WAIT_SUCCESS 0
 #define WAIT_ERROR -1
@@ -277,7 +278,7 @@ static uint32_t fontColorWithInterruptsDisabled(Pid pid) {
 	return process == NULL ? DEFAULT_FONT_COLOR : process->fontColor;
 }
 
-void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores, uint64_t shellStackBase) {
+void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores) {
 	memoryManager = manager;
 	userMemory = processesMemory;
 	processDescriptors_init(pipes);
@@ -286,9 +287,23 @@ void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory
 	processTable_init();
 	ProcessControlBlock *shell = processTable_reserve(SHELL_PID);
 	describe(shell, SHELL_NAME, INVALID_PID);
-	shell->stackBase = shellStackBase;
 	fileDescriptorTable_init(&shell->fileDescriptors);
 	jobControl_init(shell);
+}
+
+bool processManager_prepareShell(void (*entry)(void), uint64_t *context) {
+	ProcessControlBlock *shell = processTable_find(SHELL_PID);
+	if (!reserveResources(shell, NO_ARGUMENTS, NULL))
+		return false;
+
+	EntryCall call = {.entryPoint = (uint64_t) entry};
+	shell->rsp = buildInitialContext(shell->stack, PROCESS_STACK_SIZE, &call);
+	*context = shell->rsp;
+	return true;
+}
+
+uint64_t processManager_shellInitialStackPointer(void) {
+	return initialStackPointer(processTable_find(SHELL_PID)->stack, PROCESS_STACK_SIZE);
 }
 
 Pid processManager_create(const ProcessRequest *request) {

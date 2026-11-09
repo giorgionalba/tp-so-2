@@ -33,13 +33,13 @@ static const uint64_t KernelReservedMiB = 4;
 
 static LineInputADT keyboardLine;
 
-typedef int (*EntryPoint)();
+typedef void (*EntryPoint)(void);
 
 static void clearBSS(void *bssAddress, uint64_t bssSize) {
 	memset(bssAddress, 0, bssSize);
 }
 
-void *getStackBase(void) {
+static void *getStackBase(void) {
 	uint64_t stackEnd = (uint64_t)&endOfKernel + PageSize * KernelStackPages;
 	return (void *)(stackEnd - sizeof(uint64_t));
 }
@@ -91,7 +91,7 @@ static void initializeKernelServices(void) {
 	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
 	keyboardLine = createLineInput(kernelMemoryManager, keyboardConsole());
 	initializeSyscalls(userMemory, keyboardLine, pipeRegistry, semaphoreRegistry);
-	processManager_init(kernelMemoryManager, userMemory, pipeRegistry, semaphoreRegistry, (uint64_t)getStackBase());
+	processManager_init(kernelMemoryManager, userMemory, pipeRegistry, semaphoreRegistry);
 	scheduler_init(idleProcess, SHELL_PID);
 	keyboardInput_init(createWaitQueue(kernelMemoryManager, schedulerBlocker()));
 	keyboard_setInterruptHandler(interruptTheForeground);
@@ -104,11 +104,14 @@ static void haltForever(void) {
 
 int main() {
 	initializeKernelServices();
+
+	uint64_t shellContext;
+	if (!processManager_prepareShell((EntryPoint)sampleCodeModuleAddress, &shellContext))
+		haltForever();
+
 	loadIdtAndEnableInterrupts();
 
 	vdClear();
 
-	((EntryPoint)sampleCodeModuleAddress)();
-
-	haltForever();
+	startContext(shellContext);
 }
