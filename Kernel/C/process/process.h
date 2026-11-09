@@ -24,6 +24,7 @@ typedef struct {
 	uint8_t priority;
 	uint64_t rsp;		
 	void *stack;
+	uint64_t stackBase;
 	uint64_t argc;
 	char **argv;
 	int64_t exitCode;

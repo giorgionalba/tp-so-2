@@ -4,6 +4,8 @@
 #include "memory/userMemory.h"
 #include "support/CuTest.h"
 
+#define NO_RESERVED_MEMORY 0
+
 UserMemoryADT createUserMemoryOverFreshMemory(CuTest *const cuTest);
 
 #endif

@@ -4,9 +4,8 @@
 #include "drivers/lineInput.h"
 #include "ipc/pipeRegistry.h"
 #include "ipc/semaphoreRegistry.h"
-#include "memory/memoryManager.h"
 #include "memory/userMemory.h"
 
-void initializeSyscalls(MemoryManagerADT memoryManager, UserMemoryADT userMemory, LineInputADT keyboardLine, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry);
+void initializeSyscalls(UserMemoryADT userMemory, LineInputADT keyboardLine, PipeRegistryADT pipeRegistry, SemaphoreRegistryADT semaphoreRegistry);
 
 #endif
