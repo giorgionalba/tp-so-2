@@ -71,8 +71,9 @@ int64_t mvarReader(uint64_t argc, char *argv[]) {
     while (1) {
         waitForARandomTime(MIN_READER_WAIT_ITERATIONS, MAX_READER_WAIT_ITERATIONS);
         waitSemaphore(FULL_SLOT_SEMAPHORE);
-        printInColor(slot, color);
+        char value = slot;
         postSemaphore(EMPTY_SLOT_SEMAPHORE);
+        printInColor(value, color);
     }
 }
 
