@@ -5,20 +5,25 @@
 **No hay errores reales.** PVS-Studio reporta 12 avisos:
 
 - **5 son falsos positivos** en código propio. Están justificados abajo.
-- **7 están en los tests de la cátedra**, que no se pueden editar. Tampoco son errores en este sistema.
+- **7 están en los tests de la cátedra.**
 
 | Dato | Valor |
 | --- | --- |
 | Versión | PVS-Studio 8.01 (Linux) |
 | Analizadores | General Analysis, Optimization y 64-bit; niveles 1, 2 y 3 |
-| Alcance | Todo el kernel (`Kernel/`) y userland (`Userland/`), compilados como en la entrega |
-| Fuera del alcance | `Toolchain/` y `Bootloader/` (base x64BareBones de la cátedra) |
+| Commit analizado | `d496155` (9 de noviembre de 2026) |
+| Alcance | 69 archivos: 42 del kernel (`Kernel/`), incluidos los dos memory managers, y 27 de userland (`Userland/`), compilados como en la entrega |
+| Fuera del alcance | `Toolchain/` y `Bootloader/` (base x64BareBones de la cátedra), y los tests unitarios de `Kernel/tests/` |
+
+## Cómo se corrió
+
+Con `pvs-studio-analyzer analyze` y `plog-converter`, dentro de la imagen de la cátedra en `amd64`.
 
 ## Falsos positivos en código propio
 
 | Aviso | Dónde | Por qué no es un problema |
 | --- | --- | --- |
-| **V1044**: la condición del ciclo no depende de las iteraciones | `waitWithInterruptsDisabled`, en `Kernel/C/process/processManager.c` | El ciclo `while (child->state != ZOMBIE)` bloquea al padre y fuerza un cambio de contexto. El estado del hijo lo cambia otro proceso (el hijo al terminar, o quien lo mata) mientras el padre duerme, y eso el analizador no lo ve. El ciclo vuelve a chequear porque el padre se puede despertar antes de tiempo (por ejemplo, con `unblock`). Lo cubre el test `testParentWokenTooEarlyWaitsAgain` |
+| **V1044**: la condición del ciclo no depende de las iteraciones | `waitWithInterruptsDisabled`, en `Kernel/C/process/processManager.c` | El ciclo `while (child->state != ZOMBIE)` bloquea al padre y fuerza un cambio de contexto. El estado del hijo lo cambia otro proceso (el hijo al terminar, o quien lo mata) mientras el padre duerme, y eso el analizador no lo ve. El ciclo vuelve a chequear porque el padre se puede despertar antes de tiempo (por ejemplo, con `unblock`). |
 | **V566**: constante entera convertida a puntero (×3) | `sampleCodeModuleAddress`, `kernelHeapStartAddress` y `totalRamMiBAddress`, en `Kernel/kernel.c` | Son direcciones físicas fijas del layout de x64BareBones. En `0x400000` se carga el módulo de userland, en `0x600000` empieza el heap y en `0x5020` el bootloader (Pure64) deja el tamaño de la RAM en MiB. No hay paginación, así que la dirección física es la del puntero |
 | **V776**: ciclo potencialmente infinito | `mvarWriter`, en `Userland/SampleCodeModule/programs/mvarParticipants.c` | Es intencional. La consigna pide que los escritores de `mvar` escriban sin parar hasta que se los mate (ver la tabla de `mvar` en la consigna) |
 
