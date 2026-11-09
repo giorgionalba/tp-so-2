@@ -95,7 +95,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 | Símbolo | Uso | Ejemplo |
 | --- | --- | --- |
 | `&` | Al final de la línea: ejecuta en background, sin ceder el foreground. | `loop &` |
-| `\|` | Conecta la salida estándar del primer programa con la entrada estándar del segundo. Admite hasta 2 programas. | `p1 \| p2` |
+| `\|` | Conecta la salida estándar del primer programa con la entrada estándar del segundo. Admite hasta 2 programas. | `cat \| wc` |
 
 ### Atajos de teclado
 
