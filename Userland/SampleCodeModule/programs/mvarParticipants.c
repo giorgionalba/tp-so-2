@@ -10,7 +10,9 @@
 #define EMPTY_SLOT_INITIAL_VALUE 1
 #define FULL_SLOT_INITIAL_VALUE 0
 #define SEMAPHORE_OPENED 0
-#define MAX_WRITER_WAIT_ITERATIONS 200000000
+#define MIN_WRITER_WAIT_ITERATIONS 100000000
+#define MAX_WRITER_WAIT_ITERATIONS 101000000
+#define MIN_READER_WAIT_ITERATIONS 0
 #define MAX_READER_WAIT_ITERATIONS 20000000
 
 typedef struct {
@@ -34,8 +36,8 @@ static bool openSlotSemaphores(void) {
         && openSemaphore(FULL_SLOT_SEMAPHORE, FULL_SLOT_INITIAL_VALUE) == SEMAPHORE_OPENED;
 }
 
-static void waitForARandomTime(uint32_t maxIterations) {
-    bussy_wait(GetUniform(maxIterations));
+static void waitForARandomTime(uint32_t minIterations, uint32_t maxIterations) {
+    bussy_wait(minIterations + GetUniform(maxIterations - minIterations));
 }
 
 static bool isAValidReaderIndex(char digit) {
@@ -54,7 +56,7 @@ int64_t mvarWriter(uint64_t argc, char *argv[]) {
 
     char value = argv[0][0];
     while (1) {
-        waitForARandomTime(MAX_WRITER_WAIT_ITERATIONS);
+        waitForARandomTime(MIN_WRITER_WAIT_ITERATIONS, MAX_WRITER_WAIT_ITERATIONS);
         waitSemaphore(EMPTY_SLOT_SEMAPHORE);
         slot = value;
         postSemaphore(FULL_SLOT_SEMAPHORE);
@@ -67,10 +69,11 @@ int64_t mvarReader(uint64_t argc, char *argv[]) {
 
     uint32_t color = readers[argv[0][0] - READER_INDEX_BASE].color;
     while (1) {
-        waitForARandomTime(MAX_READER_WAIT_ITERATIONS);
+        waitForARandomTime(MIN_READER_WAIT_ITERATIONS, MAX_READER_WAIT_ITERATIONS);
         waitSemaphore(FULL_SLOT_SEMAPHORE);
-        printInColor(slot, color);
+        char value = slot;
         postSemaphore(EMPTY_SLOT_SEMAPHORE);
+        printInColor(value, color);
     }
 }
 
