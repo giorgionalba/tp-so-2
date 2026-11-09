@@ -30,7 +30,7 @@ static IoTarget currentProcessTargetOf(uint64_t fd) {
 static uint64_t writeToScreen(const char *buffer, uint64_t count) {
 	uint32_t color = processManager_fontColorOf(scheduler_getCurrentPid());
 	for (uint64_t i = 0; i < count; i++)
-		vdPutCharInColor(buffer[i], color);
+		vdPutChar(buffer[i], color);
 
 	return count;
 }

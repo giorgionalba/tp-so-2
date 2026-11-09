@@ -14,8 +14,6 @@
 #define TEXT_MARGINS_PER_AXIS 2
 
 #define BLACK                    0x000000
-#define WHITE                    0xFFFFFF
-#define DEFAULT_FONT_COLOR       WHITE
 #define BACKGROUND_COLOR         BLACK
 #define BACKGROUND_PIXEL_BYTE    0x00
 
@@ -81,8 +79,6 @@ static TextCursor cursor;
 
 static const uint64_t charWidth  = FONT_WIDTH       * FONT_SCALE;
 static const uint64_t charHeight = FONT_CELL_HEIGHT * FONT_SCALE;
-
-static uint32_t fontColor = DEFAULT_FONT_COLOR;
 
 static uint8_t *vdFramebuffer(void) {
     return (uint8_t *)(uintptr_t)vbeModeInfo->framebuffer;
@@ -164,7 +160,6 @@ void vdClear(void) {
     vdResetCursor();
 }
 
-void vdChangeFontColor(uint32_t color) { fontColor = color; }
 
 static const unsigned char *vdGetGlyph(unsigned char c) {
     return modernDos_bmp[c];
@@ -215,12 +210,12 @@ void vdDelete(void) {
     vdClearCharCell(vdCellX(cursor.column), vdCellY(cursor.row));
 }
 
-int vdPutCharInColor(unsigned char c, uint32_t color) {
+int vdPutChar(unsigned char c, uint32_t color) {
     if (c == '\n') { vdNewLine(); return 1; }
     if (c == '\r') { textCursor_returnToLineStart(vdCursor()); return 1; }
     if (c == '\b') { vdDelete(); return -1; }
     if (c == '\t') {
-        for (int i = 0; i < TAB_WIDTH; i++) vdPutCharInColor(' ', color);
+        for (int i = 0; i < TAB_WIDTH; i++) vdPutChar(' ', color);
         return TAB_WIDTH;
     }
     if (c < FIRST_PRINTABLE_CHARACTER) return 0;
@@ -232,21 +227,17 @@ int vdPutCharInColor(unsigned char c, uint32_t color) {
     return 1;
 }
 
-int vdPutChar(unsigned char c) {
-    return vdPutCharInColor(c, fontColor);
-}
-
-int vdPrint(const char *str) {
+int vdPrint(const char *str, uint32_t color) {
     if (!str) return 0;
     int count = 0;
     while (*str) {
-        if (vdPutChar((unsigned char)*str++) > 0)
+        if (vdPutChar((unsigned char)*str++, color) > 0)
             count++;
     }
     return count;
 }
 
-void vdPrintHex(uint64_t value) {
+void vdPrintHex(uint64_t value, uint32_t color) {
     for (int digit = HEX_DIGITS_IN_UINT64 - 1; digit >= 0; digit--)
-        vdPutChar(HEX_DIGITS[(value >> (digit * BITS_PER_HEX_DIGIT)) & HEX_DIGIT_MASK]);
+        vdPutChar(HEX_DIGITS[(value >> (digit * BITS_PER_HEX_DIGIT)) & HEX_DIGIT_MASK], color);
 }

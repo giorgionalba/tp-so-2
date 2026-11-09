@@ -5,11 +5,9 @@
 
 void     vdPutPixel(uint32_t color, uint64_t x, uint64_t y);
 void     vdClear(void);
-int      vdPutChar(unsigned char c);
-int      vdPutCharInColor(unsigned char c, uint32_t color);
-int      vdPrint(const char *str);
+int      vdPutChar(unsigned char c, uint32_t color);
+int      vdPrint(const char *str, uint32_t color);
 void     vdDelete(void);
-void     vdChangeFontColor(uint32_t color);
-void     vdPrintHex(uint64_t value);
+void     vdPrintHex(uint64_t value, uint32_t color);
 
 #endif

@@ -122,6 +122,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
   - `loop | filter`: el saludo de `loop` sale sin vocales. `Ctrl + C` mata a los dos procesos del pipe.
   - `cat | wc` y `Ctrl + D`: `wc` cuenta las líneas que pasaron por el pipe.
   - `cat | red`: la salida pasa por el pipe y sale en rojo.
+  - `red | cat`: lo tipeado se ve en rojo, pero la salida sale con el color normal, porque la escribe `cat`.
   - `loop | filter &`: el pipe corre en background y la shell sigue disponible.
 - **Pipes con nombre, entre procesos no relacionados**
   - `pread canal &`: queda bloqueado esperando a que alguien escriba en "canal". `ps` lo muestra como `bg`, bloqueado en la apertura.

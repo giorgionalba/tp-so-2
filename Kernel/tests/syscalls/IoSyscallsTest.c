@@ -86,6 +86,9 @@ void testReadingFromAPipeEchoesNothing(CuTest *const cuTest);
 void testWritingToTheScreenUsesTheDefaultColor(CuTest *const cuTest);
 void testWritingToTheScreenUsesTheColorOfTheWriter(CuTest *const cuTest);
 void testTheColorOfAProcessDoesNotChangeTheColorOfAnother(CuTest *const cuTest);
+void testTheEchoUsesTheDefaultColor(CuTest *const cuTest);
+void testTheEchoUsesTheColorOfTheReader(CuTest *const cuTest);
+void testTheEchoDoesNotUseTheColorOfAnotherProcess(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -125,7 +128,10 @@ static const Test IoSyscallsTests[] = {
 	testReadingFromAPipeEchoesNothing,
 	testWritingToTheScreenUsesTheDefaultColor,
 	testWritingToTheScreenUsesTheColorOfTheWriter,
-	testTheColorOfAProcessDoesNotChangeTheColorOfAnother};
+	testTheColorOfAProcessDoesNotChangeTheColorOfAnother,
+	testTheEchoUsesTheDefaultColor,
+	testTheEchoUsesTheColorOfTheReader,
+	testTheEchoDoesNotUseTheColorOfAnotherProcess};
 static const size_t TestQuantity = sizeof(IoSyscallsTests) / sizeof(IoSyscallsTests[0]);
 
 static PipeRegistryADT pipeRegistry;
@@ -517,7 +523,7 @@ void testWritingToTheScreenUsesTheDefaultColor(CuTest *const cuTest) {
 void testWritingToTheScreenUsesTheColorOfTheWriter(CuTest *const cuTest) {
 	givenAStartedSystemWithTypedInput(cuTest);
 	whenTheRunningProcessSetsItsColor(RED);
-	CuAssertTrue(cuTest, result == 0);
+	CuAssertTrue(cuTest, result == SYSCALL_SUCCESS);
 
 	whenTheRunningProcessWrites(STDOUT);
 
@@ -530,6 +536,33 @@ void testTheColorOfAProcessDoesNotChangeTheColorOfAnother(CuTest *const cuTest) 
 	givenAChildRunning(BACKGROUND);
 
 	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
+}
+
+void testTheEchoUsesTheDefaultColor(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, TYPED_LINE);
+
+	whenTheRunningProcessReadsALine();
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
+}
+
+void testTheEchoUsesTheColorOfTheReader(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, TYPED_LINE);
+	whenTheRunningProcessSetsItsColor(RED);
+
+	whenTheRunningProcessReadsALine();
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == RED);
+}
+
+void testTheEchoDoesNotUseTheColorOfAnotherProcess(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, TYPED_LINE);
+	whenTheRunningProcessSetsItsColor(RED);
+	givenAChildRunning(FOREGROUND);
+
+	whenTheRunningProcessReadsALine();
 
 	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
 }

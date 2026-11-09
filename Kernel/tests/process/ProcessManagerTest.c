@@ -134,6 +134,10 @@ void testANewProcessUsesTheDefaultColor(CuTest *const cuTest);
 void testSettingTheColorChangesOnlyThatProcess(CuTest *const cuTest);
 void testAChildDoesNotInheritTheColorOfItsCreator(CuTest *const cuTest);
 void testSettingTheColorOfAZombieFails(CuTest *const cuTest);
+void testSettingTheColorOfAnUnknownProcessFails(CuTest *const cuTest);
+void testTheColorOfAnUnknownProcessIsTheDefault(CuTest *const cuTest);
+void testSettingTheColorKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
+void testAskingTheColorKeepsTheInterruptStateAsItWas(CuTest *const cuTest);
 void testForegroundChildOfTheShellIsInTheForeground(CuTest *const cuTest);
 void testTheShellStaysInTheForegroundWhileItsChildRuns(CuTest *const cuTest);
 void testBackgroundChildLeavesTheShellInTheForeground(CuTest *const cuTest);
@@ -288,6 +292,10 @@ static const Test ProcessManagerTests[] = {
 	testSettingTheColorChangesOnlyThatProcess,
 	testAChildDoesNotInheritTheColorOfItsCreator,
 	testSettingTheColorOfAZombieFails,
+	testSettingTheColorOfAnUnknownProcessFails,
+	testTheColorOfAnUnknownProcessIsTheDefault,
+	testSettingTheColorKeepsTheInterruptStateAsItWas,
+	testAskingTheColorKeepsTheInterruptStateAsItWas,
 	testForegroundChildOfTheShellIsInTheForeground,
 	testTheShellStaysInTheForegroundWhileItsChildRuns,
 	testBackgroundChildLeavesTheShellInTheForeground,
@@ -1184,6 +1192,38 @@ void testSettingTheColorOfAZombieFails(CuTest *const cuTest) {
 	int result = processManager_setFontColor(createdPid, RED);
 
 	CuAssertTrue(cuTest, result != 0);
+}
+
+void testSettingTheColorOfAnUnknownProcessFails(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	int result = processManager_setFontColor(UNKNOWN_PID, RED);
+
+	CuAssertIntEquals(cuTest, CONTROL_ERROR, result);
+}
+
+void testTheColorOfAnUnknownProcessIsTheDefault(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	uint32_t color = processManager_fontColorOf(UNKNOWN_PID);
+
+	CuAssertTrue(cuTest, color == DEFAULT_FONT_COLOR);
+}
+
+void testSettingTheColorKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	processManager_setFontColor(SHELL_PID, RED);
+
+	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
+}
+
+void testAskingTheColorKeepsTheInterruptStateAsItWas(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+
+	processManager_fontColorOf(SHELL_PID);
+
+	CuAssertTrue(cuTest, cpuFakeInterruptsEnabled());
 }
 
 void testForegroundChildOfTheShellIsInTheForeground(CuTest *const cuTest) {

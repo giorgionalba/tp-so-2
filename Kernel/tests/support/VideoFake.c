@@ -6,8 +6,13 @@ static uint64_t putCharacterCalls;
 static uint64_t printCalls;
 static bool printedWithInterruptsEnabled;
 static uint32_t lastCharacterColor;
+static uint32_t firstPrintColor;
+static uint32_t lastPrintColor;
 
-static void recordPrint(void) {
+static void recordPrint(uint32_t color) {
+	if (printCalls == 0)
+		firstPrintColor = color;
+	lastPrintColor = color;
 	printCalls++;
 	printedWithInterruptsEnabled = printedWithInterruptsEnabled || cpuFakeInterruptsEnabled();
 }
@@ -17,6 +22,8 @@ void videoFakeReset(void) {
 	printCalls = 0;
 	printedWithInterruptsEnabled = false;
 	lastCharacterColor = 0;
+	firstPrintColor = 0;
+	lastPrintColor = 0;
 }
 
 uint64_t videoFakePutCharacterCalls(void) {
@@ -35,27 +42,28 @@ uint32_t videoFakeLastCharacterColor(void) {
 	return lastCharacterColor;
 }
 
-int vdPutChar(unsigned char c) {
-	putCharacterCalls++;
-	return 0;
+uint32_t videoFakeFirstPrintColor(void) {
+	return firstPrintColor;
 }
 
-int vdPutCharInColor(unsigned char c, uint32_t color) {
+uint32_t videoFakeLastPrintColor(void) {
+	return lastPrintColor;
+}
+
+int vdPutChar(unsigned char c, uint32_t color) {
+	putCharacterCalls++;
 	lastCharacterColor = color;
-	return vdPutChar(c);
+	return 0;
 }
 
 void vdClear(void) {
 }
 
-void vdChangeFontColor(uint32_t color) {
-}
-
-int vdPrint(const char *str) {
-	recordPrint();
+int vdPrint(const char *str, uint32_t color) {
+	recordPrint(color);
 	return 0;
 }
 
-void vdPrintHex(uint64_t value) {
-	recordPrint();
+void vdPrintHex(uint64_t value, uint32_t color) {
+	recordPrint(color);
 }

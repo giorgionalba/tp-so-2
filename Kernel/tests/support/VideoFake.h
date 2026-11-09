@@ -14,4 +14,8 @@ bool videoFakePrintedWithInterruptsEnabled(void);
 
 uint32_t videoFakeLastCharacterColor(void);
 
+uint32_t videoFakeFirstPrintColor(void);
+
+uint32_t videoFakeLastPrintColor(void);
+
 #endif
