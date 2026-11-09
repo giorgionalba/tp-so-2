@@ -8,6 +8,7 @@ OBJECTS_C=$(patsubst %.c,$(OBJDIR)/%.o,$(SOURCES))
 OBJECTS_ASM=$(patsubst %.asm,$(OBJDIR)/%.o,$(SOURCES_ASM))
 OBJECT_LOADER=$(OBJDIR)/_loader.o
 ELF=../sampleCodeModule.elf
+DEPFLAGS=-MMD -MP
 
 all: $(MODULE)
 
@@ -19,7 +20,7 @@ $(OBJDIR)/asm/%.o: asm/%.asm
 # Regla para compilar archivos .c a .o
 $(OBJDIR)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(GCC) $(GCCFLAGS) -I. -Ilibc -I../../Shared/include -c $< -o $@
+	$(GCC) $(GCCFLAGS) $(DEPFLAGS) -I. -Ilibc -I../../Shared/include -c $< -o $@
 
 $(MODULE): $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM)
 	$(GCC) $(GCCFLAGS) -no-pie -I. -Ilibc -I../../Shared/include -T sampleCodeModule.ld $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM) -o ../$(MODULE)
@@ -27,3 +28,5 @@ $(MODULE): $(OBJECT_LOADER) $(OBJECTS_C) $(OBJECTS_ASM)
 
 clean:
 	rm -rf $(OBJDIR) *.o asm/*.o ../$(MODULE) $(ELF)
+
+-include $(OBJECTS_C:.o=.d) $(OBJECT_LOADER:.o=.d)
