@@ -103,3 +103,12 @@ void userMemory_releaseAll(UserMemoryADT userMemory, int64_t owner) {
 		block = next;
 	}
 }
+
+MemoryInfo userMemory_getInfo(const UserMemoryADT userMemory) {
+	MemoryInfo info = getMemoryInfo(userMemory->memoryManager);
+	size_t reservedAndFree = info.free < userMemory->reservedBytes ? info.free : userMemory->reservedBytes;
+
+	info.total -= reservedAndFree;
+	info.free -= reservedAndFree;
+	return info;
+}

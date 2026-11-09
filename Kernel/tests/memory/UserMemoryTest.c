@@ -41,6 +41,12 @@ void testAllocationThatWouldEatTheReserveReturnsNothing(CuTest *const cuTest);
 void testUserAllocationsNeverEatTheReserve(CuTest *const cuTest);
 void testTheKernelCanAllocateWhenUsersReachedTheReserve(CuTest *const cuTest);
 void testFreeingMakesRoomForUsersAfterReachingTheReserve(CuTest *const cuTest);
+void testInfoWithoutAReserveMatchesTheMemoryManager(CuTest *const cuTest);
+void testInfoDoesNotCountTheReserveAsFree(CuTest *const cuTest);
+void testInfoDoesNotCountTheReserveInTheTotal(CuTest *const cuTest);
+void testInfoKeepsTheUsedMemory(CuTest *const cuTest);
+void testInfoReportsNoFreeMemoryWhenTheKernelTookTheReserve(CuTest *const cuTest);
+void testAllocationLargerThanTheReportedFreeMemoryReturnsNothing(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -64,7 +70,13 @@ static const Test UserMemoryTests[] = {
 	testAllocationThatWouldEatTheReserveReturnsNothing,
 	testUserAllocationsNeverEatTheReserve,
 	testTheKernelCanAllocateWhenUsersReachedTheReserve,
-	testFreeingMakesRoomForUsersAfterReachingTheReserve};
+	testFreeingMakesRoomForUsersAfterReachingTheReserve,
+	testInfoWithoutAReserveMatchesTheMemoryManager,
+	testInfoDoesNotCountTheReserveAsFree,
+	testInfoDoesNotCountTheReserveInTheTotal,
+	testInfoKeepsTheUsedMemory,
+	testInfoReportsNoFreeMemoryWhenTheKernelTookTheReserve,
+	testAllocationLargerThanTheReportedFreeMemoryReturnsNothing};
 static const size_t TestQuantity = sizeof(UserMemoryTests) / sizeof(UserMemoryTests[0]);
 
 static MemoryManagerADT memoryManager;
@@ -75,6 +87,7 @@ static uint8_t unknownMemory[BLOCK_SIZE];
 static inline void givenAUserMemory(CuTest *const cuTest);
 static inline void givenAUserMemoryWithAReserve(CuTest *const cuTest);
 static inline void givenUsersReachedTheReserve(void);
+static inline void givenTheKernelTookAllTheMemory(void);
 static inline void *givenAnAllocationOf(int64_t owner);
 static inline void givenBlocksOf(int64_t owner, size_t quantity);
 
@@ -281,6 +294,60 @@ void testFreeingMakesRoomForUsersAfterReachingTheReserve(CuTest *const cuTest) {
 	CuAssertPtrNotNull(cuTest, allocation);
 }
 
+void testInfoWithoutAReserveMatchesTheMemoryManager(CuTest *const cuTest) {
+	givenAUserMemory(cuTest);
+
+	MemoryInfo info = userMemory_getInfo(userMemory);
+
+	CuAssertTrue(cuTest, info.total == getMemoryInfo(memoryManager).total);
+	CuAssertTrue(cuTest, info.used == getMemoryInfo(memoryManager).used);
+	CuAssertTrue(cuTest, info.free == getMemoryInfo(memoryManager).free);
+}
+
+void testInfoDoesNotCountTheReserveAsFree(CuTest *const cuTest) {
+	givenAUserMemoryWithAReserve(cuTest);
+
+	MemoryInfo info = userMemory_getInfo(userMemory);
+
+	CuAssertTrue(cuTest, info.free == getMemoryInfo(memoryManager).free - RESERVED_BYTES);
+}
+
+void testInfoDoesNotCountTheReserveInTheTotal(CuTest *const cuTest) {
+	givenAUserMemoryWithAReserve(cuTest);
+
+	MemoryInfo info = userMemory_getInfo(userMemory);
+
+	CuAssertTrue(cuTest, info.total == getMemoryInfo(memoryManager).total - RESERVED_BYTES);
+}
+
+void testInfoKeepsTheUsedMemory(CuTest *const cuTest) {
+	givenAUserMemoryWithAReserve(cuTest);
+	givenAnAllocationOf(OWNER);
+
+	MemoryInfo info = userMemory_getInfo(userMemory);
+
+	CuAssertTrue(cuTest, info.used == getMemoryInfo(memoryManager).used);
+}
+
+void testInfoReportsNoFreeMemoryWhenTheKernelTookTheReserve(CuTest *const cuTest) {
+	givenAUserMemoryWithAReserve(cuTest);
+	givenTheKernelTookAllTheMemory();
+
+	MemoryInfo info = userMemory_getInfo(userMemory);
+
+	CuAssertTrue(cuTest, info.free == 0);
+	CuAssertTrue(cuTest, info.total == info.used);
+}
+
+void testAllocationLargerThanTheReportedFreeMemoryReturnsNothing(CuTest *const cuTest) {
+	givenAUserMemoryWithAReserve(cuTest);
+
+	void *allocation = userMemory_alloc(userMemory, OWNER, userMemory_getInfo(userMemory).free + 1);
+
+	CuAssertPtrEquals(cuTest, NULL, allocation);
+	thenNoMemoryIsUsedByTheOwners(cuTest);
+}
+
 inline void givenAUserMemory(CuTest *const cuTest) {
 	memoryManager = createMemoryManagerOverFreshMemory(cuTest, MANAGED_MEMORY_SIZE);
 	userMemory = createUserMemory(memoryManager, NO_RESERVED_MEMORY);
@@ -299,6 +366,13 @@ inline void givenUsersReachedTheReserve(void) {
 	while (userMemory_alloc(userMemory, OWNER, LARGE_BLOCK_SIZE) != NULL)
 		;
 	while (userMemory_alloc(userMemory, OWNER, BLOCK_SIZE) != NULL)
+		;
+}
+
+inline void givenTheKernelTookAllTheMemory(void) {
+	while (allocMemory(memoryManager, LARGE_BLOCK_SIZE) != NULL)
+		;
+	while (allocMemory(memoryManager, BLOCK_SIZE) != NULL)
 		;
 }
 

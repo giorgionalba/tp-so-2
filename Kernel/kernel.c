@@ -90,7 +90,7 @@ static void initializeKernelServices(void) {
 	PipeRegistryADT pipeRegistry = createPipeRegistry(kernelMemoryManager, schedulerBlocker());
 	SemaphoreRegistryADT semaphoreRegistry = createSemaphoreRegistry(kernelMemoryManager, schedulerBlocker());
 	keyboardLine = createLineInput(kernelMemoryManager, keyboardConsole());
-	initializeSyscalls(kernelMemoryManager, userMemory, keyboardLine, pipeRegistry, semaphoreRegistry);
+	initializeSyscalls(userMemory, keyboardLine, pipeRegistry, semaphoreRegistry);
 	processManager_init(kernelMemoryManager, userMemory, pipeRegistry, semaphoreRegistry, (uint64_t)getStackBase());
 	scheduler_init(idleProcess, SHELL_PID);
 	keyboardInput_init(createWaitQueue(kernelMemoryManager, schedulerBlocker()));

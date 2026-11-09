@@ -65,7 +65,7 @@ La shell es el proceso `sh`. Todos los comandos son procesos de usuario: la shel
 | `help` | — | Lista los comandos disponibles y, en un apartado propio, los tests de la cátedra. |
 | `clear` | — | Limpia la pantalla. |
 | `echo` | `<texto>` | Imprime el texto. |
-| `mem` | — | Imprime la memoria total, usada y libre. |
+| `mem` | — | Imprime la memoria total, usada y libre para los procesos, sin contar la reserva del kernel. |
 | `ps` | — | Lista los procesos: nombre, PID, PID del padre, estado, prioridad, stack pointer, base pointer y si está en foreground. |
 | `kill` | `<pid>` | Mata un proceso. La shell no se puede matar. |
 | `nice` | `<pid> <prioridad>` | Cambia la prioridad de un proceso (0 a 2). |
@@ -193,7 +193,7 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 
 - Máximo de 64 procesos vivos o zombies a la vez.
 - Máximo de 8 file descriptors por proceso, 16 pipes y 16 semáforos con nombre.
-- Los últimos 4 MiB de memoria quedan reservados para el kernel: el `malloc` de un programa falla antes de ocuparlos. Así la shell sigue pudiendo crear procesos, como `kill`, aunque un programa intente ocupar toda la memoria. Un `test_mm` que no entra sin tocar la reserva sigue reintentando sin imprimir nada, y se corta con `Ctrl + C` o `kill`.
+- Los últimos 4 MiB de memoria quedan reservados para el kernel: el `malloc` de un programa falla antes de ocuparlos. Así la shell sigue pudiendo crear procesos, como `kill`, aunque un programa intente ocupar toda la memoria. `mem` no cuenta esa reserva, así que `test_mm` no arranca si se le pide más de lo disponible. Si el parámetro queda justo en el límite, los encabezados de cada bloque pueden hacer que no entre: ahí sigue reintentando sin imprimir nada, y se corta con `Ctrl + C` o `kill`.
 - El pipe de la shell conecta como máximo 2 programas.
 - Prioridades de 0 a 2. A mayor número, más CPU (es al revés que el `nice` de Unix).
 - No hay protección de memoria entre procesos: todos comparten el mismo espacio de direcciones.

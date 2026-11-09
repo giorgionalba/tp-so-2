@@ -17,4 +17,6 @@ bool userMemory_free(UserMemoryADT userMemory, int64_t owner, void *allocation);
 
 void userMemory_releaseAll(UserMemoryADT userMemory, int64_t owner);
 
+MemoryInfo userMemory_getInfo(const UserMemoryADT userMemory);
+
 #endif
