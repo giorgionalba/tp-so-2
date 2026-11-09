@@ -11,6 +11,7 @@
 #include "process/processManager.h"
 #include "process/processTable.h"
 #include "process/scheduler.h"
+#include "syscallAbi.h"
 
 #define PROCESS_STACK_SIZE 0x4000
 #define SHELL_NAME "sh"
@@ -31,6 +32,7 @@ static void describe(ProcessControlBlock *process, const char *name, Pid parentP
 	process->parentPid = parentPid;
 	process->priority = PRIORITY_DEFAULT;
 	process->waitingFor = INVALID_PID;
+	process->fontColor = DEFAULT_FONT_COLOR;
 }
 
 static bool reserveResources(ProcessControlBlock *process, uint64_t argc, char *const argv[]) {
@@ -261,6 +263,20 @@ static bool isForegroundWithInterruptsDisabled(Pid pid) {
 	return process != NULL && jobControl_isInTheForeground(process);
 }
 
+static int setFontColorWithInterruptsDisabled(Pid pid, uint32_t color) {
+	ProcessControlBlock *process = processTable_findAlive(pid);
+	if (process == NULL)
+		return CONTROL_ERROR;
+
+	process->fontColor = color;
+	return CONTROL_SUCCESS;
+}
+
+static uint32_t fontColorWithInterruptsDisabled(Pid pid) {
+	const ProcessControlBlock *process = processTable_find(pid);
+	return process == NULL ? DEFAULT_FONT_COLOR : process->fontColor;
+}
+
 void processManager_init(MemoryManagerADT manager, UserMemoryADT processesMemory, PipeRegistryADT pipes, SemaphoreRegistryADT semaphores, uint64_t shellStackBase) {
 	memoryManager = manager;
 	userMemory = processesMemory;
@@ -334,4 +350,18 @@ bool processManager_isForeground(Pid pid) {
 	bool foreground = isForegroundWithInterruptsDisabled(pid);
 	restoreInterruptState(previousState);
 	return foreground;
+}
+
+int processManager_setFontColor(Pid pid, uint32_t color) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	int result = setFontColorWithInterruptsDisabled(pid, color);
+	restoreInterruptState(previousState);
+	return result;
+}
+
+uint32_t processManager_fontColorOf(Pid pid) {
+	InterruptState previousState = saveInterruptStateAndDisable();
+	uint32_t color = fontColorWithInterruptsDisabled(pid);
+	restoreInterruptState(previousState);
+	return color;
 }

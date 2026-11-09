@@ -50,6 +50,8 @@ void testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead(CuTest *const cuTes
 void testFailingChildIsReportedWithInterruptsDisabled(CuTest *const cuTest);
 void testFailingShellIsReportedWithInterruptsDisabled(CuTest *const cuTest);
 void testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter(CuTest *const cuTest);
+void testTheExceptionTitleIsNotPrintedInTheDefaultColor(CuTest *const cuTest);
+void testTheRegistersArePrintedInTheDefaultColor(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -69,7 +71,9 @@ static const Test ExceptionsTests[] = {
 	testFailingShellStopsWaitingWhenTheKeyboardCannotBeRead,
 	testFailingChildIsReportedWithInterruptsDisabled,
 	testFailingShellIsReportedWithInterruptsDisabled,
-	testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter};
+	testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter,
+	testTheExceptionTitleIsNotPrintedInTheDefaultColor,
+	testTheRegistersArePrintedInTheDefaultColor};
 static const size_t TestQuantity = sizeof(ExceptionsTests) / sizeof(ExceptionsTests[0]);
 
 static Pid failingPid;
@@ -254,6 +258,24 @@ void testFailingShellKeepsInterruptsDisabledAfterWaitingForEnter(CuTest *const c
 	CuAssertTrue(cuTest, !cpuFakeInterruptsEnabled());
 }
 
+void testTheExceptionTitleIsNotPrintedInTheDefaultColor(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, videoFakeFirstPrintColor() != DEFAULT_FONT_COLOR);
+}
+
+void testTheRegistersArePrintedInTheDefaultColor(CuTest *const cuTest) {
+	givenAStartedSystem(cuTest);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessDividesByZero();
+
+	CuAssertTrue(cuTest, videoFakeLastPrintColor() == DEFAULT_FONT_COLOR);
+}
+
 inline void givenTheInterruptGateDisabledTheInterrupts(void) {
 	cpuFakeReset(false);
 	videoFakeReset();
@@ -263,6 +285,7 @@ inline void givenAStartedSystem(CuTest *const cuTest) {
 	cpuFakeReset(true);
 	contextSwitchFakeReset();
 	keyboardFakeReset(NO_TYPED_INPUT);
+	videoFakeReset();
 	processManager_init(createMemoryManagerOverFreshMemory(cuTest, PROCESS_MEMORY_SIZE), createUserMemoryOverFreshMemory(cuTest), createPipeRegistryOverFreshMemory(cuTest), createSemaphoreRegistryOverFreshMemory(cuTest), TEST_SHELL_STACK_BASE);
 	scheduler_init(fakeIdle, SHELL_PID);
 }

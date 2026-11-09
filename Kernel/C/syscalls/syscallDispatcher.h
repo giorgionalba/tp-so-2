@@ -5,6 +5,7 @@
 
 #include "syscallAbi.h"
 
+#define SYSCALL_SUCCESS 0
 #define SYSCALL_ERROR ((uint64_t) -1)
 
 typedef struct {

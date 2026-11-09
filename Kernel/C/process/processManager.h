@@ -33,4 +33,8 @@ size_t processManager_list(ProcessInfo *buffer, size_t capacity);
 
 bool processManager_isForeground(Pid pid);
 
+int processManager_setFontColor(Pid pid, uint32_t color);
+
+uint32_t processManager_fontColorOf(Pid pid);
+
 #endif

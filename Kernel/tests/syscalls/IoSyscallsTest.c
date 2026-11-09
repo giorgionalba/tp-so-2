@@ -48,6 +48,7 @@
 #define NOTHING_WRITTEN 0
 #define TYPED_LINE "ab\n"
 #define TYPED_LINE_LENGTH 3
+#define RED 0xFF0000
 
 void testShellInTheForegroundReadsWhatIsTyped(CuTest *const cuTest);
 void testForegroundChildReadsWhatIsTyped(CuTest *const cuTest);
@@ -82,6 +83,12 @@ void testABackgroundChildReadsFromAnInheritedPipe(CuTest *const cuTest);
 void testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen(CuTest *const cuTest);
 void testReadingFromTheKeyboardEchoesWhatIsTyped(CuTest *const cuTest);
 void testReadingFromAPipeEchoesNothing(CuTest *const cuTest);
+void testWritingToTheScreenUsesTheDefaultColor(CuTest *const cuTest);
+void testWritingToTheScreenUsesTheColorOfTheWriter(CuTest *const cuTest);
+void testTheColorOfAProcessDoesNotChangeTheColorOfAnother(CuTest *const cuTest);
+void testTheEchoUsesTheDefaultColor(CuTest *const cuTest);
+void testTheEchoUsesTheColorOfTheReader(CuTest *const cuTest);
+void testTheEchoDoesNotUseTheColorOfAnotherProcess(CuTest *const cuTest);
 
 typedef void (*Test)(CuTest *const cuTest);
 
@@ -118,7 +125,13 @@ static const Test IoSyscallsTests[] = {
 	testABackgroundChildReadsFromAnInheritedPipe,
 	testAReaderWaitsWhileAnotherProcessKeepsTheWriteEndOpen,
 	testReadingFromTheKeyboardEchoesWhatIsTyped,
-	testReadingFromAPipeEchoesNothing};
+	testReadingFromAPipeEchoesNothing,
+	testWritingToTheScreenUsesTheDefaultColor,
+	testWritingToTheScreenUsesTheColorOfTheWriter,
+	testTheColorOfAProcessDoesNotChangeTheColorOfAnother,
+	testTheEchoUsesTheDefaultColor,
+	testTheEchoUsesTheColorOfTheReader,
+	testTheEchoDoesNotUseTheColorOfAnotherProcess};
 static const size_t TestQuantity = sizeof(IoSyscallsTests) / sizeof(IoSyscallsTests[0]);
 
 static PipeRegistryADT pipeRegistry;
@@ -141,6 +154,7 @@ static inline Pid givenAChildRunning(bool foreground);
 static inline void whenTheRunningProcessReads(FileDescriptor fd);
 static inline void whenTheRunningProcessReadsALine(void);
 static inline void whenTheRunningProcessWrites(uint64_t fd);
+static inline void whenTheRunningProcessSetsItsColor(uint32_t color);
 static inline void givenTheRunningProcessHasDescriptor(uint64_t fd, IoTarget target);
 static inline void givenTheRunningProcessHasAPipeOn(uint64_t fd, PipeEnd end);
 static inline void givenTheRunningProcessHasBothEndsOfAPipe(void);
@@ -498,6 +512,61 @@ inline void thenItReadThePipedCharacter(CuTest *const cuTest) {
 	CuAssertTrue(cuTest, readCharacter == PIPED_CHARACTER);
 }
 
+void testWritingToTheScreenUsesTheDefaultColor(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+
+	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
+}
+
+void testWritingToTheScreenUsesTheColorOfTheWriter(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	whenTheRunningProcessSetsItsColor(RED);
+	CuAssertTrue(cuTest, result == SYSCALL_SUCCESS);
+
+	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == RED);
+}
+
+void testTheColorOfAProcessDoesNotChangeTheColorOfAnother(CuTest *const cuTest) {
+	givenAStartedSystemWithTypedInput(cuTest);
+	whenTheRunningProcessSetsItsColor(RED);
+	givenAChildRunning(BACKGROUND);
+
+	whenTheRunningProcessWrites(STDOUT);
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
+}
+
+void testTheEchoUsesTheDefaultColor(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, TYPED_LINE);
+
+	whenTheRunningProcessReadsALine();
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
+}
+
+void testTheEchoUsesTheColorOfTheReader(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, TYPED_LINE);
+	whenTheRunningProcessSetsItsColor(RED);
+
+	whenTheRunningProcessReadsALine();
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == RED);
+}
+
+void testTheEchoDoesNotUseTheColorOfAnotherProcess(CuTest *const cuTest) {
+	givenAStartedSystemWithInput(cuTest, TYPED_LINE);
+	whenTheRunningProcessSetsItsColor(RED);
+	givenAChildRunning(FOREGROUND);
+
+	whenTheRunningProcessReadsALine();
+
+	CuAssertTrue(cuTest, videoFakeLastCharacterColor() == DEFAULT_FONT_COLOR);
+}
+
 inline void givenAStartedSystemWithTypedInput(CuTest *const cuTest) {
 	givenAStartedSystemWithInput(cuTest, TYPED_INPUT);
 }
@@ -534,6 +603,10 @@ inline void givenTheRunningProcessHasDescriptor(uint64_t fd, IoTarget target) {
 
 inline void whenTheRunningProcessWrites(uint64_t fd) {
 	result = syscallDispatcher(SYS_WRITE, fd, (uint64_t) WRITTEN_TEXT, WRITTEN_TEXT_LENGTH);
+}
+
+inline void whenTheRunningProcessSetsItsColor(uint32_t color) {
+	result = syscallDispatcher(SYS_SET_FONT_COLOR, color, 0, 0);
 }
 
 inline void whenTheRunningProcessReadsALine(void) {
