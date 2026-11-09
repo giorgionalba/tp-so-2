@@ -11,7 +11,7 @@
 | --- | --- |
 | Versión | PVS-Studio 8.01 (Linux) |
 | Analizadores | General Analysis, Optimization y 64-bit; niveles 1, 2 y 3 |
-| Commit analizado | `d496155` (9 de noviembre de 2026) |
+| Commit analizado | `81fdf00` (9 de noviembre de 2026) |
 | Alcance | 69 archivos: 42 del kernel (`Kernel/`), incluidos los dos memory managers, y 27 de userland (`Userland/`), compilados como en la entrega |
 | Fuera del alcance | `Toolchain/` y `Bootloader/` (base x64BareBones de la cátedra), y los tests unitarios de `Kernel/tests/` |
 

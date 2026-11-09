@@ -110,11 +110,12 @@ Se ejecutan como procesos de usuario, en foreground o en background (agregando `
 - **Memoria:** `mem` antes y mientras corre otro proceso. La memoria usada crece con cada proceso y baja cuando termina.
 - **Pipes y EOF:** `cat | filter`: lo que se escribe sale sin vocales, y `Ctrl + D` termina a los dos. `wc`, escribir dos líneas y `Ctrl + D`: imprime `2`. `loop | filter`: el saludo sale sin vocales, y `Ctrl + C` mata a los dos.
 - **Pipes con nombre:** `pread canal &` queda bloqueado esperando un escritor. Con `pwrite canal`, lo que se escribe aparece del otro lado, y `Ctrl + D` termina a los dos.
-- **Semáforos, con `mvar`:** las esperas son aleatorias, así que las letras no alternan de forma estricta. Los PIDs salen de `ps`.
-  - `mvar 2 2`: `A` y `B` en orden variable, con cada lector en su color.
+- **Semáforos, con `mvar`:** las esperas son aleatorias, así que puede aparecer algún cruce aislado. Los PIDs salen de `ps`.
+  - `mvar 2 2`: `ABABAB…`, con cada lector en su color.
+  - `mvar 3 2`: `ABCABC…`.
   - `kill` al escritor B: desde ahí, solo `A`.
-  - `kill` al lector rojo: siguen `A` y `B`, todo en verde.
-  - `mvar 2 1` y `nice <pid de B> 2`: salen más `B` que `A`.
+  - `kill` al lector rojo: sigue `ABAB…`, todo en verde.
+  - `mvar 2 1` y `nice <pid de B> 2`: tandas de `B` entre las `A`.
 
 ---
 
